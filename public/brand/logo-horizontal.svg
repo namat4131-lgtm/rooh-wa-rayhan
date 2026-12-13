@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 240" width="960" height="240">
+  <defs>
+    <linearGradient id="emeraldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0E5A3E"/>
+      <stop offset="60%" stop-color="#072A1E"/>
+      <stop offset="100%" stop-color="#041A12"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F5E1A4"/>
+      <stop offset="45%" stop-color="#C59B38"/>
+      <stop offset="100%" stop-color="#8F6B20"/>
+    </linearGradient>
+    <linearGradient id="rayhanGrad" x1="0%" y1="100%" x2="50%" y2="0%">
+      <stop offset="0%" stop-color="#1E6B3A"/>
+      <stop offset="55%" stop-color="#5C9E57"/>
+      <stop offset="100%" stop-color="#A7D97E"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Right Emblem Shield (RTL Layout) -->
+  <g transform="translate(740, 20)">
+    <rect x="0" y="0" width="200" height="200" rx="48" fill="url(#emeraldGrad)" stroke="url(#goldGrad)" stroke-width="5"/>
+    <path d="M36 174 V94 C36 54, 72 32, 100 18 C128 32, 164 54, 164 94 V174 Z" fill="#051F16" stroke="url(#goldGrad)" stroke-width="3.5"/>
+    <path d="M100 102 C100 70, 84 48, 100 30 C116 48, 100 70, 100 102 Z" fill="url(#rayhanGrad)" stroke="#F5E1A4" stroke-width="1.5"/>
+    <path d="M98 102 C76 82, 56 72, 54 52 C74 54, 88 72, 98 102 Z" fill="url(#rayhanGrad)" stroke="#F5E1A4" stroke-width="1.2"/>
+    <path d="M102 102 C124 82, 144 72, 146 52 C126 54, 112 72, 102 102 Z" fill="url(#rayhanGrad)" stroke="#F5E1A4" stroke-width="1.2"/>
+    <path d="M100 134 C74 124, 48 128, 40 98 C58 96, 80 102, 100 112 Z" fill="#FBF7EC" stroke="url(#goldGrad)" stroke-width="2.5"/>
+    <path d="M100 134 C126 124, 152 128, 160 98 C142 96, 120 102, 100 112 Z" fill="#FBF7EC" stroke="url(#goldGrad)" stroke-width="2.5"/>
+    <path d="M56 162 L100 135 L144 162" fill="none" stroke="url(#goldGrad)" stroke-width="5" stroke-linecap="round"/>
+  </g>
+
+  <!-- Bilingual Typography Lockup -->
+  <text x="700" y="112" text-anchor="end" font-family="'Amiri', 'Scheherazade New', serif" font-size="78" font-weight="bold" fill="url(#goldGrad)">
+    رَوْحٌ وَرَيْحَانٌ
+  </text>
+  <text x="700" y="168" text-anchor="end" font-family="'Amiri', Georgia, serif" font-size="34" font-weight="bold" fill="#F6EFE0" letter-spacing="2">
+    Ruh wa Rayhan
+  </text>
+  <line x1="220" y1="188" x2="700" y2="188" stroke="url(#goldGrad)" stroke-width="2" stroke-opacity="0.6"/>
+  <text x="700" y="216" text-anchor="end" font-family="'Cairo', sans-serif" font-size="20" font-weight="600" fill="#A7D97E">
+    مصحف .. تفسير .. هداية .. وسلام
+  </text>
+</svg>

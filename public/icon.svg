@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0E5A3E"/>
+      <stop offset="55%" stop-color="#072A1E"/>
+      <stop offset="100%" stop-color="#041A12"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F5E1A4"/>
+      <stop offset="45%" stop-color="#C59B38"/>
+      <stop offset="100%" stop-color="#8F6B20"/>
+    </linearGradient>
+    <linearGradient id="rayhanGrad" x1="0%" y1="100%" x2="50%" y2="0%">
+      <stop offset="0%" stop-color="#1E6B3A"/>
+      <stop offset="55%" stop-color="#5C9E57"/>
+      <stop offset="100%" stop-color="#A7D97E"/>
+    </linearGradient>
+    <radialGradient id="innerGlow" cx="50%" cy="42%" r="45%">
+      <stop offset="0%" stop-color="#5C9E57" stop-opacity="0.45"/>
+      <stop offset="60%" stop-color="#0E5A3E" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#072A1E" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <!-- Rounded App Icon Base -->
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)"/>
+  <rect x="20" y="20" width="472" height="472" rx="94" fill="none" stroke="url(#goldGrad)" stroke-width="4" stroke-opacity="0.75"/>
+  <rect x="34" y="34" width="444" height="444" rx="82" fill="none" stroke="url(#goldGrad)" stroke-width="1.2" stroke-dasharray="10 6" stroke-opacity="0.45"/>
+
+  <!-- Mihrab Pointed Arch -->
+  <path d="M106 320 V184 C106 108, 184 64, 256 36 C328 64, 406 108, 406 184 V320 Z" fill="#051F16" fill-opacity="0.82" stroke="url(#goldGrad)" stroke-width="5" filter="url(#shadow)"/>
+  <circle cx="256" cy="186" r="120" fill="url(#innerGlow)"/>
+
+  <!-- Three Rayhan Leaves Rising from Mushaf -->
+  <g filter="url(#shadow)">
+    <path d="M256 196 C256 132, 224 92, 256 58 C288 92, 256 132, 256 196 Z" fill="url(#rayhanGrad)" stroke="#F5E1A4" stroke-width="2.5"/>
+    <path d="M252 196 C210 158, 170 140, 166 102 C206 106, 236 140, 252 196 Z" fill="url(#rayhanGrad)" stroke="#F5E1A4" stroke-width="2"/>
+    <path d="M260 196 C302 158, 342 140, 346 102 C306 106, 276 140, 260 196 Z" fill="url(#rayhanGrad)" stroke="#F5E1A4" stroke-width="2"/>
+
+    <!-- Open Mushaf on Rihal -->
+    <path d="M256 260 C206 242, 154 248, 138 190 C172 186, 216 196, 256 218 Z" fill="#FBF7EC" stroke="url(#goldGrad)" stroke-width="4.5"/>
+    <path d="M256 260 C306 242, 358 248, 374 190 C340 186, 296 196, 256 218 Z" fill="#FBF7EC" stroke="url(#goldGrad)" stroke-width="4.5"/>
+    <path d="M162 208 C190 212, 218 218, 240 228 M166 224 C194 228, 218 234, 240 242 M350 208 C322 212, 294 218, 272 228 M346 224 C318 228, 294 234, 272 242" stroke="#C59B38" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M170 312 L256 262 L342 312 M198 322 L256 282 L314 322" fill="none" stroke="url(#goldGrad)" stroke-width="8" stroke-linecap="round"/>
+  </g>
+
+  <!-- Primary Arabic Title: رَوْحٌ وَرَيْحَانٌ -->
+  <text x="256" y="388" font-family="'Amiri', 'Scheherazade New', 'Traditional Arabic', serif" font-size="56" font-weight="bold" fill="#F6EFE0" text-anchor="middle" filter="url(#shadow)">
+    رَوْحٌ وَرَيْحَانٌ
+  </text>
+
+  <!-- English Brand Name: Ruh wa Rayhan -->
+  <text x="256" y="432" font-family="'Amiri', Georgia, serif" font-size="25" font-weight="bold" fill="url(#goldGrad)" text-anchor="middle" letter-spacing="1.5">
+    Ruh wa Rayhan
+  </text>
+
+  <!-- Bottom Arabesque Divider -->
+  <path d="M156 456 H236 M276 456 H356" stroke="url(#goldGrad)" stroke-width="2" stroke-linecap="round"/>
+  <polygon points="256,448 264,456 256,464 248,456" fill="url(#goldGrad)"/>
+</svg>

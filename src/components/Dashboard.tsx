@@ -1,0 +1,952 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  Calendar,
+  ArrowLeftRight,
+  ShieldCheck,
+  ArrowLeft,
+  Clock,
+  ChevronLeft,
+  ChevronDown,
+  Moon,
+  BookOpen,
+  BookMarked,
+  BookText,
+  Book,
+  Heart,
+  Compass,
+  Volume2,
+  Sunrise,
+  SunDim,
+  Sun,
+  CloudSun,
+  Sunset,
+  MoonStar,
+} from 'lucide-react';
+import {
+  POPULAR_CITIES,
+  LocationCity,
+  CalculationMethodId,
+  AsrMethodId,
+  calculatePrayerTimes,
+  calculateNightTimes,
+  formatTime12HourAr,
+  formatRemainingArabic,
+  formatArabicDates,
+} from '../utils/prayerTimes';
+import { CANONICAL_BOOKS, HadithBookId } from '../data/canonicalHadiths';
+
+interface DashboardProps {
+  currentPage: number;
+  prayerSettingsVersion: number;
+  onOpenMushaf: () => void;
+  onOpenAzkar: () => void;
+  onOpenSeerah: () => void;
+  onOpenQibla: () => void;
+  onOpenTasbih: () => void;
+  onOpenAdhan: () => void;
+  onOpenHadithBook: (bookId: HadithBookId) => void;
+  onOpenPrayerTimes: () => void;
+}
+
+const TasbihBeadsIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    aria-hidden="true"
+  >
+    <circle cx="12" cy="4.2" r="1.4" fill="currentColor" />
+    <circle cx="16.5" cy="5.8" r="1.4" fill="currentColor" />
+    <circle cx="19" cy="10" r="1.4" fill="currentColor" />
+    <circle cx="17.8" cy="14.6" r="1.4" fill="currentColor" />
+    <circle cx="14.5" cy="17.5" r="1.4" fill="currentColor" />
+    <circle cx="9.5" cy="17.5" r="1.4" fill="currentColor" />
+    <circle cx="6.2" cy="14.6" r="1.4" fill="currentColor" />
+    <circle cx="5" cy="10" r="1.4" fill="currentColor" />
+    <circle cx="7.5" cy="5.8" r="1.4" fill="currentColor" />
+    <path d="M12 18.2v3.3" />
+    <path d="M10.4 20.8l1.6 1 1.6-1" />
+  </svg>
+);
+
+const PRAYER_ICONS: Record<string, React.FC<{ className?: string }>> = {
+  fajr: Sunrise,
+  sunrise: SunDim,
+  dhuhr: Sun,
+  asr: CloudSun,
+  maghrib: Sunset,
+  isha: MoonStar,
+};
+
+function readSavedPrayerSettings(): {
+  city: LocationCity;
+  methodId: CalculationMethodId;
+  asrMethodId: AsrMethodId;
+} {
+  let city = POPULAR_CITIES[0];
+  let methodId: CalculationMethodId = 'umm_al_qura';
+  let asrMethodId: AsrMethodId = 'standard';
+
+  try {
+    const savedCity = localStorage.getItem('rwr_selected_city_v2');
+    if (savedCity) {
+      const parsed = JSON.parse(savedCity);
+      if (parsed && typeof parsed.lat === 'number' && typeof parsed.lng === 'number') {
+        city = parsed;
+      }
+    }
+    const savedMethod = localStorage.getItem('rwr_calc_method_v1') as CalculationMethodId | null;
+    if (savedMethod) methodId = savedMethod;
+    const savedAsr = localStorage.getItem('rwr_asr_method_v1') as AsrMethodId | null;
+    if (savedAsr) asrMethodId = savedAsr;
+  } catch {
+    // Fallback to Makkah & Umm Al-Qura defaults
+  }
+
+  return { city, methodId, asrMethodId };
+}
+
+export const Dashboard: React.FC<DashboardProps> = ({
+  currentPage,
+  prayerSettingsVersion,
+  onOpenMushaf,
+  onOpenAzkar,
+  onOpenSeerah,
+  onOpenQibla,
+  onOpenTasbih,
+  onOpenAdhan,
+  onOpenHadithBook,
+  onOpenPrayerTimes,
+}) => {
+  const [now, setNow] = useState<Date>(() => new Date());
+  const [isNightExpanded, setIsNightExpanded] = useState<boolean>(false);
+  const [isGregorianPrimary, setIsGregorianPrimary] = useState<boolean>(false);
+
+  // تحديث الوقت والعد التنازلي للصلاة القادمة كل 15 ثانية
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 15000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const prayerSettings = useMemo(
+    () => readSavedPrayerSettings(),
+    [prayerSettingsVersion]
+  );
+
+  const dateInfo = useMemo(() => {
+    const formatted = formatArabicDates(now);
+    return {
+      shortDay: formatted.dayName.replace(/^يوم\s+/, ''),
+      hijriDate: formatted.hijriDate.replace(/هـ$/, ' هـ'),
+      gregorianDate: formatted.gregorianDate.replace(/م$/, ' م'),
+    };
+  }, [now.getFullYear(), now.getMonth(), now.getDate()]);
+
+  const prayerSummary = useMemo(
+    () =>
+      calculatePrayerTimes(prayerSettings.city.lat, prayerSettings.city.lng, now, {
+        methodId: prayerSettings.methodId,
+        asrMethodId: prayerSettings.asrMethodId,
+      }),
+    [prayerSettings, now]
+  );
+
+  // تحديد الصلاة الحالية (آخر وقت دخل بالفعل، أو العشاء بعد منتصف الليل قبل الفجر)
+  const currentPrayer = useMemo(() => {
+    const lastPastIndex = prayerSummary.prayers.reduce(
+      (acc, prayer, idx) => (prayer.isPast ? idx : acc),
+      -1
+    );
+    if (lastPastIndex >= 0) {
+      return prayerSummary.prayers[lastPastIndex];
+    }
+    return prayerSummary.prayers[prayerSummary.prayers.length - 1];
+  }, [prayerSummary.prayers]);
+
+  const nightTimes = useMemo(
+    () =>
+      calculateNightTimes(prayerSettings.city.lat, prayerSettings.city.lng, now, {
+        methodId: prayerSettings.methodId,
+        asrMethodId: prayerSettings.asrMethodId,
+      }),
+    [prayerSettings, now.getFullYear(), now.getMonth(), now.getDate()]
+  );
+
+  return (
+    <div
+      dir="rtl"
+      className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-5 sm:pt-7 pb-8 flex-1 flex flex-col justify-between"
+    >
+      <div className="space-y-4">
+        {/* ============================================================
+            ١. بطاقة التاريخ الهجري والميلادي وتذكير أذكار اليوم والليلة
+           ============================================================ */}
+        <section
+          aria-label="التاريخ وتذكير الأذكار"
+          className="rounded-[26px] border p-4 sm:p-5 shadow-[0_8px_28px_-16px_rgba(20,30,22,0.14)] transition-colors"
+          style={{
+            backgroundColor: 'var(--theme-surface-alt)',
+            borderColor: 'var(--theme-border)',
+          }}
+        >
+          {/* شريط التاريخ */}
+          <div
+            className="rounded-full border px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs sm:text-[13.5px] shadow-[0_2px_10px_-6px_rgba(0,0,0,0.08)]"
+            style={{
+              backgroundColor: 'var(--theme-surface)',
+              borderColor: 'var(--theme-border)',
+            }}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Calendar
+                className="w-4 h-4 shrink-0"
+                style={{ color: 'var(--theme-accent-strong)' }}
+              />
+              <span
+                className="font-bold whitespace-nowrap"
+                style={{ color: 'var(--theme-accent-strong)' }}
+              >
+                {dateInfo.shortDay}
+              </span>
+              <span
+                aria-hidden="true"
+                className="opacity-35 select-none"
+                style={{ color: 'var(--theme-text-muted)' }}
+              >
+                |
+              </span>
+              <span
+                className={`truncate tabular-nums ${
+                  isGregorianPrimary ? 'font-medium opacity-80' : 'font-extrabold'
+                }`}
+                style={{ color: 'var(--theme-text-heading)' }}
+              >
+                {isGregorianPrimary ? dateInfo.gregorianDate : dateInfo.hijriDate}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIsGregorianPrimary((prev) => !prev)}
+              className="w-7 h-7 rounded-full border flex items-center justify-center shrink-0 transition-transform active:scale-95 cursor-pointer rwr-focus"
+              style={{
+                backgroundColor: 'var(--theme-surface-alt)',
+                borderColor: 'var(--theme-border)',
+                color: 'var(--theme-accent-strong)',
+              }}
+              title="تبديل إبراز التاريخ الهجري والميلادي"
+              aria-label="تبديل إبراز التاريخ الهجري والميلادي"
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5" />
+            </button>
+
+            <span
+              className={`truncate tabular-nums ${
+                isGregorianPrimary ? 'font-extrabold' : 'font-medium'
+              }`}
+              style={{
+                color: isGregorianPrimary
+                  ? 'var(--theme-text-heading)'
+                  : 'var(--theme-text-muted)',
+              }}
+            >
+              {isGregorianPrimary ? dateInfo.hijriDate : dateInfo.gregorianDate}
+            </span>
+          </div>
+
+          {/* فاصل ناعم */}
+          <div
+            className="my-3.5 border-t"
+            style={{ borderColor: 'var(--theme-border)', opacity: 0.7 }}
+          />
+
+          {/* سطر التذكير بأذكار اليوم والليلة */}
+          <div className="flex items-center justify-between gap-3 px-1">
+            <div className="flex items-center gap-2 min-w-0">
+              <ShieldCheck
+                className="w-[18px] h-[18px] shrink-0"
+                style={{ color: 'var(--theme-primary)' }}
+              />
+              <span
+                className="text-xs sm:text-sm font-semibold truncate"
+                style={{ color: 'var(--theme-text)' }}
+              >
+                حافظ على أذكار اليوم والليلة
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={onOpenAzkar}
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold transition-opacity hover:opacity-80 cursor-pointer shrink-0 whitespace-nowrap rwr-focus rounded-lg px-1.5 py-1"
+              style={{ color: 'var(--theme-accent-strong)' }}
+            >
+              <span className="underline underline-offset-4 decoration-[1.5px]">
+                الأذكار
+              </span>
+              <ArrowLeft className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </section>
+
+        {/* ============================================================
+            ٢. بطاقة الصلاة الحالية والقادمة ومواقيت الصلوات الست بأيقوناتها
+           ============================================================ */}
+        <section
+          aria-label="مواقيت الصلاة"
+          className="rounded-[26px] border p-5 sm:p-6 shadow-[0_10px_30px_-16px_rgba(20,30,22,0.14)] transition-colors"
+          style={{
+            backgroundColor: 'var(--theme-surface)',
+            borderColor: 'var(--theme-border)',
+          }}
+        >
+          {/* رأس البطاقة: الصلاة القادمة + الحالية + زر المواقيت */}
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <div
+                className="w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 mt-0.5"
+                style={{
+                  backgroundColor: 'var(--theme-surface-alt)',
+                  borderColor: 'var(--theme-border)',
+                  color: 'var(--theme-accent-strong)',
+                }}
+              >
+                <Clock className="w-5 h-5" />
+              </div>
+
+              <div className="min-w-0 space-y-0.5">
+                <p
+                  className="text-sm sm:text-[15px] font-extrabold leading-snug"
+                  style={{ color: 'var(--theme-text-heading)' }}
+                >
+                  الصلاة القادمة:
+                </p>
+                <p className="text-[15px] sm:text-lg font-extrabold leading-snug tabular-nums">
+                  <span style={{ color: 'var(--theme-accent-strong)' }}>
+                    {prayerSummary.nextPrayer.nameAr}
+                  </span>{' '}
+                  <span style={{ color: 'var(--theme-text-heading)' }}>
+                    ({formatTime12HourAr(prayerSummary.nextPrayer.timeStr)})
+                  </span>
+                </p>
+                <p
+                  className="text-xs sm:text-[13px] font-medium leading-relaxed tabular-nums pt-0.5"
+                  style={{ color: 'var(--theme-text-muted)' }}
+                >
+                  متبقي على الأذان: {formatRemainingArabic(prayerSummary.remainingSeconds)}
+                </p>
+                {currentPrayer && (
+                  <p
+                    className="text-[11.5px] font-bold pt-0.5"
+                    style={{ color: 'var(--theme-primary)' }}
+                  >
+                    الوقت الحالي: {currentPrayer.nameAr} · {prayerSettings.city.name}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              data-testid="open-prayer-times-btn"
+              onClick={onOpenPrayerTimes}
+              className="min-h-[38px] px-3.5 py-1.5 rounded-full border flex items-center gap-1 text-xs sm:text-[13px] font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap active:scale-95 rwr-focus"
+              style={{
+                backgroundColor: 'var(--theme-surface-alt)',
+                borderColor: 'var(--theme-border)',
+                color: 'var(--theme-text-heading)',
+              }}
+            >
+              <span>المواقيت</span>
+              <ChevronLeft className="w-3.5 h-3.5 shrink-0" />
+            </button>
+          </div>
+
+          {/* شبكة المواقيت الستة بأيقونة كل وقت وتمييز الصلاة الحالية والقادمة */}
+          <div className="grid grid-cols-3 gap-2.5 sm:gap-3 mt-5">
+            {prayerSummary.prayers.map((prayer) => {
+              const isNext = prayer.isNext;
+              const isCurrent = currentPrayer?.id === prayer.id && !isNext;
+              const PrayerIcon = PRAYER_ICONS[prayer.id] || Clock;
+
+              return (
+                <div
+                  key={prayer.id}
+                  className="rounded-2xl border py-3 px-2 text-center transition-colors flex flex-col items-center justify-between gap-1"
+                  style={
+                    isNext
+                      ? {
+                          backgroundColor: 'var(--theme-accent-soft)',
+                          borderColor: 'var(--theme-accent)',
+                        }
+                      : isCurrent
+                        ? {
+                            backgroundColor: 'var(--theme-primary-soft)',
+                            borderColor: 'var(--theme-primary)',
+                          }
+                        : {
+                            backgroundColor: 'var(--theme-reading-bg)',
+                            borderColor: 'var(--theme-border)',
+                          }
+                  }
+                >
+                  <div className="flex items-center justify-center gap-1.5">
+                    <span
+                      style={{
+                        color: isNext
+                          ? 'var(--theme-accent-strong)'
+                          : isCurrent
+                            ? 'var(--theme-primary)'
+                            : 'var(--theme-text-muted)',
+                      }}
+                    >
+                      <PrayerIcon className="w-3.5 h-3.5 shrink-0" />
+                    </span>
+                    <p
+                      className={`text-xs sm:text-sm ${
+                        isNext || isCurrent ? 'font-extrabold' : 'font-semibold'
+                      }`}
+                      style={{
+                        color:
+                          isNext || isCurrent
+                            ? 'var(--theme-text-heading)'
+                            : 'var(--theme-text-muted)',
+                      }}
+                    >
+                      {prayer.nameAr}
+                    </p>
+                  </div>
+
+                  <p
+                    className={`text-xs sm:text-[14px] tabular-nums ${
+                      isNext || isCurrent ? 'font-extrabold' : 'font-bold'
+                    }`}
+                    style={{
+                      color:
+                        isNext || isCurrent
+                          ? 'var(--theme-text-heading)'
+                          : 'var(--theme-text)',
+                    }}
+                  >
+                    {formatTime12HourAr(prayer.timeStr)}
+                  </p>
+
+                  {isNext && (
+                    <span
+                      className="text-[10px] font-extrabold leading-none"
+                      style={{ color: 'var(--theme-accent-strong)' }}
+                    >
+                      القادمة
+                    </span>
+                  )}
+                  {isCurrent && (
+                    <span
+                      className="text-[10px] font-extrabold leading-none"
+                      style={{ color: 'var(--theme-primary)' }}
+                    >
+                      الحالية
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* ============================================================
+            ٣. بطاقة أوقات الليل (الثلث الأخير ومنتصف الليل الشرعي)
+           ============================================================ */}
+        <section
+          aria-label="أوقات الليل"
+          className="rounded-[24px] border shadow-[0_8px_24px_-16px_rgba(20,30,22,0.12)] overflow-hidden transition-colors"
+          style={{
+            backgroundColor: 'var(--theme-surface)',
+            borderColor: 'var(--theme-border)',
+          }}
+        >
+          <button
+            type="button"
+            data-testid="night-times-toggle"
+            onClick={() => setIsNightExpanded((prev) => !prev)}
+            aria-expanded={isNightExpanded}
+            className="w-full min-h-[60px] px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2.5 cursor-pointer rwr-focus"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: 'var(--theme-surface-alt)',
+                  borderColor: 'var(--theme-border)',
+                  color: 'var(--theme-accent-strong)',
+                }}
+              >
+                <Moon className="w-4 h-4" />
+              </div>
+              <span
+                className="text-sm sm:text-[15.5px] font-extrabold whitespace-nowrap"
+                style={{ color: 'var(--theme-text-heading)' }}
+              >
+                أوقات الليل
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <span
+                className="px-3 py-1.5 rounded-xl border text-xs sm:text-[13px] font-bold tabular-nums whitespace-nowrap"
+                style={{
+                  backgroundColor: 'var(--theme-reading-bg)',
+                  borderColor: 'var(--theme-border)',
+                  color: 'var(--theme-text-heading)',
+                }}
+              >
+                الثلث الأخير: {nightTimes.lastThirdStartStr}
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 transition-transform duration-200 shrink-0 ${
+                  isNightExpanded ? 'rotate-180' : ''
+                }`}
+                style={{ color: 'var(--theme-text-muted)' }}
+              />
+            </div>
+          </button>
+
+          {isNightExpanded && (
+            <div
+              className="px-4 sm:px-5 pb-4 pt-3 border-t space-y-3 animate-fade-in"
+              style={{ borderColor: 'var(--theme-border)' }}
+            >
+              <div className="grid grid-cols-3 gap-2.5">
+                <div
+                  className="rounded-2xl border py-2.5 px-2 text-center"
+                  style={{
+                    backgroundColor: 'var(--theme-reading-bg)',
+                    borderColor: 'var(--theme-border)',
+                  }}
+                >
+                  <p
+                    className="text-[11px] sm:text-xs font-semibold"
+                    style={{ color: 'var(--theme-text-muted)' }}
+                  >
+                    بداية الليل
+                  </p>
+                  <p
+                    className="mt-1 text-xs sm:text-sm font-bold tabular-nums"
+                    style={{ color: 'var(--theme-text-heading)' }}
+                  >
+                    {nightTimes.nightStartStr}
+                  </p>
+                </div>
+
+                <div
+                  className="rounded-2xl border py-2.5 px-2 text-center"
+                  style={{
+                    backgroundColor: 'var(--theme-reading-bg)',
+                    borderColor: 'var(--theme-border)',
+                  }}
+                >
+                  <p
+                    className="text-[11px] sm:text-xs font-semibold"
+                    style={{ color: 'var(--theme-text-muted)' }}
+                  >
+                    منتصف الليل
+                  </p>
+                  <p
+                    className="mt-1 text-xs sm:text-sm font-bold tabular-nums"
+                    style={{ color: 'var(--theme-text-heading)' }}
+                  >
+                    {nightTimes.midnightStr}
+                  </p>
+                </div>
+
+                <div
+                  className="rounded-2xl border py-2.5 px-2 text-center"
+                  style={{
+                    backgroundColor: 'var(--theme-accent-soft)',
+                    borderColor: 'var(--theme-accent)',
+                  }}
+                >
+                  <p
+                    className="text-[11px] sm:text-xs font-bold"
+                    style={{ color: 'var(--theme-accent-strong)' }}
+                  >
+                    الثلث الأخير
+                  </p>
+                  <p
+                    className="mt-1 text-xs sm:text-sm font-extrabold tabular-nums"
+                    style={{ color: 'var(--theme-text-heading)' }}
+                  >
+                    {nightTimes.lastThirdStartStr}
+                  </p>
+                </div>
+              </div>
+
+              <p
+                className="text-[11.5px] sm:text-xs text-center tabular-nums"
+                style={{ color: 'var(--theme-text-muted)' }}
+              >
+                مدة الليل: {nightTimes.nightDurationLabel} · ينتهي بأذان الفجر ({nightTimes.nightEndStr})
+              </p>
+            </div>
+          )}
+        </section>
+
+        {/* ============================================================
+            ٤. الأقسام الرئيسية (فتح المصحف + الأذكار + السيرة + القبلة + السبحة + الأذان)
+           ============================================================ */}
+        <section aria-label="الأقسام الرئيسية" className="pt-1 space-y-3">
+          {/* زر فتح المصحف الرئيسي */}
+          <button
+            type="button"
+            data-testid="open-mushaf-btn"
+            onClick={onOpenMushaf}
+            className="w-full min-h-[76px] rounded-[24px] px-5 sm:px-6 py-4 flex items-center justify-between gap-4 shadow-[0_12px_28px_-14px_rgba(20,40,28,0.35)] active:scale-[0.99] transition-all cursor-pointer rwr-focus group"
+            style={{
+              backgroundColor: 'var(--theme-primary)',
+              color: '#FFFFFF',
+            }}
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div
+                className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border"
+                style={{
+                  backgroundColor: 'rgba(255, 255, 255, 0.14)',
+                  borderColor: 'rgba(255, 255, 255, 0.22)',
+                }}
+              >
+                <BookOpen className="w-6 h-6 text-white" />
+              </div>
+              <div className="text-right min-w-0">
+                <span className="block font-surah-title font-bold text-2xl sm:text-[26px] leading-snug text-white">
+                  فتح المصحف
+                </span>
+                <span className="block text-xs sm:text-[13px] text-white/80 font-medium tabular-nums">
+                  متابعة التلاوة · صفحة {currentPage}
+                </span>
+              </div>
+            </div>
+
+            <span
+              className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-transform group-hover:-translate-x-0.5"
+              style={{ backgroundColor: 'rgba(255, 255, 255, 0.16)' }}
+            >
+              <ChevronLeft className="w-5 h-5 text-white" />
+            </span>
+          </button>
+
+          {/* بطاقتا الأذكار والسيرة النبوية (بأيقونة كتاب للسيرة) */}
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              data-testid="open-azkar-btn"
+              onClick={onOpenAzkar}
+              className="rounded-[24px] border p-4 sm:p-5 text-right flex flex-col justify-between gap-3.5 shadow-[0_8px_24px_-16px_rgba(20,30,22,0.12)] active:scale-[0.99] transition-all cursor-pointer rwr-focus group"
+              style={{
+                backgroundColor: 'var(--theme-surface)',
+                borderColor: 'var(--theme-border)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div
+                  className="w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: 'var(--theme-primary-soft)',
+                    borderColor: 'var(--theme-border)',
+                    color: 'var(--theme-primary)',
+                  }}
+                >
+                  <BookMarked className="w-5 h-5" />
+                </div>
+                <ChevronLeft
+                  className="w-4 h-4 shrink-0 transition-transform group-hover:-translate-x-0.5"
+                  style={{ color: 'var(--theme-text-muted)' }}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <h2
+                  className="font-surah-title font-bold text-lg sm:text-xl leading-snug"
+                  style={{ color: 'var(--theme-text-heading)' }}
+                >
+                  الأذكار
+                </h2>
+                <p
+                  className="text-[11.5px] sm:text-xs leading-relaxed line-clamp-2"
+                  style={{ color: 'var(--theme-text-muted)' }}
+                >
+                  الصباح · المساء · النوم · أذكار مأثورة
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              data-testid="open-seerah-btn"
+              onClick={onOpenSeerah}
+              className="rounded-[24px] border p-4 sm:p-5 text-right flex flex-col justify-between gap-3.5 shadow-[0_8px_24px_-16px_rgba(20,30,22,0.12)] active:scale-[0.99] transition-all cursor-pointer rwr-focus group"
+              style={{
+                backgroundColor: 'var(--theme-surface)',
+                borderColor: 'var(--theme-border)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div
+                  className="w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: 'var(--theme-accent-soft)',
+                    borderColor: 'var(--theme-border)',
+                    color: 'var(--theme-accent-strong)',
+                  }}
+                >
+                  <BookText className="w-5 h-5" />
+                </div>
+                <ChevronLeft
+                  className="w-4 h-4 shrink-0 transition-transform group-hover:-translate-x-0.5"
+                  style={{ color: 'var(--theme-text-muted)' }}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <h2
+                  className="font-surah-title font-bold text-lg sm:text-xl leading-snug"
+                  style={{ color: 'var(--theme-text-heading)' }}
+                >
+                  السيرة النبوية
+                </h2>
+                <p
+                  className="text-[11.5px] sm:text-xs leading-relaxed line-clamp-2"
+                  style={{ color: 'var(--theme-text-muted)' }}
+                >
+                  المولد · البعثة · الهجرة · الغزوات · الوفاة
+                </p>
+              </div>
+            </button>
+          </div>
+
+          {/* بطاقات القبلة والسبحة والأذان بأيقونات مميزة */}
+          <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+            <button
+              type="button"
+              data-testid="open-qibla-btn"
+              onClick={onOpenQibla}
+              className="rounded-[22px] border p-3.5 sm:p-4 text-center flex flex-col items-center justify-center gap-2.5 shadow-[0_8px_24px_-16px_rgba(20,30,22,0.12)] active:scale-[0.98] transition-all cursor-pointer rwr-focus"
+              style={{
+                backgroundColor: 'var(--theme-surface)',
+                borderColor: 'var(--theme-border)',
+              }}
+            >
+              <div
+                className="w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: 'var(--theme-primary-soft)',
+                  borderColor: 'var(--theme-border)',
+                  color: 'var(--theme-primary)',
+                }}
+              >
+                <Compass className="w-5 h-5" />
+              </div>
+              <div className="space-y-0.5">
+                <h2
+                  className="font-surah-title font-bold text-base sm:text-lg leading-snug"
+                  style={{ color: 'var(--theme-text-heading)' }}
+                >
+                  القبلة
+                </h2>
+                <p
+                  className="text-[11px] leading-snug"
+                  style={{ color: 'var(--theme-text-muted)' }}
+                >
+                  البوصلة والمسافة
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              data-testid="open-tasbih-btn"
+              onClick={onOpenTasbih}
+              className="rounded-[22px] border p-3.5 sm:p-4 text-center flex flex-col items-center justify-center gap-2.5 shadow-[0_8px_24px_-16px_rgba(20,30,22,0.12)] active:scale-[0.98] transition-all cursor-pointer rwr-focus"
+              style={{
+                backgroundColor: 'var(--theme-surface)',
+                borderColor: 'var(--theme-border)',
+              }}
+            >
+              <div
+                className="w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: 'var(--theme-accent-soft)',
+                  borderColor: 'var(--theme-border)',
+                  color: 'var(--theme-accent-strong)',
+                }}
+              >
+                <TasbihBeadsIcon className="w-5 h-5" />
+              </div>
+              <div className="space-y-0.5">
+                <h2
+                  className="font-surah-title font-bold text-base sm:text-lg leading-snug"
+                  style={{ color: 'var(--theme-text-heading)' }}
+                >
+                  السبحة
+                </h2>
+                <p
+                  className="text-[11px] leading-snug"
+                  style={{ color: 'var(--theme-text-muted)' }}
+                >
+                  ٣٣ · ١٠٠ · ١٠٠٠
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              data-testid="open-adhan-btn"
+              onClick={onOpenAdhan}
+              className="rounded-[22px] border p-3.5 sm:p-4 text-center flex flex-col items-center justify-center gap-2.5 shadow-[0_8px_24px_-16px_rgba(20,30,22,0.12)] active:scale-[0.98] transition-all cursor-pointer rwr-focus"
+              style={{
+                backgroundColor: 'var(--theme-surface)',
+                borderColor: 'var(--theme-border)',
+              }}
+            >
+              <div
+                className="w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: 'var(--theme-primary-soft)',
+                  borderColor: 'var(--theme-border)',
+                  color: 'var(--theme-primary)',
+                }}
+              >
+                <Volume2 className="w-5 h-5" />
+              </div>
+              <div className="space-y-0.5">
+                <h2
+                  className="font-surah-title font-bold text-base sm:text-lg leading-snug"
+                  style={{ color: 'var(--theme-text-heading)' }}
+                >
+                  الأذان
+                </h2>
+                <p
+                  className="text-[11px] leading-snug"
+                  style={{ color: 'var(--theme-text-muted)' }}
+                >
+                  التنبيه والمؤذنون
+                </p>
+              </div>
+            </button>
+          </div>
+        </section>
+
+        {/* ============================================================
+            ٥. كتب الحديث الصحيحة (ثماني أيقونات مستقلة لكل كتاب)
+           ============================================================ */}
+        <section
+          aria-label="كتب الحديث الصحيحة"
+          className="rounded-[26px] border p-4 sm:p-5 space-y-3.5 shadow-[0_8px_24px_-16px_rgba(20,30,22,0.12)]"
+          style={{
+            backgroundColor: 'var(--theme-surface)',
+            borderColor: 'var(--theme-border)',
+          }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div
+                className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: 'var(--theme-surface-alt)',
+                  borderColor: 'var(--theme-border)',
+                  color: 'var(--theme-primary)',
+                }}
+              >
+                <Book className="w-4 h-4" />
+              </div>
+              <div>
+                <h2
+                  className="font-surah-title font-bold text-lg sm:text-xl leading-snug"
+                  style={{ color: 'var(--theme-text-heading)' }}
+                >
+                  كتب الحديث الصحيحة
+                </h2>
+                <p className="text-[11px]" style={{ color: 'var(--theme-text-muted)' }}>
+                  تصفح وبحث بنصوص نبوية موثوقة
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            {CANONICAL_BOOKS.map((book, idx) => {
+              const useAccentTone = idx % 2 === 1;
+              return (
+                <button
+                  key={book.id}
+                  type="button"
+                  data-testid={`open-hadith-book-${book.id}`}
+                  onClick={() => onOpenHadithBook(book.id)}
+                  className="rounded-2xl border px-3 py-3.5 text-center flex flex-col items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer rwr-focus group"
+                  style={{
+                    backgroundColor: 'var(--theme-reading-bg)',
+                    borderColor: 'var(--theme-border)',
+                  }}
+                >
+                  <div
+                    className="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 transition-transform group-hover:-translate-y-0.5"
+                    style={{
+                      backgroundColor: useAccentTone
+                        ? 'var(--theme-accent-soft)'
+                        : 'var(--theme-primary-soft)',
+                      borderColor: 'var(--theme-border)',
+                      color: useAccentTone
+                        ? 'var(--theme-accent-strong)'
+                        : 'var(--theme-primary)',
+                    }}
+                  >
+                    <BookOpen className="w-4 h-4" />
+                  </div>
+                  <span
+                    className="text-xs sm:text-[13px] font-extrabold leading-snug"
+                    style={{ color: 'var(--theme-text-heading)' }}
+                  >
+                    {book.shortNameAr}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+
+      {/* ============================================================
+          ٦. بطاقة الصدقة الجارية الصغيرة الهادئة في أسفل الواجهة
+         ============================================================ */}
+      <footer className="mt-auto pt-8 pb-2 flex justify-center">
+        <div
+          data-testid="sadaqah-footer-card"
+          className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-2xl border text-center"
+          style={{
+            backgroundColor: 'var(--theme-surface)',
+            borderColor: 'var(--theme-border)',
+          }}
+        >
+          <span
+            className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0"
+            style={{
+              backgroundColor: 'var(--theme-accent-soft)',
+              color: 'var(--theme-accent-strong)',
+            }}
+            aria-hidden="true"
+          >
+            <Heart className="w-3.5 h-3.5" />
+          </span>
+          <p
+            className="text-xs sm:text-[13px] font-semibold leading-relaxed"
+            style={{ color: 'var(--theme-text-muted)' }}
+          >
+            صدقة جارية عن رمضان أحمد الشداد وعن موتى المسلمين
+          </p>
+        </div>
+      </footer>
+    </div>
+  );
+};

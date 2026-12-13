@@ -1,0 +1,41 @@
+{
+  "id": "/",
+  "name": "روح وريحان: القرآن الكريم بدون انترنت",
+  "short_name": "روح وريحان",
+  "description": "تطبيق روح وريحان لقراءة القرآن الكريم كاملاً 114 سورة بالرسم العثماني بدون إنترنت مع الاستماع الصوتي المباشر لكبار القراء.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#064e3b",
+  "theme_color": "#064e3b",
+  "orientation": "portrait",
+  "dir": "rtl",
+  "lang": "ar",
+  "categories": ["books", "lifestyle", "education"],
+  "icons": [
+    {
+      "src": "/assets/aistudio/file_0000000017648210b60467c829f100db_a14db709.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

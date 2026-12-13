@@ -1,0 +1,586 @@
+import React, { useState, useEffect } from 'react';
+import {
+  X,
+  Clock,
+  MapPin,
+  Volume2,
+  Compass,
+  Check,
+  Navigation,
+  Sliders,
+  ArrowLeft,
+  ArrowRight,
+  AlertCircle,
+  CheckCircle2
+} from 'lucide-react';
+import {
+  POPULAR_CITIES,
+  CALCULATION_METHODS,
+  LocationCity,
+  CalculationMethodId,
+  AsrMethodId,
+  calculatePrayerTimes,
+  calculateQibla,
+  formatRemainingTime
+} from '../utils/prayerTimes';
+import { toArabicDigits } from '../utils/arabicNumbers';
+import { RuhCardEmblem } from './RuhCardEmblem';
+
+interface PrayerTimesModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  isOnline: boolean;
+  onOpenAdhanStudio?: () => void;
+}
+
+export const PrayerTimesModal: React.FC<PrayerTimesModalProps> = ({
+  isOpen,
+  onClose,
+  onOpenAdhanStudio
+}) => {
+  const [selectedCity, setSelectedCity] = useState<LocationCity>(() => {
+    try {
+      const saved = localStorage.getItem('rwr_selected_city_v2');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return POPULAR_CITIES[0]; // مكة المكرمة
+  });
+
+  const [calcMethod, setCalcMethod] = useState<CalculationMethodId>(() => {
+    return (localStorage.getItem('rwr_calc_method_v1') as CalculationMethodId) || 'umm_al_qura';
+  });
+
+  const [asrMethod, setAsrMethod] = useState<AsrMethodId>(() => {
+    return (localStorage.getItem('rwr_asr_method_v1') as AsrMethodId) || 'standard';
+  });
+
+  const [isUsingGPS, setIsUsingGPS] = useState<boolean>(false);
+  const [customCoords, setCustomCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [gpsStatusMessage, setGpsStatusMessage] = useState<{ type: 'info' | 'warning'; text: string } | null>(null);
+  const [activeTab, setActiveTab] = useState<'schedule' | 'qibla' | 'settings'>('schedule');
+
+  const [now, setNow] = useState<Date>(new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  if (!isOpen) return null;
+
+  const lat = customCoords ? customCoords.lat : selectedCity.lat;
+  const lng = customCoords ? customCoords.lng : selectedCity.lng;
+
+  const { prayers, nextPrayer, remainingSeconds } = calculatePrayerTimes(lat, lng, now, {
+    methodId: calcMethod,
+    asrMethodId: asrMethod
+  });
+
+  const qiblaInfo = calculateQibla(lat, lng);
+  const currentMethodMeta = CALCULATION_METHODS.find((m) => m.id === calcMethod) || CALCULATION_METHODS[0];
+
+  const handleCitySelect = (city: LocationCity) => {
+    setSelectedCity(city);
+    setIsUsingGPS(false);
+    setCustomCoords(null);
+    setGpsStatusMessage(null);
+    localStorage.setItem('rwr_selected_city_v2', JSON.stringify(city));
+  };
+
+  const handleRequestGPS = () => {
+    if (!navigator.geolocation) {
+      setGpsStatusMessage({
+        type: 'warning',
+        text: 'خدمة تحديد الموقع الجغرافي غير مدعومة في هذا المتصفح، يتم الحساب وفق المدينة المختارة.'
+      });
+      return;
+    }
+
+    setGpsStatusMessage({
+      type: 'info',
+      text: 'جاري تحديد الإحداثيات الجغرافية لموقعك الحالي...'
+    });
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setCustomCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setIsUsingGPS(true);
+        setGpsStatusMessage({
+          type: 'info',
+          text: 'تم تحديث المواقيت واتجاه القبلة وفق موقعك الجغرافي الحالي (GPS).'
+        });
+      },
+      () => {
+        setGpsStatusMessage({
+          type: 'warning',
+          text: 'تعذر جلب إحداثيات GPS، يستمر الحساب الفلكي وفق المدينة المحددة.'
+        });
+      },
+      { timeout: 10000 }
+    );
+  };
+
+  const handleSaveMethod = (method: CalculationMethodId) => {
+    setCalcMethod(method);
+    localStorage.setItem('rwr_calc_method_v1', method);
+  };
+
+  const handleSaveAsr = (asr: AsrMethodId) => {
+    setAsrMethod(asr);
+    localStorage.setItem('rwr_asr_method_v1', asr);
+  };
+
+  return (
+    <div
+      dir="rtl"
+      className="fixed inset-0 z-50 bg-[#F6F2E9] dark:bg-[#0C1815] text-[#1C1B18] dark:text-[#F6F2E9] overflow-y-auto overflow-x-hidden flex flex-col animate-fade-in font-sans transition-colors"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="prayer-times-title"
+    >
+      {/* ترويسة الصفحة الثابتة */}
+      <header className="sticky top-0 z-30 bg-[#0F2E26]/95 dark:bg-[#10201C]/95 backdrop-blur-md border-b border-[#D8D1C0] px-3 sm:px-6 py-3 shadow-md">
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#059669] hover:bg-[#047857] text-[#F6F2E9] text-xs font-bold flex items-center gap-1.5 border border-[#C59B27]/55 transition shrink-0 rwr-focus"
+              title="العودة للرئيسية"
+              aria-label="العودة للرئيسية"
+            >
+              <ArrowRight className="w-4 h-4 text-[#C59B27]" />
+              <span>العودة</span>
+            </button>
+
+            <RuhCardEmblem variant="prayer-qibla" size="sm" />
+
+            <div className="min-w-0 flex-1">
+              <h3
+                id="prayer-times-title"
+                className="font-bold text-sm sm:text-base text-[#F6F2E9] font-surah-title truncate"
+              >
+                مواقيت الصلوات الخمس والقبلة
+              </h3>
+              <p className="text-[11px] text-[#B8B3A6] font-medium truncate">
+                حساب فلكي محلي دقيق دون إنترنت • اتجاه القبلة لكافة مدن العالم
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-9 h-9 rounded-xl flex items-center justify-center bg-white/10 text-[#B8B3A6] hover:bg-[#A82A2A]/25 hover:text-red-300 transition rwr-focus shrink-0"
+            title="إغلاق النافذة"
+            aria-label="إغلاق النافذة"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      </header>
+
+      {/* محتوى الصفحة الكاملة القابل للتمرير */}
+      <main className="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
+        {/* شريط التبويبات المتجاوب */}
+        <div className="p-2 rounded-2xl border border-[#D8D1C0] dark:border-[#243B34] bg-[#FAF7F0] dark:bg-[#0F2E26]/80 grid grid-cols-3 gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab('schedule')}
+            className={`py-2 px-2 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center justify-center gap-1.5 rwr-focus min-h-[40px] ${
+              activeTab === 'schedule'
+                ? 'bg-[#059669] text-[#F6F2E9] shadow-xs ring-1 ring-[#C59B27]/50'
+                : 'bg-[#F6F2E9] dark:bg-[#0C1815] text-[#1C1B18] dark:text-[#B8B3A6] hover:text-[#0F2E26] dark:hover:text-[#F6F2E9]'
+            }`}
+          >
+            <Clock className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">المواقيت</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('qibla')}
+            className={`py-2 px-2 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center justify-center gap-1.5 rwr-focus min-h-[40px] ${
+              activeTab === 'qibla'
+                ? 'bg-[#059669] text-[#F6F2E9] shadow-xs ring-1 ring-[#C59B27]/50'
+                : 'bg-[#F6F2E9] dark:bg-[#0C1815] text-[#1C1B18] dark:text-[#B8B3A6] hover:text-[#0F2E26] dark:hover:text-[#F6F2E9]'
+            }`}
+          >
+            <Compass className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">بوصلة القبلة</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('settings')}
+            className={`py-2 px-2 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center justify-center gap-1.5 rwr-focus min-h-[40px] ${
+              activeTab === 'settings'
+                ? 'bg-[#059669] text-[#F6F2E9] shadow-xs ring-1 ring-[#C59B27]/50'
+                : 'bg-[#F6F2E9] dark:bg-[#0C1815] text-[#1C1B18] dark:text-[#B8B3A6] hover:text-[#0F2E26] dark:hover:text-[#F6F2E9]'
+            }`}
+          >
+            <Sliders className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">طرق الحساب</span>
+          </button>
+        </div>
+          
+          {/* شريط اختيار المدينة وتحديد الموقع الجغرافي */}
+          <div className="bg-[#FAF7F0] dark:bg-[#0F2E26]/80 border border-[#D8D1C0] dark:border-[#243B34] rounded-2xl p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs text-[#1C1B18] dark:text-[#F6F2E9] min-w-0 flex-1">
+                <MapPin className="w-4 h-4 text-[#059669] dark:text-[#D4AF47] shrink-0" />
+                <label htmlFor="prayer-city-select" className="font-bold shrink-0">
+                  المدينة:
+                </label>
+                <select
+                  id="prayer-city-select"
+                  value={isUsingGPS ? 'gps' : selectedCity.id}
+                  onChange={(e) => {
+                    if (e.target.value === 'gps') {
+                      handleRequestGPS();
+                    } else {
+                      const found = POPULAR_CITIES.find((c) => c.id === e.target.value);
+                      if (found) handleCitySelect(found);
+                    }
+                  }}
+                  className="bg-[#F6F2E9] dark:bg-[#0C1815] text-[#0F2E26] dark:text-[#F6F2E9] border border-[#D8D1C0] dark:border-[#D4AF47]/40 rounded-xl px-2.5 py-1.5 text-xs font-bold focus:outline-none cursor-pointer min-w-0 flex-1 truncate rwr-focus"
+                >
+                  {isUsingGPS && <option value="gps">موقعي الجغرافي الحالي (GPS)</option>}
+                  {POPULAR_CITIES.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.country})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleRequestGPS}
+                className="px-3 py-1.5 rounded-xl bg-[#059669] hover:bg-[#047857] text-[#F6F2E9] text-xs font-bold flex items-center gap-1.5 transition active:scale-95 shrink-0 rwr-focus min-h-[36px]"
+              >
+                <Navigation className="w-3.5 h-3.5 text-[#C59B27] shrink-0" />
+                <span>تحديد الموقع (GPS)</span>
+              </button>
+            </div>
+
+            {gpsStatusMessage && (
+              <div
+                className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium ${
+                  gpsStatusMessage.type === 'warning'
+                    ? 'bg-[#C59B27]/15 text-[#0F2E26] dark:text-[#F6F2E9] border border-[#C59B27]/40'
+                    : 'bg-[#059669]/15 text-[#0F2E26] dark:text-[#F6F2E9] border border-[#059669]/45'
+                }`}
+              >
+                {gpsStatusMessage.type === 'warning' ? (
+                  <AlertCircle className="w-4 h-4 text-[#C59B27] shrink-0" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 text-[#059669] dark:text-[#D4AF47] shrink-0" />
+                )}
+                <span className="leading-relaxed">{gpsStatusMessage.text}</span>
+              </div>
+            )}
+          </div>
+
+          {/* التبويب الأول: جدول المواقيت والصلاة القادمة */}
+          {activeTab === 'schedule' && (
+            <div className="space-y-4">
+              
+              {/* بطاقة الصلاة القادمة والعد التنازلي البارز */}
+              <div className="bg-gradient-to-r from-[#0F2E26] via-[#0F2E26] to-[#0F2E26] border-2 border-[#C59B27]/55 rounded-3xl p-4 sm:p-5 text-center shadow-xl relative overflow-hidden text-[#F6F2E9]">
+                <div className="text-xs text-[#B8B3A6] font-semibold mb-1 flex items-center justify-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-[#C59B27] shrink-0" />
+                  <span>الصلاة القادمة بإذن الله تعالى</span>
+                </div>
+                
+                <h2 className="text-2xl sm:text-4xl font-bold font-surah-title text-[#F6F2E9] mb-3">
+                  صلاة {nextPrayer?.nameAr}
+                </h2>
+
+                <div className="inline-block bg-black/30 border border-[#C59B27]/55 px-5 sm:px-7 py-2.5 rounded-2xl shadow-inner max-w-full">
+                  <div className="text-[11px] text-[#B8B3A6] mb-0.5 font-medium">
+                    الوقت المتبقي لرفع الأذان:
+                  </div>
+                  <div className="text-2xl sm:text-4xl font-mono font-bold text-[#C59B27] tracking-wider">
+                    {formatRemainingTime(remainingSeconds)}
+                  </div>
+                </div>
+
+                <div className="text-xs text-[#B8B3A6] mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+                  <span>
+                    موعد الأذان: <strong className="text-[#F6F2E9] text-sm font-mono">{nextPrayer?.timeStr}</strong>
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>{currentMethodMeta.nameAr}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>العصر: {asrMethod === 'standard' ? 'الجمهور (ظل مثل)' : 'الحنفي (ظلان)'}</span>
+                </div>
+              </div>
+
+              {/* شبكة مواقيت الصلوات الست (الفجر، الشروق، الظهر، العصر، المغرب، العشاء) */}
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-1 text-xs px-1">
+                  <span className="font-bold text-[#0F2E26] dark:text-[#D4AF47]">
+                    مواقيت اليوم في {isUsingGPS ? 'موقعك الحالي' : selectedCity.name}:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('settings')}
+                    className="text-[11px] text-[#059669] dark:text-[#B8B3A6] hover:underline font-semibold"
+                  >
+                    تعديل طريقة الحساب أو المذهب
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {prayers.map((p) => {
+                    const isNext = p.isNext;
+
+                    return (
+                      <div
+                        key={p.id}
+                        className={`min-w-0 p-3.5 rounded-2xl border-2 transition flex flex-col items-center justify-center text-center ${
+                          isNext
+                            ? 'bg-[#0F2E26] text-[#F6F2E9] border-[#C59B27] shadow-md ring-2 ring-[#C59B27]/30'
+                            : 'bg-[#FAF7F0] dark:bg-[#0F2E26]/50 border-[#D8D1C0] dark:border-[#4F936C]/30 text-[#1C1B18] dark:text-[#F6F2E9]'
+                        }`}
+                      >
+                        <span
+                          className={`text-xs font-bold ${
+                            isNext ? 'text-[#C59B27]' : 'text-[#545149] dark:text-[#B8B3A6]'
+                          }`}
+                        >
+                          {p.nameAr}
+                        </span>
+                        <span
+                          className={`text-xl font-bold font-mono mt-1 ${
+                            isNext ? 'text-[#F6F2E9]' : 'text-[#0F2E26] dark:text-[#F6F2E9]'
+                          }`}
+                        >
+                          {p.timeStr}
+                        </span>
+                        <span
+                          className={`text-[11px] font-semibold mt-1 ${
+                            isNext
+                              ? 'text-[#C59B27]'
+                              : 'text-[#545149] dark:text-[#B8B3A6]'
+                          }`}
+                        >
+                          {isNext ? 'الصلاة القادمة' : p.isPast ? 'انقضت' : 'قادمة'}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* رابط الانتقال السريع لاستوديو الأذان والمؤذنين */}
+              {onOpenAdhanStudio && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenAdhanStudio();
+                  }}
+                  className="w-full text-right bg-[#FAF7F0] dark:bg-[#0F2E26]/70 border border-[#D8D1C0] dark:border-[#D4AF47]/40 hover:border-[#059669] dark:hover:border-[#D4AF47] rounded-2xl p-3.5 flex items-center justify-between gap-3 cursor-pointer transition group shadow-xs rwr-focus"
+                >
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="w-10 h-10 rounded-xl bg-[#059669] text-[#F6F2E9] flex items-center justify-center shrink-0">
+                      <Volume2 className="w-5 h-5 text-[#C59B27]" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="font-bold text-sm text-[#0F2E26] dark:text-[#F6F2E9] truncate">
+                        تخصيص أصوات الأذان والمؤذنين والتنبيهات
+                      </h4>
+                      <p className="text-xs text-[#545149] dark:text-[#B8B3A6] truncate">
+                        ضبط صوت المؤذن وتفعيل أو كتم التنبيه لكل صلاة بصورة مستقلة
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowLeft className="w-4 h-4 text-[#059669] dark:text-[#D4AF47] group-hover:-translate-x-1 transition shrink-0" />
+                </button>
+              )}
+
+            </div>
+          )}
+
+          {/* التبويب الثاني: بوصلة القبلة */}
+          {activeTab === 'qibla' && (
+            <div className="space-y-4 text-center">
+              
+              <div className="bg-[#FAF7F0] dark:bg-[#0F2E26]/70 border border-[#D8D1C0] dark:border-[#243B34] rounded-2xl p-3.5 text-xs text-[#1C1B18] dark:text-[#B8B3A6]">
+                <span className="font-bold text-[#0F2E26] dark:text-[#F6F2E9] block mb-1 text-sm">
+                  🕋 اتجاه القبلة نحو الكعبة المشرفة بمكة المكرمة
+                </span>
+                <p className="leading-relaxed">
+                  محسوبة فلكياً وهندسياً استناداً لإحداثيات {isUsingGPS ? 'موقعك الجغرافي الحالي' : selectedCity.name}. وجّه أعلى الهاتف نحو المؤشر الذهبي.
+                </p>
+              </div>
+
+              {/* قرص البوصلة */}
+              <div className="relative w-60 h-60 sm:w-72 sm:h-72 mx-auto rounded-full bg-gradient-to-tr from-[#0F2E26] to-[#059669] border-4 border-[#C59B27] shadow-2xl flex items-center justify-center overflow-hidden">
+                <span className="absolute top-3 font-bold text-[#C59B27] text-xs sm:text-sm">شمال (N)</span>
+                <span className="absolute bottom-3 font-bold text-[#B8B3A6] text-xs">جنوب (S)</span>
+                <span className="absolute right-3 font-bold text-[#B8B3A6] text-xs">شرق (E)</span>
+                <span className="absolute left-3 font-bold text-[#B8B3A6] text-xs">غرب (W)</span>
+
+                <div className="w-44 h-44 sm:w-48 sm:h-48 rounded-full border border-[#D8D1C0] absolute" />
+                <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full border border-[#D8D1C0] absolute" />
+
+                <div
+                  className="w-full h-full absolute transition-transform duration-700 ease-out flex items-center justify-center"
+                  style={{ transform: `rotate(${qiblaInfo.bearingDegrees}deg)` }}
+                >
+                  <div className="w-1.5 h-24 sm:h-28 bg-gradient-to-t from-transparent via-[#C59B27] to-[#F6F2E9] rounded-full shadow-lg -translate-y-10 sm:-translate-y-12 relative">
+                    <div className="w-6 h-6 rounded-full bg-[#C59B27] border-2 border-[#0F2E26] absolute -top-3 -left-[9px] flex items-center justify-center text-[10px] font-bold text-[#0F2E26] shadow-md">
+                      🕋
+                    </div>
+                  </div>
+                </div>
+
+                <div className="w-10 h-10 rounded-full bg-[#0F2E26] border-2 border-[#C59B27] flex items-center justify-center shadow-md z-10">
+                  <Compass className="w-5 h-5 text-[#C59B27]" />
+                </div>
+              </div>
+
+              {/* بيانات القبلة */}
+              <div className="grid grid-cols-3 gap-2 max-w-md mx-auto pt-1">
+                <div className="bg-[#FAF7F0] dark:bg-[#0F2E26]/70 border border-[#D8D1C0] dark:border-[#243B34] rounded-2xl p-2.5 min-w-0">
+                  <span className="block text-[#545149] dark:text-[#B8B3A6] text-[11px]">زاوية القبلة</span>
+                  <span className="font-bold text-base text-[#0F2E26] dark:text-[#D4AF47] font-mono">
+                    {toArabicDigits(qiblaInfo.bearingDegrees)}°
+                  </span>
+                </div>
+
+                <div className="bg-[#FAF7F0] dark:bg-[#0F2E26]/70 border border-[#D8D1C0] dark:border-[#243B34] rounded-2xl p-2.5 min-w-0">
+                  <span className="block text-[#545149] dark:text-[#B8B3A6] text-[11px]">الاتجاه العام</span>
+                  <span className="font-bold text-xs sm:text-sm text-[#059669] dark:text-[#F6F2E9] block truncate">
+                    {qiblaInfo.directionLabel}
+                  </span>
+                </div>
+
+                <div className="bg-[#FAF7F0] dark:bg-[#0F2E26]/70 border border-[#D8D1C0] dark:border-[#243B34] rounded-2xl p-2.5 min-w-0">
+                  <span className="block text-[#545149] dark:text-[#B8B3A6] text-[11px]">المسافة لمكة</span>
+                  <span className="font-bold text-xs sm:text-sm text-[#0F2E26] dark:text-[#F6F2E9] font-mono">
+                    {toArabicDigits(qiblaInfo.distanceKm)} <span className="text-[10px]">كم</span>
+                  </span>
+                </div>
+              </div>
+
+            </div>
+          )}
+
+          {/* التبويب الثالث: إعدادات طرق الحساب الفلكي والمذهب الفقهي */}
+          {activeTab === 'settings' && (
+            <div className="space-y-4">
+              
+              {/* اختيار هيئة الحساب */}
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-[#0F2E26] dark:text-[#D4AF47]">
+                  هيئة الحساب الفلكي المعتمدة (تُحفظ تلقائياً):
+                </label>
+                <div className="space-y-2">
+                  {CALCULATION_METHODS.map((m) => {
+                    const isSelected = calcMethod === m.id;
+
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => handleSaveMethod(m.id)}
+                        className={`w-full text-right p-3.5 rounded-2xl border-2 transition cursor-pointer flex items-center justify-between gap-2 rwr-focus ${
+                          isSelected
+                            ? 'bg-[#059669]/15 dark:bg-[#0F2E26] border-[#059669] dark:border-[#D4AF47] shadow-xs'
+                            : 'bg-[#FAF7F0] dark:bg-[#0F2E26]/40 border-[#D8D1C0] dark:border-[#4F936C]/25 hover:border-[#059669]/45'
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="font-bold text-xs sm:text-sm text-[#0F2E26] dark:text-[#F6F2E9]">
+                            {m.nameAr}
+                          </div>
+                          <div className="text-[11px] text-[#545149] dark:text-[#B8B3A6] mt-0.5">
+                            {m.subnameAr}
+                          </div>
+                        </div>
+                        {isSelected && (
+                          <span className="w-6 h-6 rounded-full bg-[#059669] text-[#F6F2E9] flex items-center justify-center shrink-0">
+                            <Check className="w-3.5 h-3.5" />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* اختيار مذهب حساب صلاة العصر */}
+              <div className="space-y-2 pt-3 border-t border-[#D8D1C0] dark:border-[#243B34]">
+                <label className="block text-xs font-bold text-[#0F2E26] dark:text-[#D4AF47]">
+                  المذهب الفقهي لحساب وقت صلاة العصر:
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => handleSaveAsr('standard')}
+                    className={`p-3.5 rounded-2xl border-2 text-right transition rwr-focus ${
+                      asrMethod === 'standard'
+                        ? 'bg-[#059669]/15 dark:bg-[#0F2E26] border-[#059669] dark:border-[#D4AF47]'
+                        : 'bg-[#FAF7F0] dark:bg-[#0F2E26]/40 border-[#D8D1C0] dark:border-[#4F936C]/25'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-[#0F2E26] dark:text-[#F6F2E9]">
+                        الجمهور (الشافعي والمالكي والحنبلي)
+                      </span>
+                      {asrMethod === 'standard' && <Check className="w-4 h-4 text-[#059669] dark:text-[#D4AF47] shrink-0" />}
+                    </div>
+                    <div className="text-[11px] text-[#545149] dark:text-[#B8B3A6] mt-1">
+                      يدخل وقت العصر إذا صار ظل كل شيء مثله (ظل واحد)
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleSaveAsr('hanafi')}
+                    className={`p-3.5 rounded-2xl border-2 text-right transition rwr-focus ${
+                      asrMethod === 'hanafi'
+                        ? 'bg-[#059669]/15 dark:bg-[#0F2E26] border-[#059669] dark:border-[#D4AF47]'
+                        : 'bg-[#FAF7F0] dark:bg-[#0F2E26]/40 border-[#D8D1C0] dark:border-[#4F936C]/25'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-[#0F2E26] dark:text-[#F6F2E9]">
+                        المذهب الحنفي
+                      </span>
+                      {asrMethod === 'hanafi' && <Check className="w-4 h-4 text-[#059669] dark:text-[#D4AF47] shrink-0" />}
+                    </div>
+                    <div className="text-[11px] text-[#545149] dark:text-[#B8B3A6] mt-1">
+                      يدخل وقت العصر إذا صار ظل كل شيء مثليه (ظلان)
+                    </div>
+                  </button>
+                </div>
+              </div>
+
+            </div>
+          )}
+
+      </main>
+
+      {/* تذييل الصفحة */}
+      <footer className="mt-auto border-t border-[#D8D1C0] dark:border-[#243B34] bg-[#FAF7F0] dark:bg-[#10201C] px-4 py-3">
+        <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs text-[#545149] dark:text-[#B8B3A6]">
+          <span className="text-[11px] sm:text-xs font-medium">
+            حساب فلكي محلي ١٠٠٪ دون حاجة للاتصال بالإنترنت
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-5 py-2 rounded-xl bg-[#059669] hover:bg-[#047857] text-[#F6F2E9] font-bold text-xs transition shadow-xs rwr-focus min-h-[38px]"
+          >
+            العودة للرئيسية
+          </button>
+        </div>
+      </footer>
+    </div>
+  );
+};

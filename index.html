@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <title>روح وريحان: القرآن الكريم بدون انترنت</title>
+    
+    <!-- SEO & Metadata -->
+    <meta name="description" content="تطبيق روح وريحان لقراءة القرآن الكريم كاملاً 114 سورة بالرسم العثماني بدون إنترنت مع الاستماع الصوتي المباشر لكبار القراء وتكبير الخط لكبار السن." />
+    <meta name="keywords" content="القرآن الكريم, بدون انترنت, روح وريحان, تلاوة صوتية, مشاري العفاسي, الرسم العثماني, تكبير الخط, كبار السن, مصحف بدون نت" />
+    <meta name="author" content="روح وريحان" />
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="روح وريحان: القرآن الكريم بدون انترنت" />
+    <meta property="og:description" content="تطبيق روح وريحان لقراءة القرآن الكريم كاملاً 114 سورة بالرسم العثماني بدون إنترنت مع الاستماع الصوتي المباشر لكبار القراء وتكبير الخط لكبار السن." />
+    <meta property="og:site_name" content="روح وريحان" />
+    <meta property="og:image" content="/assets/aistudio/file_0000000017648210b60467c829f100db_a14db709.png" />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="روح وريحان: القرآن الكريم بدون انترنت" />
+    <meta name="twitter:description" content="تطبيق روح وريحان لقراءة القرآن الكريم كاملاً 114 سورة بالرسم العثماني بدون إنترنت مع الاستماع الصوتي المباشر لكبار القراء وتكبير الخط لكبار السن." />
+    <meta name="twitter:image" content="/assets/aistudio/file_0000000017648210b60467c829f100db_a14db709.png" />
+
+    <!-- PWA & Mobile Web App settings -->
+    <meta name="theme-color" content="#0F2E26" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="روح وريحان" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="/assets/aistudio/file_0000000017648210b60467c829f100db_a14db709.png" />
+    <link rel="apple-touch-icon" href="/assets/aistudio/file_0000000017648210b60467c829f100db_a14db709.png" />
+    <link rel="preload" href="/assets/emblems/ruh-emblems-sprite.svg" as="fetch" type="image/svg+xml" crossorigin="anonymous" />
+    <link rel="preload" href="/fonts/UthmanicHafs1Ver18.woff2" as="font" type="font/woff2" crossorigin />
+
+    <!-- Fonts: King Fahd Uthmanic Hafs + Amiri & Cairo -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400;1,700&family=Cairo:wght@400;500;600;700;800;900&family=Scheherazade+New:wght@400;600;700&display=swap" rel="stylesheet" />
+
+    <!-- Quran Data, Mushaf Pages & Audio Streaming CDN Preconnects -->
+    <link rel="preconnect" href="https://api.quran.com" crossorigin />
+    <link rel="preconnect" href="https://files.quran.app" crossorigin />
+    <link rel="preconnect" href="https://api.alquran.cloud" crossorigin />
+
+    <style>
+      @font-face {
+        font-family: 'UthmanicHafs';
+        src: url('/fonts/UthmanicHafs1Ver18.woff2') format('woff2'),
+             url('https://verses.quran.foundation/fonts/quran/hafs/uthmanic_hafs/UthmanicHafs1Ver18.woff2') format('woff2');
+        font-weight: normal;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'KFGQPC Uthmanic Script HAFS';
+        src: url('/fonts/UthmanicHafs1Ver18.woff2') format('woff2');
+        font-weight: 400;
+        font-style: normal;
+        font-display: swap;
+      }
+      :root {
+        --sat: env(safe-area-inset-top, 0px);
+        --sab: env(safe-area-inset-bottom, 0px);
+        --sal: env(safe-area-inset-left, 0px);
+        --sar: env(safe-area-inset-right, 0px);
+      }
+      body {
+        margin: 0;
+        font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+        background-color: #E9F1E2;
+        color: #18241C;
+        -webkit-font-smoothing: antialiased;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+      }
+      /* Quranic Uthmani Text Font Class */
+      .font-quran {
+        font-family: 'UthmanicHafs', 'Amiri Quran', 'Scheherazade New', 'Amiri', 'Traditional Arabic', serif;
+      }
+      .font-surah-title {
+        font-family: 'Amiri', 'Traditional Arabic', serif;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

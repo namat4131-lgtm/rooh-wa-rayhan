@@ -1,0 +1,8 @@
+{
+  "name": "Remix روح وريحان: القرآن الكريم بدون انترنت",
+  "description": "تطبيق روح وريحان لقراءة القرآن الكريم كاملاً 114 سورة بالرسم العثماني بدون إنترنت مع الاستماع الصوتي المباشر لكبار القراء وتكبير الخط لكبار السن.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,300 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" focusable="false">
+  <defs>
+    <!-- ١. التدرجات اللونية المعتمدة لهوية «رَوْحٌ وَرَيْحَانٌ» -->
+    <linearGradient id="rwr-emerald-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0E5A3E" />
+      <stop offset="55%" stop-color="#072A1E" />
+      <stop offset="100%" stop-color="#041A12" />
+    </linearGradient>
+
+    <linearGradient id="rwr-gold-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#423212" />
+      <stop offset="55%" stop-color="#261C08" />
+      <stop offset="100%" stop-color="#140F04" />
+    </linearGradient>
+
+    <linearGradient id="rwr-rayhan-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#14633F" />
+      <stop offset="55%" stop-color="#0A3823" />
+      <stop offset="100%" stop-color="#051F13" />
+    </linearGradient>
+
+    <linearGradient id="rwr-amber-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4E350B" />
+      <stop offset="55%" stop-color="#2B1D05" />
+      <stop offset="100%" stop-color="#171003" />
+    </linearGradient>
+
+    <linearGradient id="rwr-teal-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#14535E" />
+      <stop offset="55%" stop-color="#0B2E35" />
+      <stop offset="100%" stop-color="#06191D" />
+    </linearGradient>
+
+    <linearGradient id="rwr-ivory-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2E3D35" />
+      <stop offset="55%" stop-color="#192620" />
+      <stop offset="100%" stop-color="#0E1713" />
+    </linearGradient>
+
+    <!-- هالات إضاءة داخلية هادئة -->
+    <radialGradient id="rwr-inner-glow" cx="50%" cy="48%" r="50%">
+      <stop offset="0%" stop-color="#5C9E57" stop-opacity="0.42" />
+      <stop offset="60%" stop-color="#0E5A3E" stop-opacity="0.15" />
+      <stop offset="100%" stop-color="#072A1E" stop-opacity="0" />
+    </radialGradient>
+
+    <radialGradient id="rwr-gold-glow" cx="50%" cy="48%" r="50%">
+      <stop offset="0%" stop-color="#E5C97B" stop-opacity="0.38" />
+      <stop offset="60%" stop-color="#C5A45E" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#261C08" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- تدرجات الزخرفة والرموز -->
+    <linearGradient id="rwr-gold-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F5E1A4" />
+      <stop offset="45%" stop-color="#C59B38" />
+      <stop offset="100%" stop-color="#8F6B20" />
+    </linearGradient>
+
+    <linearGradient id="rwr-rayhan-leaf" x1="0%" y1="100%" x2="50%" y2="0%">
+      <stop offset="0%" stop-color="#0A9363" />
+      <stop offset="55%" stop-color="#5C9E57" />
+      <stop offset="100%" stop-color="#A7D97E" />
+    </linearGradient>
+
+    <linearGradient id="rwr-amber-accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDE68A" />
+      <stop offset="50%" stop-color="#D99B26" />
+      <stop offset="100%" stop-color="#B8860B" />
+    </linearGradient>
+
+    <linearGradient id="rwr-teal-accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7DD3FC" />
+      <stop offset="55%" stop-color="#2B8A9E" />
+      <stop offset="100%" stop-color="#1B6A78" />
+    </linearGradient>
+
+    <linearGradient id="rwr-ivory-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FBF7EC" />
+      <stop offset="100%" stop-color="#E6DBC2" />
+    </linearGradient>
+  </defs>
+
+  <!-- ===================================================================== -->
+  <!-- ٢. قوالب درع المحراب المذهب للبطاقات الكبرى (rwr-frame-mihrab-*)        -->
+  <!-- ===================================================================== -->
+  <symbol id="rwr-frame-mihrab-emerald" viewBox="0 0 120 120">
+    <rect x="5" y="5" width="110" height="110" rx="28" fill="url(#rwr-emerald-bg)" stroke="url(#rwr-gold-grad)" stroke-width="3.2" />
+    <rect x="10" y="10" width="100" height="100" rx="23" fill="none" stroke="url(#rwr-gold-grad)" stroke-width="0.95" stroke-opacity="0.48" stroke-dasharray="4 3" />
+    <path d="M22 102 V56 C22 33, 43 20, 60 11 C77 20, 98 33, 98 56 V102 Z" fill="#041710" fill-opacity="0.68" stroke="url(#rwr-gold-grad)" stroke-width="2.2" />
+    <circle cx="60" cy="58" r="36" fill="url(#rwr-inner-glow)" />
+  </symbol>
+
+  <symbol id="rwr-frame-mihrab-gold" viewBox="0 0 120 120">
+    <rect x="5" y="5" width="110" height="110" rx="28" fill="url(#rwr-gold-bg)" stroke="url(#rwr-gold-grad)" stroke-width="3.2" />
+    <rect x="10" y="10" width="100" height="100" rx="23" fill="none" stroke="url(#rwr-gold-grad)" stroke-width="0.95" stroke-opacity="0.52" stroke-dasharray="4 3" />
+    <path d="M22 102 V56 C22 33, 43 20, 60 11 C77 20, 98 33, 98 56 V102 Z" fill="#171104" fill-opacity="0.72" stroke="url(#rwr-gold-grad)" stroke-width="2.2" />
+    <circle cx="60" cy="58" r="36" fill="url(#rwr-gold-glow)" />
+  </symbol>
+
+  <symbol id="rwr-frame-mihrab-rayhan" viewBox="0 0 120 120">
+    <rect x="5" y="5" width="110" height="110" rx="28" fill="url(#rwr-rayhan-bg)" stroke="url(#rwr-gold-grad)" stroke-width="3.2" />
+    <rect x="10" y="10" width="100" height="100" rx="23" fill="none" stroke="url(#rwr-gold-grad)" stroke-width="0.95" stroke-opacity="0.48" stroke-dasharray="4 3" />
+    <path d="M22 102 V56 C22 33, 43 20, 60 11 C77 20, 98 33, 98 56 V102 Z" fill="#051F13" fill-opacity="0.68" stroke="url(#rwr-gold-grad)" stroke-width="2.2" />
+    <circle cx="60" cy="58" r="36" fill="url(#rwr-inner-glow)" />
+  </symbol>
+
+  <symbol id="rwr-frame-mihrab-amber" viewBox="0 0 120 120">
+    <rect x="5" y="5" width="110" height="110" rx="28" fill="url(#rwr-amber-bg)" stroke="url(#rwr-gold-grad)" stroke-width="3.2" />
+    <rect x="10" y="10" width="100" height="100" rx="23" fill="none" stroke="url(#rwr-gold-grad)" stroke-width="0.95" stroke-opacity="0.5" stroke-dasharray="4 3" />
+    <path d="M22 102 V56 C22 33, 43 20, 60 11 C77 20, 98 33, 98 56 V102 Z" fill="#1C1203" fill-opacity="0.72" stroke="url(#rwr-gold-grad)" stroke-width="2.2" />
+    <circle cx="60" cy="58" r="36" fill="url(#rwr-gold-glow)" />
+  </symbol>
+
+  <symbol id="rwr-frame-mihrab-teal" viewBox="0 0 120 120">
+    <rect x="5" y="5" width="110" height="110" rx="28" fill="url(#rwr-teal-bg)" stroke="url(#rwr-gold-grad)" stroke-width="3.2" />
+    <rect x="10" y="10" width="100" height="100" rx="23" fill="none" stroke="url(#rwr-gold-grad)" stroke-width="0.95" stroke-opacity="0.48" stroke-dasharray="4 3" />
+    <path d="M22 102 V56 C22 33, 43 20, 60 11 C77 20, 98 33, 98 56 V102 Z" fill="#061D22" fill-opacity="0.7" stroke="url(#rwr-gold-grad)" stroke-width="2.2" />
+    <circle cx="60" cy="58" r="36" fill="url(#rwr-inner-glow)" />
+  </symbol>
+
+  <symbol id="rwr-frame-mihrab-ivory" viewBox="0 0 120 120">
+    <rect x="5" y="5" width="110" height="110" rx="28" fill="url(#rwr-ivory-bg)" stroke="url(#rwr-gold-grad)" stroke-width="3.2" />
+    <rect x="10" y="10" width="100" height="100" rx="23" fill="none" stroke="url(#rwr-gold-grad)" stroke-width="0.95" stroke-opacity="0.48" stroke-dasharray="4 3" />
+    <path d="M22 102 V56 C22 33, 43 20, 60 11 C77 20, 98 33, 98 56 V102 Z" fill="#0C1712" fill-opacity="0.72" stroke="url(#rwr-gold-grad)" stroke-width="2.2" />
+    <circle cx="60" cy="58" r="36" fill="url(#rwr-gold-glow)" />
+  </symbol>
+
+  <!-- ===================================================================== -->
+  <!-- ٣. قوالب الشمسة المثمنة للأزرار والشارات (rwr-frame-rosette-*)         -->
+  <!-- ===================================================================== -->
+  <symbol id="rwr-frame-rosette-emerald" viewBox="0 0 120 120">
+    <rect x="18" y="18" width="84" height="84" rx="10" fill="url(#rwr-emerald-bg)" stroke="url(#rwr-gold-grad)" stroke-width="2.8" />
+    <rect x="18" y="18" width="84" height="84" rx="10" fill="url(#rwr-emerald-bg)" stroke="url(#rwr-gold-grad)" stroke-width="2.8" transform="rotate(45 60 60)" />
+    <circle cx="60" cy="60" r="33" fill="url(#rwr-inner-glow)" stroke="url(#rwr-gold-grad)" stroke-width="1.3" stroke-dasharray="3 2" />
+  </symbol>
+
+  <symbol id="rwr-frame-rosette-gold" viewBox="0 0 120 120">
+    <rect x="18" y="18" width="84" height="84" rx="10" fill="url(#rwr-gold-bg)" stroke="url(#rwr-gold-grad)" stroke-width="2.8" />
+    <rect x="18" y="18" width="84" height="84" rx="10" fill="url(#rwr-gold-bg)" stroke="url(#rwr-gold-grad)" stroke-width="2.8" transform="rotate(45 60 60)" />
+    <circle cx="60" cy="60" r="33" fill="url(#rwr-gold-glow)" stroke="url(#rwr-gold-grad)" stroke-width="1.3" stroke-dasharray="3 2" />
+  </symbol>
+
+  <symbol id="rwr-frame-rosette-rayhan" viewBox="0 0 120 120">
+    <rect x="18" y="18" width="84" height="84" rx="10" fill="url(#rwr-rayhan-bg)" stroke="url(#rwr-gold-grad)" stroke-width="2.8" />
+    <rect x="18" y="18" width="84" height="84" rx="10" fill="url(#rwr-rayhan-bg)" stroke="url(#rwr-gold-grad)" stroke-width="2.8" transform="rotate(45 60 60)" />
+    <circle cx="60" cy="60" r="33" fill="url(#rwr-inner-glow)" stroke="url(#rwr-gold-grad)" stroke-width="1.3" stroke-dasharray="3 2" />
+  </symbol>
+
+  <symbol id="rwr-frame-rosette-amber" viewBox="0 0 120 120">
+    <rect x="18" y="18" width="84" height="84" rx="10" fill="url(#rwr-amber-bg)" stroke="url(#rwr-gold-grad)" stroke-width="2.8" />
+    <rect x="18" y="18" width="84" height="84" rx="10" fill="url(#rwr-amber-bg)" stroke="url(#rwr-gold-grad)" stroke-width="2.8" transform="rotate(45 60 60)" />
+    <circle cx="60" cy="60" r="33" fill="url(#rwr-gold-glow)" stroke="url(#rwr-gold-grad)" stroke-width="1.3" stroke-dasharray="3 2" />
+  </symbol>
+
+  <symbol id="rwr-frame-rosette-teal" viewBox="0 0 120 120">
+    <rect x="18" y="18" width="84" height="84" rx="10" fill="url(#rwr-teal-bg)" stroke="url(#rwr-gold-grad)" stroke-width="2.8" />
+    <rect x="18" y="18" width="84" height="84" rx="10" fill="url(#rwr-teal-bg)" stroke="url(#rwr-gold-grad)" stroke-width="2.8" transform="rotate(45 60 60)" />
+    <circle cx="60" cy="60" r="33" fill="url(#rwr-inner-glow)" stroke="url(#rwr-gold-grad)" stroke-width="1.3" stroke-dasharray="3 2" />
+  </symbol>
+
+  <symbol id="rwr-frame-rosette-ivory" viewBox="0 0 120 120">
+    <rect x="18" y="18" width="84" height="84" rx="10" fill="url(#rwr-ivory-bg)" stroke="url(#rwr-gold-grad)" stroke-width="2.8" />
+    <rect x="18" y="18" width="84" height="84" rx="10" fill="url(#rwr-ivory-bg)" stroke="url(#rwr-gold-grad)" stroke-width="2.8" transform="rotate(45 60 60)" />
+    <circle cx="60" cy="60" r="33" fill="url(#rwr-gold-glow)" stroke="url(#rwr-gold-grad)" stroke-width="1.3" stroke-dasharray="3 2" />
+  </symbol>
+
+  <!-- ===================================================================== -->
+  <!-- ٤. الرموز الداخلية للشعارات المخصصة (rwr-glyph-*)                      -->
+  <!-- ===================================================================== -->
+
+  <!-- 1. المصحف على الرحل وأوراق الريحان الثلاث -->
+  <symbol id="rwr-glyph-mushaf-rayhan" viewBox="0 0 120 120">
+    <path d="M60 58 C60 40, 51 28, 60 19 C69 28, 60 40, 60 58 Z" fill="url(#rwr-rayhan-leaf)" stroke="#F5E1A4" stroke-width="0.9" />
+    <path d="M59 58 C47 47, 36 42, 35 31 C46 32, 54 42, 59 58 Z" fill="url(#rwr-rayhan-leaf)" stroke="#F5E1A4" stroke-width="0.8" />
+    <path d="M61 58 C73 47, 84 42, 85 31 C74 32, 66 42, 61 58 Z" fill="url(#rwr-rayhan-leaf)" stroke="#F5E1A4" stroke-width="0.8" />
+    <path d="M60 76 C46 71, 32 73, 27 56 C37 55, 49 58, 60 64 Z" fill="url(#rwr-ivory-grad)" stroke="url(#rwr-gold-grad)" stroke-width="1.8" />
+    <path d="M60 76 C74 71, 88 73, 93 56 C83 55, 71 58, 60 64 Z" fill="url(#rwr-ivory-grad)" stroke="url(#rwr-gold-grad)" stroke-width="1.8" />
+    <path d="M34 61 C42 62, 50 64, 56 67 M35 66 C43 67, 50 69, 56 71 M86 61 C78 62, 70 64, 64 67 M85 66 C77 67, 70 69, 64 71" stroke="#C59B38" stroke-width="1.3" stroke-linecap="round" />
+    <path d="M36 92 L60 77 L84 92 M44 95 L60 83 L76 95" fill="none" stroke="url(#rwr-gold-grad)" stroke-width="3" stroke-linecap="round" />
+  </symbol>
+
+  <!-- 2. شعار الوقف والإهداء -->
+  <symbol id="rwr-glyph-waqf-dedication" viewBox="0 0 120 120">
+    <path d="M60 78 C60 54, 48 38, 60 23 C72 38, 60 54, 60 78 Z" fill="url(#rwr-rayhan-leaf)" stroke="#F5E1A4" stroke-width="1.2" />
+    <path d="M59 76 C44 63, 32 56, 31 41 C45 43, 54 56, 59 76 Z" fill="url(#rwr-rayhan-leaf)" stroke="#F5E1A4" stroke-width="1" />
+    <path d="M61 76 C76 63, 88 56, 89 41 C75 43, 66 56, 61 76 Z" fill="url(#rwr-rayhan-leaf)" stroke="#F5E1A4" stroke-width="1" />
+    <path d="M36 86 Q60 76 84 86" fill="none" stroke="url(#rwr-gold-grad)" stroke-width="2.5" stroke-linecap="round" />
+    <circle cx="60" cy="88" r="3.5" fill="url(#rwr-gold-grad)" />
+  </symbol>
+
+  <!-- 3. شعار مواقيت الصلاة والقبلة -->
+  <symbol id="rwr-glyph-prayer-qibla" viewBox="0 0 120 120">
+    <circle cx="60" cy="60" r="29" fill="none" stroke="url(#rwr-gold-grad)" stroke-width="1.4" stroke-opacity="0.55" stroke-dasharray="3 2.5" />
+    <path d="M41 75 C41 56, 51 45, 60 39 C69 45, 79 56, 79 75 Z" fill="url(#rwr-gold-grad)" fill-opacity="0.94" />
+    <polygon points="60,23 66,37 60,33.5 54,37" fill="url(#rwr-rayhan-leaf)" stroke="#F5E1A4" stroke-width="0.9" />
+    <path d="M34 78 H86 M43 85 H77" stroke="url(#rwr-gold-grad)" stroke-width="2.6" stroke-linecap="round" />
+  </symbol>
+
+  <!-- 4. شعار الأذان والمؤذنين -->
+  <symbol id="rwr-glyph-adhan-minaret" viewBox="0 0 120 120">
+    <path d="M64 21 A7 7 0 1 1 55 30 A5.5 5.5 0 1 0 64 21 Z" fill="url(#rwr-gold-grad)" />
+    <path d="M60 30 L52 44 H68 Z" fill="url(#rwr-gold-grad)" />
+    <rect x="49" y="44" width="22" height="5" rx="2" fill="url(#rwr-ivory-grad)" stroke="url(#rwr-gold-grad)" stroke-width="1.2" />
+    <rect x="53" y="49" width="14" height="34" fill="url(#rwr-gold-grad)" />
+    <path d="M57 56 V64 M63 56 V64 M60 70 V78" stroke="#072A1E" stroke-width="2.2" stroke-linecap="round" />
+    <path d="M41 44 C35 50, 35 60, 41 66 M79 44 C85 50, 85 60, 79 66" fill="none" stroke="url(#rwr-rayhan-leaf)" stroke-width="2.4" stroke-linecap="round" />
+    <path d="M36 85 H84" stroke="url(#rwr-gold-grad)" stroke-width="3" stroke-linecap="round" />
+  </symbol>
+
+  <!-- 5. شعار الأحاديث النبوية الشريفة -->
+  <symbol id="rwr-glyph-hadith-sunnah" viewBox="0 0 120 120">
+    <rect x="38" y="45" width="44" height="34" rx="5" fill="url(#rwr-ivory-grad)" stroke="url(#rwr-gold-grad)" stroke-width="2.2" />
+    <line x1="60" y1="45" x2="60" y2="79" stroke="url(#rwr-gold-grad)" stroke-width="1.8" />
+    <path d="M44 54 H55 M44 61 H55 M44 68 H54 M65 54 H76 M65 61 H76 M65 68 H75" stroke="#0E5A3E" stroke-width="2" stroke-linecap="round" />
+    <path d="M60 44 C60 32, 53 26, 60 19 C67 26, 60 32, 60 44 Z" fill="url(#rwr-rayhan-leaf)" stroke="#F5E1A4" stroke-width="0.9" />
+  </symbol>
+
+  <!-- 6. شعار الأذكار وحصن المسلم -->
+  <symbol id="rwr-glyph-azkar-lantern" viewBox="0 0 120 120">
+    <line x1="60" y1="14" x2="60" y2="30" stroke="url(#rwr-gold-grad)" stroke-width="2.2" />
+    <path d="M48 38 C48 31, 54 28, 60 26 C66 28, 72 31, 72 38 Z" fill="url(#rwr-gold-grad)" />
+    <polygon points="46,38 74,38 69,68 51,68" fill="url(#rwr-ivory-grad)" stroke="url(#rwr-gold-grad)" stroke-width="2.2" />
+    <path d="M60 61 C60 50, 54 45, 60 39 C66 45, 60 50, 60 61 Z" fill="url(#rwr-rayhan-leaf)" />
+    <path d="M49 68 H71 L66 75 H54 Z" fill="url(#rwr-gold-grad)" />
+    <circle cx="44" cy="86" r="2.8" fill="url(#rwr-gold-grad)" />
+    <circle cx="52" cy="89" r="2.8" fill="url(#rwr-gold-grad)" />
+    <circle cx="60" cy="90" r="3.4" fill="url(#rwr-rayhan-leaf)" />
+    <circle cx="68" cy="89" r="2.8" fill="url(#rwr-gold-grad)" />
+    <circle cx="76" cy="86" r="2.8" fill="url(#rwr-gold-grad)" />
+  </symbol>
+
+  <!-- 7. شعار السيرة النبوية والشمائل -->
+  <symbol id="rwr-glyph-seerah-madinah" viewBox="0 0 120 120">
+    <path d="M78 78 V52 M78 54 C70 46, 64 48, 61 52 M78 54 C86 46, 91 48, 93 53 M78 50 C74 40, 68 39, 64 42" fill="none" stroke="url(#rwr-gold-grad)" stroke-width="2.2" stroke-linecap="round" />
+    <path d="M34 78 C34 55, 45 43, 56 35 C67 43, 78 55, 78 78 Z" fill="url(#rwr-rayhan-leaf)" stroke="url(#rwr-gold-grad)" stroke-width="2.2" />
+    <circle cx="56" cy="30" r="3.2" fill="url(#rwr-gold-grad)" />
+    <path d="M28 80 H92 M34 87 H86" stroke="url(#rwr-gold-grad)" stroke-width="2.6" stroke-linecap="round" />
+  </symbol>
+
+  <!-- 8. شعار التحفيظ والتسميع الذكي -->
+  <symbol id="rwr-glyph-hifz-crown" viewBox="0 0 120 120">
+    <path d="M42 36 C42 29, 52 26, 60 23 C68 26, 78 29, 78 36 V74 C78 78, 74 81, 70 81 H50 C46 81, 42 78, 42 74 Z" fill="url(#rwr-ivory-grad)" stroke="url(#rwr-gold-grad)" stroke-width="2.4" />
+    <path d="M50 44 H70 M50 53 H70 M50 62 H66" stroke="#0E5A3E" stroke-width="2.2" stroke-linecap="round" />
+    <path d="M34 74 C29 60, 31 46, 38 36 M86 74 C91 60, 89 46, 82 36" fill="none" stroke="url(#rwr-rayhan-leaf)" stroke-width="3" stroke-linecap="round" />
+    <circle cx="60" cy="33" r="3.5" fill="url(#rwr-gold-grad)" />
+  </symbol>
+
+  <!-- 9. شعارات الأزرار والشارات التفاعلية (داخل الشمسة المثمنة) -->
+  <symbol id="rwr-glyph-khatmah-seal" viewBox="0 0 120 120">
+    <path d="M45 60 L55 70 L76 48" fill="none" stroke="url(#rwr-rayhan-leaf)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+  </symbol>
+
+  <symbol id="rwr-glyph-share-studio" viewBox="0 0 120 120">
+    <rect x="42" y="42" width="36" height="36" rx="7" fill="none" stroke="url(#rwr-gold-grad)" stroke-width="3.4" />
+    <circle cx="60" cy="60" r="8" fill="url(#rwr-rayhan-leaf)" />
+  </symbol>
+
+  <symbol id="rwr-glyph-library-center" viewBox="0 0 120 120">
+    <path d="M42 44 H78 V76 H42 Z M60 44 V76" fill="none" stroke="url(#rwr-gold-grad)" stroke-width="3.4" stroke-linejoin="round" />
+  </symbol>
+
+  <symbol id="rwr-glyph-azkar-bell" viewBox="0 0 120 120">
+    <path d="M60 38 C50 38, 44 45, 44 56 V66 H76 V56 C76 45, 70 38, 60 38 Z" fill="url(#rwr-amber-accent)" />
+    <circle cx="60" cy="74" r="4.2" fill="url(#rwr-gold-grad)" />
+  </symbol>
+
+  <symbol id="rwr-glyph-qibla-compass" viewBox="0 0 120 120">
+    <polygon points="60,35 70,60 60,54 50,60" fill="url(#rwr-rayhan-leaf)" />
+    <polygon points="60,85 70,60 60,66 50,60" fill="url(#rwr-gold-grad)" />
+    <circle cx="60" cy="60" r="3.8" fill="#FBF7EC" />
+  </symbol>
+
+  <symbol id="rwr-glyph-verified-seal" viewBox="0 0 120 120">
+    <circle cx="60" cy="60" r="19" fill="url(#rwr-rayhan-leaf)" stroke="#FBF7EC" stroke-width="2" />
+    <path d="M51 60 L57 66 L70 53" fill="none" stroke="#FBF7EC" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+  </symbol>
+
+  <symbol id="rwr-glyph-conn-online" viewBox="0 0 120 120">
+    <path d="M42 54 C52 44, 68 44, 78 54 M48 62 C55 55, 65 55, 72 62" fill="none" stroke="url(#rwr-rayhan-leaf)" stroke-width="4.4" stroke-linecap="round" />
+    <circle cx="60" cy="72" r="4.8" fill="url(#rwr-gold-grad)" />
+  </symbol>
+
+  <symbol id="rwr-glyph-conn-offline" viewBox="0 0 120 120">
+    <path d="M44 56 C53 48, 67 48, 76 56" fill="none" stroke="url(#rwr-amber-accent)" stroke-width="4.2" stroke-linecap="round" />
+    <line x1="44" y1="44" x2="76" y2="76" stroke="url(#rwr-amber-accent)" stroke-width="4.4" stroke-linecap="round" />
+    <circle cx="60" cy="72" r="4.2" fill="url(#rwr-gold-grad)" />
+  </symbol>
+
+  <symbol id="rwr-glyph-conn-auto" viewBox="0 0 120 120">
+    <polygon points="60,37 69,60 60,55 51,60" fill="url(#rwr-teal-accent)" />
+    <polygon points="60,83 69,60 60,65 51,60" fill="url(#rwr-gold-grad)" />
+  </symbol>
+
+  <!-- 10. سهم الانتقال الزخرفي لليسار -->
+  <symbol id="rwr-glyph-nav-arrow-left" viewBox="0 0 120 120">
+    <path d="M67 42 L47 60 L67 78" fill="none" stroke="url(#rwr-gold-grad)" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round" />
+    <circle cx="74" cy="60" r="4.5" fill="url(#rwr-rayhan-leaf)" />
+  </symbol>
+</svg>

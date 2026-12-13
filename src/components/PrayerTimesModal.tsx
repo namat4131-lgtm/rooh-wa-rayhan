@@ -25,6 +25,18 @@ import {
 } from '../utils/prayerTimes';
 import { toArabicDigits } from '../utils/arabicNumbers';
 import { RuhCardEmblem } from './RuhCardEmblem';
+import { ARAB_COUNTRIES } from '../data/arabLocations';
+import {
+  SavedLocationChoice,
+  LocationErrorGuidance,
+  getLocationErrorGuidance,
+  getSavedLocationChoice,
+  hasUserDecidedLocation,
+  requestLocalBrowserGeolocation,
+  saveGpsLocationLocally,
+  saveManualArabLocationLocally,
+} from '../utils/locationManager';
+import { LocationPermissionPrompt } from './LocationPermissionPrompt';
 
 interface PrayerTimesModalProps {
   isOpen: boolean;
@@ -54,9 +66,39 @@ export const PrayerTimesModal: React.FC<PrayerTimesModalProps> = ({
     return (localStorage.getItem('rwr_asr_method_v1') as AsrMethodId) || 'standard';
   });
 
-  const [isUsingGPS, setIsUsingGPS] = useState<boolean>(false);
-  const [customCoords, setCustomCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [showLocationPrompt, setShowLocationPrompt] = useState<boolean>(
+    () => !hasUserDecidedLocation()
+  );
+  const [isUsingGPS, setIsUsingGPS] = useState<boolean>(() => {
+    const saved = getSavedLocationChoice();
+    return saved?.mode === 'gps';
+  });
+  const [customCoords, setCustomCoords] = useState<{ lat: number; lng: number } | null>(() => {
+    const saved = getSavedLocationChoice();
+    if (saved?.mode === 'gps') {
+      return { lat: saved.lat, lng: saved.lng };
+    }
+    return null;
+  });
+  const [arabCountryId, setArabCountryId] = useState<string>(() => {
+    const saved = getSavedLocationChoice();
+    return saved?.countryId || ARAB_COUNTRIES[0].id;
+  });
+  const [arabGovernorateId, setArabGovernorateId] = useState<string>(() => {
+    const saved = getSavedLocationChoice();
+    const country = ARAB_COUNTRIES.find((c) => c.id === saved?.countryId) || ARAB_COUNTRIES[0];
+    const gov = country.governorates.find((g) => g.id === saved?.governorateId) || country.governorates[0];
+    return gov.id;
+  });
+  const [arabCityId, setArabCityId] = useState<string>(() => {
+    const saved = getSavedLocationChoice();
+    const country = ARAB_COUNTRIES.find((c) => c.id === saved?.countryId) || ARAB_COUNTRIES[0];
+    const gov = country.governorates.find((g) => g.id === saved?.governorateId) || country.governorates[0];
+    const city = gov.cities.find((ct) => ct.id === saved?.cityId) || gov.cities[0];
+    return city.id;
+  });
   const [gpsStatusMessage, setGpsStatusMessage] = useState<{ type: 'info' | 'warning'; text: string } | null>(null);
+  const [gpsGuidance, setGpsGuidance] = useState<LocationErrorGuidance | null>(null);
   const [activeTab, setActiveTab] = useState<'schedule' | 'qibla' | 'settings'>('schedule');
 
   const [now, setNow] = useState<Date>(new Date());
@@ -66,7 +108,20 @@ export const PrayerTimesModal: React.FC<PrayerTimesModalProps> = ({
     return () => clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    if (!hasUserDecidedLocation()) {
+      setShowLocationPrompt(true);
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
+
+  const activeArabCountry =
+    ARAB_COUNTRIES.find((c) => c.id === arabCountryId) || ARAB_COUNTRIES[0];
+  const activeArabGov =
+    activeArabCountry.governorates.find((g) => g.id === arabGovernorateId) ||
+    activeArabCountry.governorates[0];
 
   const lat = customCoords ? customCoords.lat : selectedCity.lat;
   const lng = customCoords ? customCoords.lng : selectedCity.lng;
@@ -79,45 +134,75 @@ export const PrayerTimesModal: React.FC<PrayerTimesModalProps> = ({
   const qiblaInfo = calculateQibla(lat, lng);
   const currentMethodMeta = CALCULATION_METHODS.find((m) => m.id === calcMethod) || CALCULATION_METHODS[0];
 
-  const handleCitySelect = (city: LocationCity) => {
-    setSelectedCity(city);
-    setIsUsingGPS(false);
-    setCustomCoords(null);
-    setGpsStatusMessage(null);
-    localStorage.setItem('rwr_selected_city_v2', JSON.stringify(city));
+  const handlePromptResolved = (choice: SavedLocationChoice) => {
+    setShowLocationPrompt(false);
+    if (choice.mode === 'gps') {
+      setCustomCoords({ lat: choice.lat, lng: choice.lng });
+      setIsUsingGPS(true);
+      setGpsStatusMessage({
+        type: 'info',
+        text: 'تم تحديث المواقيت واتجاه القبلة وفق موقعك الجغرافي الحالي (محلياً على جهازك فقط).'
+      });
+    } else {
+      setIsUsingGPS(false);
+      setCustomCoords(null);
+      if (choice.countryId) setArabCountryId(choice.countryId);
+      if (choice.governorateId) setArabGovernorateId(choice.governorateId);
+      if (choice.cityId) setArabCityId(choice.cityId);
+      setSelectedCity({
+        id: choice.cityId || 'manual-city',
+        name: choice.cityName || selectedCity.name,
+        country: choice.countryName || selectedCity.country,
+        region: choice.governorateName || selectedCity.region,
+        lat: choice.lat,
+        lng: choice.lng,
+      });
+      setGpsStatusMessage({
+        type: 'info',
+        text: `تم حفظ موقعك: ${choice.label}`
+      });
+    }
   };
 
-  const handleRequestGPS = () => {
-    if (!navigator.geolocation) {
-      setGpsStatusMessage({
-        type: 'warning',
-        text: 'خدمة تحديد الموقع الجغرافي غير مدعومة في هذا المتصفح، يتم الحساب وفق المدينة المختارة.'
-      });
-      return;
-    }
+  const handleSelectArabManual = (cId: string, gId: string, ctId: string) => {
+    const saved = saveManualArabLocationLocally(cId, gId, ctId);
+    setArabCountryId(saved.countryId || cId);
+    setArabGovernorateId(saved.governorateId || gId);
+    setArabCityId(saved.cityId || ctId);
+    setIsUsingGPS(false);
+    setCustomCoords(null);
+    setSelectedCity({
+      id: saved.cityId || ctId,
+      name: saved.cityName || '',
+      country: saved.countryName || '',
+      region: saved.governorateName || '',
+      lat: saved.lat,
+      lng: saved.lng,
+    });
+    setGpsStatusMessage(null);
+    setGpsGuidance(null);
+  };
 
+  const handleRequestGPS = async () => {
+    setGpsGuidance(null);
     setGpsStatusMessage({
       type: 'info',
-      text: 'جاري تحديد الإحداثيات الجغرافية لموقعك الحالي...'
+      text: 'جاري تحديد الإحداثيات الجغرافية لموقعك الحالي محلياً...'
     });
 
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setCustomCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        setIsUsingGPS(true);
-        setGpsStatusMessage({
-          type: 'info',
-          text: 'تم تحديث المواقيت واتجاه القبلة وفق موقعك الجغرافي الحالي (GPS).'
-        });
-      },
-      () => {
-        setGpsStatusMessage({
-          type: 'warning',
-          text: 'تعذر جلب إحداثيات GPS، يستمر الحساب الفلكي وفق المدينة المحددة.'
-        });
-      },
-      { timeout: 10000 }
-    );
+    const res = await requestLocalBrowserGeolocation();
+    if (res.ok) {
+      const saved = saveGpsLocationLocally(res.lat, res.lng);
+      setCustomCoords({ lat: saved.lat, lng: saved.lng });
+      setIsUsingGPS(true);
+      setGpsStatusMessage({
+        type: 'info',
+        text: 'تم تحديث المواقيت واتجاه القبلة وفق موقعك الجغرافي الحالي (GPS).'
+      });
+    } else {
+      setGpsStatusMessage(null);
+      setGpsGuidance(getLocationErrorGuidance(res.reason));
+    }
   };
 
   const handleSaveMethod = (method: CalculationMethodId) => {
@@ -224,45 +309,111 @@ export const PrayerTimesModal: React.FC<PrayerTimesModalProps> = ({
           </button>
         </div>
           
-          {/* شريط اختيار المدينة وتحديد الموقع الجغرافي */}
-          <div className="bg-[#FAF7F0] dark:bg-[#0F2E26]/80 border border-[#D8D1C0] dark:border-[#243B34] rounded-2xl p-3 space-y-2">
+          {/* شريط اختيار الدولة والمحافظة والمدينة وتحديد الموقع الجغرافي */}
+          <div className="bg-[#FAF7F0] dark:bg-[#0F2E26]/80 border border-[#D8D1C0] dark:border-[#243B34] rounded-2xl p-3 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs text-[#1C1B18] dark:text-[#F6F2E9] min-w-0 flex-1">
+              <div className="flex items-center gap-2 text-xs text-[#1C1B18] dark:text-[#F6F2E9] font-bold">
                 <MapPin className="w-4 h-4 text-[#059669] dark:text-[#D4AF47] shrink-0" />
-                <label htmlFor="prayer-city-select" className="font-bold shrink-0">
-                  المدينة:
-                </label>
-                <select
-                  id="prayer-city-select"
-                  value={isUsingGPS ? 'gps' : selectedCity.id}
-                  onChange={(e) => {
-                    if (e.target.value === 'gps') {
-                      handleRequestGPS();
-                    } else {
-                      const found = POPULAR_CITIES.find((c) => c.id === e.target.value);
-                      if (found) handleCitySelect(found);
-                    }
-                  }}
-                  className="bg-[#F6F2E9] dark:bg-[#0C1815] text-[#0F2E26] dark:text-[#F6F2E9] border border-[#D8D1C0] dark:border-[#D4AF47]/40 rounded-xl px-2.5 py-1.5 text-xs font-bold focus:outline-none cursor-pointer min-w-0 flex-1 truncate rwr-focus"
-                >
-                  {isUsingGPS && <option value="gps">موقعي الجغرافي الحالي (GPS)</option>}
-                  {POPULAR_CITIES.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} ({c.country})
-                    </option>
-                  ))}
-                </select>
+                <span>
+                  الموقع الحالي: {isUsingGPS ? 'موقعي الجغرافي (GPS)' : `${selectedCity.name} (${selectedCity.country})`}
+                </span>
               </div>
 
               <button
                 type="button"
                 onClick={handleRequestGPS}
-                className="px-3 py-1.5 rounded-xl bg-[#059669] hover:bg-[#047857] text-[#F6F2E9] text-xs font-bold flex items-center gap-1.5 transition active:scale-95 shrink-0 rwr-focus min-h-[36px]"
+                className="px-3 py-1.5 rounded-xl bg-[#059669] hover:bg-[#047857] text-[#F6F2E9] text-xs font-bold flex items-center gap-1.5 transition active:scale-95 shrink-0 rwr-focus min-h-[36px] cursor-pointer"
               >
                 <Navigation className="w-3.5 h-3.5 text-[#C59B27] shrink-0" />
                 <span>تحديد الموقع (GPS)</span>
               </button>
             </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <select
+                aria-label="اختيار الدولة العربية"
+                value={arabCountryId}
+                onChange={(e) => {
+                  const nextCountry = ARAB_COUNTRIES.find((c) => c.id === e.target.value);
+                  if (!nextCountry) return;
+                  const firstGov = nextCountry.governorates[0];
+                  const firstCity = firstGov.cities[0];
+                  handleSelectArabManual(nextCountry.id, firstGov.id, firstCity.id);
+                }}
+                className="bg-[#F6F2E9] dark:bg-[#0C1815] text-[#0F2E26] dark:text-[#F6F2E9] border border-[#D8D1C0] dark:border-[#D4AF47]/40 rounded-xl px-2.5 py-2 text-xs font-bold focus:outline-none cursor-pointer rwr-focus"
+              >
+                {ARAB_COUNTRIES.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="اختيار المحافظة أو المنطقة"
+                value={activeArabGov.id}
+                onChange={(e) => {
+                  const nextGov = activeArabCountry.governorates.find((g) => g.id === e.target.value);
+                  if (!nextGov) return;
+                  handleSelectArabManual(activeArabCountry.id, nextGov.id, nextGov.cities[0].id);
+                }}
+                className="bg-[#F6F2E9] dark:bg-[#0C1815] text-[#0F2E26] dark:text-[#F6F2E9] border border-[#D8D1C0] dark:border-[#D4AF47]/40 rounded-xl px-2.5 py-2 text-xs font-bold focus:outline-none cursor-pointer rwr-focus"
+              >
+                {activeArabCountry.governorates.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="اختيار المدينة"
+                value={arabCityId}
+                onChange={(e) => {
+                  handleSelectArabManual(activeArabCountry.id, activeArabGov.id, e.target.value);
+                }}
+                className="bg-[#F6F2E9] dark:bg-[#0C1815] text-[#0F2E26] dark:text-[#F6F2E9] border border-[#D8D1C0] dark:border-[#D4AF47]/40 rounded-xl px-2.5 py-2 text-xs font-bold focus:outline-none cursor-pointer rwr-focus"
+              >
+                {activeArabGov.cities.map((ct) => (
+                  <option key={ct.id} value={ct.id}>
+                    {ct.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {gpsGuidance && (
+              <div className="rounded-xl border border-[#C59B27]/50 bg-[#C59B27]/12 p-3 space-y-2 text-xs text-[#0F2E26] dark:text-[#F6F2E9]">
+                <div className="flex items-start gap-2 font-bold">
+                  <AlertCircle className="w-4 h-4 text-[#C59B27] shrink-0 mt-0.5" />
+                  <div>
+                    <p>{gpsGuidance.title}</p>
+                    <p className="font-normal opacity-90 mt-0.5">{gpsGuidance.summary}</p>
+                  </div>
+                </div>
+                <ol className="list-decimal list-inside space-y-1 pr-1 text-[11.5px] leading-relaxed">
+                  {gpsGuidance.steps.map((s, idx) => (
+                    <li key={idx}>{s}</li>
+                  ))}
+                </ol>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={handleRequestGPS}
+                    className="px-3 py-1.5 rounded-lg bg-[#059669] text-white text-xs font-bold cursor-pointer"
+                  >
+                    إعادة طلب الموقع
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGpsGuidance(null)}
+                    className="px-3 py-1.5 rounded-lg border border-[#D8D1C0] dark:border-[#243B34] text-xs font-bold cursor-pointer"
+                  >
+                    الاختيار اليدوي أعلاه
+                  </button>
+                </div>
+              </div>
+            )}
 
             {gpsStatusMessage && (
               <div
@@ -581,6 +732,10 @@ export const PrayerTimesModal: React.FC<PrayerTimesModalProps> = ({
           </button>
         </div>
       </footer>
+      {/* طلب إذن الموقع عند أول فتح لمواقيت الصلاة فقط */}
+      {showLocationPrompt && (
+        <LocationPermissionPrompt onLocationResolved={handlePromptResolved} />
+      )}
     </div>
   );
 };

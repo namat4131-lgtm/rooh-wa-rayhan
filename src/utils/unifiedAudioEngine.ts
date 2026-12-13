@@ -239,14 +239,31 @@ class UnifiedAudioEngine {
           this.resumeTimeOnReconnect = this.primaryAudio.currentTime || 0;
         }
       });
+
+      // إعادة تفعيل WakeLock عند عودة الشاشة دون إيقاف الصوت أبداً عند التصغير أو القفل
+      document.addEventListener('visibilitychange', () => {
+        if (
+          document.visibilityState === 'visible' &&
+          this.primaryAudio &&
+          !this.primaryAudio.paused
+        ) {
+          void this.acquireWakeLock();
+        }
+      });
     }
   }
 
   private ensureAudioElement(): HTMLAudioElement {
     if (!this.primaryAudio) {
-      const el = new Audio();
-      // Streaming فقط دون تنزيل كامل الملف مسبقاً
-      el.preload = 'metadata';
+      const el =
+        typeof document !== 'undefined' ? document.createElement('audio') : new Audio();
+      el.preload = 'auto';
+      el.setAttribute('playsinline', 'true');
+      el.setAttribute('webkit-playsinline', 'true');
+      el.style.display = 'none';
+      if (typeof document !== 'undefined' && document.body && !el.parentElement) {
+        document.body.appendChild(el);
+      }
       this.primaryAudio = el;
     }
     return this.primaryAudio;
@@ -334,55 +351,108 @@ class UnifiedAudioEngine {
   }
 
   /**
-   * تحديث شريط الإشعارات الموحد وشاشة القفل (MediaSession API)
+   * تحديث شريط الإشعارات الموحد وشاشة القفل (MediaSession API) مع اسم السورة والقارئ وأزرار التحكم
    */
   private updateMediaSession(track: AudioTrackMetadata) {
     if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
     try {
       const sectionLabels: Record<AudioSectionId, string> = {
-        'global-quran': 'القرآن الكريم — ترجمان القرآن',
-        'mushaf-ayah': 'المصحف الشريف — ترجمان القرآن',
-        adhkar: 'الأذكار والأدعية — ترجمان القرآن',
-        'sleep-adhkar': 'أذكار النوم — ترجمان القرآن',
-        ruqyah: 'الرقية الشرعية — ترجمان القرآن'
+        'global-quran': 'القرآن الكريم — روح وريحان',
+        'mushaf-ayah': 'المصحف الشريف — روح وريحان',
+        adhkar: 'الأذكار والأدعية — روح وريحان',
+        'sleep-adhkar': 'أذكار النوم — روح وريحان',
+        ruqyah: 'الرقية الشرعية — روح وريحان'
       };
+
+      const artworkUrl =
+        '/assets/aistudio/file_0000000017648210b60467c829f100db_a14db709.png';
 
       navigator.mediaSession.metadata = new MediaMetadata({
         title: track.title,
         artist: track.reciterName,
         album: track.riwayahName
           ? `${track.riwayahName} · ${sectionLabels[track.section]}`
-          : sectionLabels[track.section]
+          : sectionLabels[track.section],
+        artwork: [
+          { src: artworkUrl, sizes: '512x512', type: 'image/png' },
+          { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }
+        ]
       });
 
       navigator.mediaSession.playbackState = 'playing';
 
-      navigator.mediaSession.setActionHandler('play', () => {
+      const safeSetHandler = (
+        action: MediaSessionAction,
+        handler: MediaSessionActionHandler | null
+      ) => {
+        try {
+          navigator.mediaSession.setActionHandler(action, handler);
+        } catch {
+          // ignore unsupported action in browser
+        }
+      };
+
+      safeSetHandler('play', () => {
         this.resume();
       });
-      navigator.mediaSession.setActionHandler('pause', () => {
+      safeSetHandler('pause', () => {
         this.pause();
       });
-      navigator.mediaSession.setActionHandler('previoustrack', () => {
+      safeSetHandler('previoustrack', () => {
         if (this.activeCallbacks?.onPrev) {
           this.activeCallbacks.onPrev();
+        } else if (this.primaryAudio) {
+          this.seekTo(0);
         }
       });
-      navigator.mediaSession.setActionHandler('nexttrack', () => {
+      safeSetHandler('nexttrack', () => {
         if (this.activeCallbacks?.onNext) {
           this.activeCallbacks.onNext();
         }
       });
-      navigator.mediaSession.setActionHandler('stop', () => {
+      safeSetHandler('seekbackward', details => {
+        if (this.primaryAudio) {
+          const offset = details.seekOffset || 10;
+          this.seekTo(Math.max(0, (this.primaryAudio.currentTime || 0) - offset));
+        }
+      });
+      safeSetHandler('seekforward', details => {
+        if (this.primaryAudio) {
+          const offset = details.seekOffset || 10;
+          this.seekTo((this.primaryAudio.currentTime || 0) + offset);
+        }
+      });
+      safeSetHandler('stop', () => {
         this.stopAll();
       });
-      navigator.mediaSession.setActionHandler('seekto', details => {
+      safeSetHandler('seekto', details => {
         if (details.seekTime !== undefined && this.primaryAudio) {
           this.seekTo(details.seekTime);
         }
       });
     } catch {
       // ignore
+    }
+  }
+
+  private updateMediaPositionState(currentTime: number, duration: number) {
+    if (
+      typeof navigator === 'undefined' ||
+      !('mediaSession' in navigator) ||
+      typeof navigator.mediaSession.setPositionState !== 'function'
+    ) {
+      return;
+    }
+    if (!Number.isFinite(duration) || duration <= 0) return;
+    try {
+      navigator.mediaSession.setPositionState({
+        duration,
+        playbackRate: this.primaryAudio?.playbackRate || 1,
+        position: Math.max(0, Math.min(duration, currentTime))
+      });
+    } catch {
+      // ignore invalid position state
     }
   }
 
@@ -463,6 +533,7 @@ class UnifiedAudioEngine {
           // ignore
         }
       }
+      this.updateMediaPositionState(player.currentTime || 0, dur);
       this.activeCallbacks?.onLoadedMetadata?.(dur);
     };
 
@@ -474,6 +545,17 @@ class UnifiedAudioEngine {
       if (this.latencySamples.length > 30) this.latencySamples.shift();
       this.totalStreamsStarted += 1;
 
+      if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+        try {
+          navigator.mediaSession.playbackState = 'playing';
+        } catch {
+          // ignore
+        }
+      }
+      this.updateMediaPositionState(
+        player.currentTime || 0,
+        Number.isFinite(player.duration) ? player.duration : 0
+      );
       this.activeCallbacks?.onLoadingChange?.(false);
       this.activeCallbacks?.onPlay?.();
       this.cacheShortClipIfEligible(targetUrl);
@@ -484,6 +566,7 @@ class UnifiedAudioEngine {
       const cur = player.currentTime || 0;
       const dur = Number.isFinite(player.duration) ? player.duration : 0;
       this.resumeTimeOnReconnect = cur;
+      this.updateMediaPositionState(cur, dur);
       this.activeCallbacks?.onTimeUpdate?.(cur, dur);
     };
 

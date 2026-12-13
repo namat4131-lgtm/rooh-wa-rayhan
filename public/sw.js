@@ -6,10 +6,14 @@
  * - ذاكرة موثوقة متزامنة (Single-Flight In-Memory Cache) تمنع تكرار فحص SHA-256 وتحمي من التلاعب اللاحق
  */
 
-const SW_VERSION = '12';
+const SW_VERSION = '13';
 const CACHE_PREFIX = 'ruh-wa-rihan-v';
 const FIRST_INSTALL_MARKER = '/__sw_meta__/first-install';
 const VERIFIED_CACHE_SEAL = '/__sw_meta__/precache-verified';
+const ADHAN_AUDIO_CACHE = 'rooh-adhan-audio-v1';
+const ADHAN_SCHEDULE_CACHE = 'rooh-adhan-schedule-v1';
+const ADHAN_SCHEDULE_KEY = '/__sw_meta__/adhan-schedule.json';
+const ADHAN_FIRED_KEY = '/__sw_meta__/adhan-fired.json';
 
 const LEGACY_OWNED_CACHES = new Set([
   'ruh-wa-rihan-v9-green-frame'
@@ -547,6 +551,34 @@ const handleFetch = (event) => {
     return;
   }
 
+  // ملفات الأذان الرسمية من مستودع التطبيق: تُخزّن محلياً لتعمل فوراً حتى في وضع السكون
+  const isAdhanAudioRequest =
+    url.pathname.endsWith('.mp3') &&
+    (url.pathname.includes('/public/audio/adhan/') || url.pathname.startsWith('/audio/adhan/'));
+
+  if (isAdhanAudioRequest) {
+    event.respondWith(
+      (async () => {
+        const audioCache = await caches.open(ADHAN_AUDIO_CACHE);
+        const cached = await audioCache.match(req.url);
+        if (cached) return cached;
+        try {
+          const netRes = await fetch(req);
+          if (netRes && netRes.status === 200) {
+            await safeCachePut(audioCache, req.url, netRes.clone());
+          }
+          return netRes;
+        } catch {
+          return new Response(JSON.stringify({ error: 'Adhan audio unavailable offline' }), {
+            status: 503,
+            headers: { 'Content-Type': 'application/json' }
+          });
+        }
+      })()
+    );
+    return;
+  }
+
   if (
     url.pathname.endsWith('.mp3') ||
     url.hostname.includes('everyayah.com') ||
@@ -648,6 +680,197 @@ self.addEventListener('install', handleInstall);
 self.addEventListener('activate', handleActivate);
 self.addEventListener('fetch', handleFetch);
 
+// ─── جدولة تنبيه الأذان في الخلفية وإشعار شاشة القفل ─────────────────────────
+let scheduledAdhanTimer = null;
+let cachedAdhanSchedule = null;
+
+async function readSavedAdhanSchedule() {
+  if (cachedAdhanSchedule) return cachedAdhanSchedule;
+  try {
+    const cache = await caches.open(ADHAN_SCHEDULE_CACHE);
+    const res = await cache.match(ADHAN_SCHEDULE_KEY);
+    if (!res) return null;
+    cachedAdhanSchedule = await res.json();
+    return cachedAdhanSchedule;
+  } catch {
+    return null;
+  }
+}
+
+async function saveAdhanSchedule(payload) {
+  cachedAdhanSchedule = payload;
+  try {
+    const cache = await caches.open(ADHAN_SCHEDULE_CACHE);
+    await safeCachePut(
+      cache,
+      ADHAN_SCHEDULE_KEY,
+      new Response(JSON.stringify(payload), {
+        headers: { 'Content-Type': 'application/json' }
+      })
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+async function hasPrayerAlreadyFired(fireId) {
+  try {
+    const cache = await caches.open(ADHAN_SCHEDULE_CACHE);
+    const res = await cache.match(ADHAN_FIRED_KEY);
+    if (!res) return false;
+    const list = await res.json();
+    return Array.isArray(list) && list.includes(fireId);
+  } catch {
+    return false;
+  }
+}
+
+async function markPrayerFired(fireId) {
+  try {
+    const cache = await caches.open(ADHAN_SCHEDULE_CACHE);
+    const res = await cache.match(ADHAN_FIRED_KEY);
+    let list = [];
+    if (res) {
+      const parsed = await res.json();
+      if (Array.isArray(parsed)) list = parsed;
+    }
+    if (!list.includes(fireId)) {
+      list.push(fireId);
+      if (list.length > 30) list = list.slice(-30);
+      await safeCachePut(
+        cache,
+        ADHAN_FIRED_KEY,
+        new Response(JSON.stringify(list), {
+          headers: { 'Content-Type': 'application/json' }
+        })
+      );
+    }
+  } catch {
+    // ignore
+  }
+}
+
+async function showAdhanLockScreenNotification(prayer, cityName) {
+  const fireId = `${prayer.key}_${prayer.timestamp}`;
+  if (await hasPrayerAlreadyFired(fireId)) return;
+  await markPrayerFired(fireId);
+
+  const query = `?adhan_prayer=${encodeURIComponent(prayer.key)}&adhan_time=${encodeURIComponent(prayer.time12Ar || '')}`;
+
+  const options = {
+    body: `وقت الصلاة: ${prayer.time12Ar || ''} · ${cityName || ''}${prayer.voiceName ? ` — ${prayer.voiceName}` : ''}`,
+    icon: '/assets/aistudio/file_0000000017648210b60467c829f100db_a14db709.png',
+    badge: '/pwa-192x192.png',
+    dir: 'rtl',
+    lang: 'ar',
+    tag: `rooh-adhan-${prayer.key}`,
+    renotify: true,
+    requireInteraction: true,
+    silent: false,
+    vibrate: [400, 200, 400, 200, 400],
+    actions: [
+      { action: 'stop-adhan', title: 'إيقاف الأذان' },
+      { action: 'open-adhan', title: 'فتح شاشة الأذان' }
+    ],
+    data: {
+      url: `/${query}`,
+      prayerKey: prayer.key,
+      prayerName: prayer.nameAr,
+      time12Ar: prayer.time12Ar || ''
+    }
+  };
+
+  await self.registration.showNotification(`حان الآن موعد أذان ${prayer.nameAr}`, options);
+
+  // إشعار أي نافذة مفتوحة أو في الخلفية لفتح شاشة الأذان الكاملة وتشغيل الصوت فوراً
+  try {
+    const windowClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of windowClients) {
+      client.postMessage({
+        type: 'ADHAN_TIME_ENTERED',
+        prayerKey: prayer.key,
+        prayerName: prayer.nameAr,
+        time12Ar: prayer.time12Ar || ''
+      });
+    }
+  } catch {
+    // ignore client messaging errors
+  }
+}
+
+async function evaluateAndScheduleNextAdhan(schedule) {
+  if (scheduledAdhanTimer) {
+    clearTimeout(scheduledAdhanTimer);
+    scheduledAdhanTimer = null;
+  }
+
+  if (!schedule || !schedule.masterEnabled || !Array.isArray(schedule.prayers)) {
+    return;
+  }
+
+  const now = Date.now();
+  const enabledPrayers = schedule.prayers
+    .filter((p) => p && p.enabled && typeof p.timestamp === 'number')
+    .sort((a, b) => a.timestamp - b.timestamp);
+
+  // إذا دخل وقت صلاة خلال آخر 90 ثانية ولم يُطلق تنبيهها بعد، أطلقه فوراً
+  for (const prayer of enabledPrayers) {
+    const diff = now - prayer.timestamp;
+    if (diff >= 0 && diff <= 90 * 1000) {
+      await showAdhanLockScreenNotification(prayer, schedule.cityName);
+    }
+  }
+
+  // جدولة أقرب صلاة قادمة خلال الـ 24 ساعة المقبلة
+  const nextPrayer = enabledPrayers.find((p) => p.timestamp > now);
+  if (!nextPrayer) return;
+
+  const delayMs = nextPrayer.timestamp - now;
+  // تجنب تخطي الحد الأقصى الآمن لـ setTimeout
+  const safeDelay = Math.min(delayMs, 6 * 60 * 60 * 1000);
+  scheduledAdhanTimer = setTimeout(() => {
+    void (async () => {
+      const latest = await readSavedAdhanSchedule();
+      await evaluateAndScheduleNextAdhan(latest);
+    })();
+  }, safeDelay + 250);
+}
+
+self.addEventListener('message', (event) => {
+  const data = event.data;
+  if (!data || typeof data !== 'object') return;
+
+  if (data.type === 'SCHEDULE_ADHAN' && data.payload) {
+    event.waitUntil(
+      (async () => {
+        await saveAdhanSchedule(data.payload);
+        await evaluateAndScheduleNextAdhan(data.payload);
+      })()
+    );
+  } else if (data.type === 'CLEAR_ADHAN_NOTIFICATIONS') {
+    event.waitUntil(
+      self.registration.getNotifications().then((notifications) => {
+        for (const n of notifications) {
+          if (n.tag && n.tag.startsWith('rooh-adhan-')) {
+            n.close();
+          }
+        }
+      })
+    );
+  }
+});
+
+self.addEventListener('periodicsync', (event) => {
+  if (event.tag === 'rooh-adhan-check') {
+    event.waitUntil(
+      (async () => {
+        const schedule = await readSavedAdhanSchedule();
+        await evaluateAndScheduleNextAdhan(schedule);
+      })()
+    );
+  }
+});
+
 self.addEventListener('push', (event) => {
   let data = {
     title: 'روح وريحان: تذكير الأذكار 🔔',
@@ -665,8 +888,8 @@ self.addEventListener('push', (event) => {
 
   const options = {
     body: data.body,
-    icon: '/icon.svg',
-    badge: '/icon.svg',
+    icon: '/assets/aistudio/file_0000000017648210b60467c829f100db_a14db709.png',
+    badge: '/pwa-192x192.png',
     dir: 'rtl',
     lang: 'ar',
     tag: 'azkar-push-notification',
@@ -678,13 +901,35 @@ self.addEventListener('push', (event) => {
 });
 
 self.addEventListener('notificationclick', (event) => {
+  const action = event.action;
+  const notifData = event.notification.data || {};
   event.notification.close();
-  const targetUrl = event.notification.data?.url || '/';
+
+  if (action === 'stop-adhan') {
+    event.waitUntil(
+      clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+        for (const client of windowClients) {
+          client.postMessage({ type: 'STOP_ADHAN' });
+        }
+      })
+    );
+    return;
+  }
+
+  const targetUrl = notifData.url || '/';
 
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
       for (const client of windowClients) {
         if (client.url.includes(self.location.origin) && 'focus' in client) {
+          if (notifData.prayerKey) {
+            client.postMessage({
+              type: 'OPEN_ADHAN_SCREEN',
+              prayerKey: notifData.prayerKey,
+              prayerName: notifData.prayerName,
+              time12Ar: notifData.time12Ar || ''
+            });
+          }
           return client.focus();
         }
       }

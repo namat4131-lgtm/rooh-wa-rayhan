@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Sun, Moon, Palette, Check, Volume2, Square, Play, X } from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Sun, Moon, Palette, Check } from 'lucide-react';
 import { getLastViewedPage, saveLastViewedPage } from './utils/quranStorage';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import {
@@ -13,15 +13,20 @@ import {
 } from './utils/themeSystem';
 import {
   POPULAR_CITIES,
+  LocationCity,
   CalculationMethodId,
   AsrMethodId,
   calculatePrayerTimes,
+  formatTime12HourAr,
 } from './utils/prayerTimes';
 import {
   PrayerKey,
+  AdhanConfig,
   getAdhanConfig,
+  resolveAdhanVoiceForPrayer,
   playAdhanPreview,
   stopAdhanPreview,
+  precacheAdhanVoice,
 } from './utils/adhanManager';
 import { HadithBookId } from './data/canonicalHadiths';
 import { Dashboard } from './components/Dashboard';
@@ -31,6 +36,7 @@ import { QiblaView } from './components/QiblaView';
 import { HadithBookView } from './components/HadithBookView';
 import { TasbihView } from './components/TasbihView';
 import { AdhanView } from './components/AdhanView';
+import { FullScreenAdhanOverlay } from './components/FullScreenAdhanOverlay';
 import { PrayerTimesModal } from './components/PrayerTimesModal';
 import { MushafView } from './views/MushafView';
 
@@ -48,27 +54,84 @@ const APP_LOGO_SRC = '/assets/aistudio/file_0000000017648210b60467c829f100db_a14
 
 const ADHAN_PRAYER_KEYS: PrayerKey[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 
+const PRAYER_NAMES_AR: Record<PrayerKey, string> = {
+  fajr: 'الفجر',
+  dhuhr: 'الظهر',
+  asr: 'العصر',
+  maghrib: 'المغرب',
+  isha: 'العشاء',
+};
+
 interface ActiveAdhanAlert {
   prayerKey: PrayerKey;
   prayerName: string;
+  prayerTimeAr: string;
+  cityName: string;
   voiceId: string;
+  voiceName: string;
+  countryGroup: string;
   volume: number;
+}
+
+function readCurrentPrayerSettings(): {
+  city: LocationCity;
+  methodId: CalculationMethodId;
+  asrMethodId: AsrMethodId;
+} {
+  let city = POPULAR_CITIES[0];
+  let methodId: CalculationMethodId = 'umm_al_qura';
+  let asrMethodId: AsrMethodId = 'standard';
+
+  try {
+    const savedCity = localStorage.getItem('rwr_selected_city_v2');
+    if (savedCity) {
+      const parsed = JSON.parse(savedCity);
+      if (parsed && typeof parsed.lat === 'number' && typeof parsed.lng === 'number') {
+        city = parsed;
+      }
+    }
+    const savedMethod = localStorage.getItem('rwr_calc_method_v1') as CalculationMethodId | null;
+    if (savedMethod) methodId = savedMethod;
+    const savedAsr = localStorage.getItem('rwr_asr_method_v1') as AsrMethodId | null;
+    if (savedAsr) asrMethodId = savedAsr;
+  } catch {
+    // ignore storage errors
+  }
+
+  return { city, methodId, asrMethodId };
+}
+
+function buildPrayerDate(baseDate: Date, timeStr: string): number {
+  const [hStr, mStr] = timeStr.split(':');
+  const d = new Date(
+    baseDate.getFullYear(),
+    baseDate.getMonth(),
+    baseDate.getDate(),
+    Number(hStr) || 0,
+    Number(mStr) || 0,
+    0,
+    0
+  );
+  return d.getTime();
 }
 
 export default function App() {
   const isOnline = useOnlineStatus();
   const [currentView, setCurrentView] = useState<AppView>('dashboard');
   const [selectedHadithBookId, setSelectedHadithBookId] = useState<HadithBookId>('bukhari');
+  const [selectedHadithNumber, setSelectedHadithNumber] = useState<number | null>(null);
   const [currentPage, setCurrentPage] = useState<number>(() => getLastViewedPage());
   const [isNightMode, setIsNightMode] = useState<boolean>(() => getSavedNightMode());
   const [colorTheme, setColorTheme] = useState<ColorThemeId>(() => getSavedColorTheme());
   const [isThemeMenuOpen, setIsThemeMenuOpen] = useState<boolean>(false);
   const [isPrayerTimesOpen, setIsPrayerTimesOpen] = useState<boolean>(false);
   const [prayerSettingsVersion, setPrayerSettingsVersion] = useState<number>(0);
+  const [adhanConfigVersion, setAdhanConfigVersion] = useState<number>(0);
 
-  // تنبيه الأذان الحي عند دخول وقت الصلاة
+  // شاشة تنبيه الأذان الكاملة عند دخول وقت الصلاة
   const [activeAdhanAlert, setActiveAdhanAlert] = useState<ActiveAdhanAlert | null>(null);
   const [isAlertAudioPlaying, setIsAlertAudioPlaying] = useState<boolean>(false);
+  const [isAutoplayBlocked, setIsAutoplayBlocked] = useState<boolean>(false);
 
   const themeMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -103,79 +166,311 @@ export default function App() {
     };
   }, [isThemeMenuOpen]);
 
-  // مراقبة دخول وقت كل صلاة للتنبيه بالأذان وتشغيله حسب إعدادات المستخدم
+  // دالة موحدة لفتح شاشة الأذان الكاملة وتشغيل الصوت المختار (بما في ذلك أذان الفجر المخصص)
+  const triggerFullScreenAdhan = useCallback(
+    (
+      prayerKey: PrayerKey,
+      options?: {
+        prayerTimeAr?: string;
+        showOsNotification?: boolean;
+        overrideConfig?: AdhanConfig;
+      }
+    ) => {
+      const config = options?.overrideConfig || getAdhanConfig();
+      const { city, methodId, asrMethodId } = readCurrentPrayerSettings();
+      const now = new Date();
+      const summary = calculatePrayerTimes(city.lat, city.lng, now, {
+        methodId,
+        asrMethodId,
+      });
+      const matchedPrayer = summary.prayers.find((p) => p.id === prayerKey);
+      const prayerName = matchedPrayer?.nameAr || PRAYER_NAMES_AR[prayerKey];
+      const prayerTimeAr =
+        options?.prayerTimeAr ||
+        (matchedPrayer ? formatTime12HourAr(matchedPrayer.timeStr) : formatTime12HourAr(`${now.getHours()}:${now.getMinutes()}`));
+
+      const voice = resolveAdhanVoiceForPrayer(config, prayerKey);
+      const volume = config.volume;
+
+      setActiveAdhanAlert({
+        prayerKey,
+        prayerName,
+        prayerTimeAr,
+        cityName: city.name,
+        voiceId: voice.id,
+        voiceName: voice.name,
+        countryGroup: voice.countryGroup,
+        volume,
+      });
+
+      setIsAutoplayBlocked(false);
+      setIsAlertAudioPlaying(true);
+
+      playAdhanPreview(
+        voice.id,
+        prayerKey === 'fajr',
+        volume,
+        () => {
+          setIsAlertAudioPlaying(false);
+        },
+        {
+          mediaTitle: `أذان ${prayerName} — ${prayerTimeAr}`,
+          onError: () => {
+            setIsAlertAudioPlaying(false);
+            setIsAutoplayBlocked(true);
+          },
+        }
+      );
+
+      // اهتزاز تنبيهي إن كان مفعّلاً ومدعوماً
+      if (config.vibrationEnabled && typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+        try {
+          navigator.vibrate([350, 150, 350]);
+        } catch {
+          // ignore
+        }
+      }
+
+      // إشعار شاشة القفل مع زر الإيقاف عبر Service Worker عند منح الإذن
+      if (
+        options?.showOsNotification &&
+        typeof window !== 'undefined' &&
+        'Notification' in window &&
+        Notification.permission === 'granted'
+      ) {
+        const title = `حان الآن موعد أذان ${prayerName}`;
+        const body = `وقت الصلاة: ${prayerTimeAr} · ${city.name} — ${voice.name}`;
+
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.ready
+            .then((reg) => {
+              return reg.showNotification(title, {
+                body,
+                icon: APP_LOGO_SRC,
+                badge: '/pwa-192x192.png',
+                dir: 'rtl',
+                lang: 'ar',
+                tag: `rooh-adhan-${prayerKey}`,
+                requireInteraction: true,
+                silent: false,
+                actions: [
+                  { action: 'stop-adhan', title: 'إيقاف الأذان' },
+                  { action: 'open-adhan', title: 'فتح شاشة الأذان' },
+                ],
+                data: {
+                  url: `/?adhan_prayer=${prayerKey}&adhan_time=${encodeURIComponent(prayerTimeAr)}`,
+                  prayerKey,
+                  prayerName,
+                  time12Ar: prayerTimeAr,
+                },
+              } as NotificationOptions);
+            })
+            .catch(() => {
+              try {
+                new Notification(title, { body, icon: APP_LOGO_SRC });
+              } catch {
+                // ignore
+              }
+            });
+        } else {
+          try {
+            new Notification(title, { body, icon: APP_LOGO_SRC });
+          } catch {
+            // ignore
+          }
+        }
+      }
+    },
+    []
+  );
+
+  const handleDismissAdhanAlert = useCallback(() => {
+    stopAdhanPreview();
+    setIsAlertAudioPlaying(false);
+    setIsAutoplayBlocked(false);
+    setActiveAdhanAlert(null);
+
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.ready
+        .then((reg) => {
+          reg.active?.postMessage({ type: 'CLEAR_ADHAN_NOTIFICATIONS' });
+        })
+        .catch(() => {});
+    }
+  }, []);
+
+  const handleReplayAlertAudio = useCallback(() => {
+    if (!activeAdhanAlert) return;
+    setIsAutoplayBlocked(false);
+    setIsAlertAudioPlaying(true);
+    playAdhanPreview(
+      activeAdhanAlert.voiceId,
+      activeAdhanAlert.prayerKey === 'fajr',
+      activeAdhanAlert.volume,
+      () => setIsAlertAudioPlaying(false),
+      {
+        mediaTitle: `أذان ${activeAdhanAlert.prayerName} — ${activeAdhanAlert.prayerTimeAr}`,
+        onError: () => {
+          setIsAlertAudioPlaying(false);
+          setIsAutoplayBlocked(true);
+        },
+      }
+    );
+  }, [activeAdhanAlert]);
+
+  // مزامنة جدول الأذان مع Service Worker وتخزين ملف الأذان مؤقتاً ليعمل حتى عند قفل الهاتف
+  const syncAdhanScheduleToServiceWorker = useCallback(() => {
+    const config = getAdhanConfig();
+    if (config.masterEnabled) {
+      void precacheAdhanVoice(config.selectedVoiceId);
+      if (config.fajrVoiceId && config.fajrVoiceId !== 'same') {
+        void precacheAdhanVoice(config.fajrVoiceId);
+      }
+    }
+
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+
+    const { city, methodId, asrMethodId } = readCurrentPrayerSettings();
+    const today = new Date();
+    const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+
+    const todaySummary = calculatePrayerTimes(city.lat, city.lng, today, { methodId, asrMethodId });
+    const tomorrowSummary = calculatePrayerTimes(city.lat, city.lng, tomorrow, {
+      methodId,
+      asrMethodId,
+    });
+
+    const mapDayPrayers = (dayDate: Date, summary: ReturnType<typeof calculatePrayerTimes>) =>
+      ADHAN_PRAYER_KEYS.map((key) => {
+        const prayer = summary.prayers.find((p) => p.id === key);
+        const voice = resolveAdhanVoiceForPrayer(config, key);
+        return {
+          key,
+          nameAr: prayer?.nameAr || PRAYER_NAMES_AR[key],
+          time12Ar: prayer ? formatTime12HourAr(prayer.timeStr) : '',
+          timestamp: prayer ? buildPrayerDate(dayDate, prayer.timeStr) : 0,
+          enabled: Boolean(config.masterEnabled && config[key]?.enabled),
+          voiceName: voice.name,
+        };
+      });
+
+    const payload = {
+      masterEnabled: config.masterEnabled,
+      cityName: city.name,
+      prayers: [
+        ...mapDayPrayers(today, todaySummary),
+        ...mapDayPrayers(tomorrow, tomorrowSummary),
+      ],
+    };
+
+    navigator.serviceWorker.ready
+      .then((reg) => {
+        reg.active?.postMessage({ type: 'SCHEDULE_ADHAN', payload });
+        // تسجيل Periodic Background Sync بهدوء إن دعمه المتصفح لمتابعة أوقات الصلاة والتطبيق مغلق
+        const regWithSync = reg as ServiceWorkerRegistration & {
+          periodicSync?: { register: (tag: string, opts: { minInterval: number }) => Promise<void> };
+        };
+        if (config.masterEnabled && regWithSync.periodicSync) {
+          regWithSync.periodicSync
+            .register('rooh-adhan-check', { minInterval: 15 * 60 * 1000 })
+            .catch(() => {});
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // مزامنة الجدول عند التشغيل وتغير إعدادات المدينة أو الأذان
+  useEffect(() => {
+    syncAdhanScheduleToServiceWorker();
+  }, [prayerSettingsVersion, adhanConfigVersion, syncAdhanScheduleToServiceWorker]);
+
+  // استقبال أوامر Service Worker (إيقاف الأذان من إشعار شاشة القفل، أو فتح شاشة الأذان)
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+
+    const handleSwMessage = (event: MessageEvent) => {
+      const data = event.data;
+      if (!data || typeof data !== 'object') return;
+      if (data.type === 'STOP_ADHAN') {
+        handleDismissAdhanAlert();
+      } else if (
+        (data.type === 'OPEN_ADHAN_SCREEN' || data.type === 'ADHAN_TIME_ENTERED') &&
+        ADHAN_PRAYER_KEYS.includes(data.prayerKey)
+      ) {
+        const config = getAdhanConfig();
+        if (!config.masterEnabled) return;
+        triggerFullScreenAdhan(data.prayerKey as PrayerKey, {
+          prayerTimeAr: typeof data.time12Ar === 'string' && data.time12Ar ? data.time12Ar : undefined,
+          showOsNotification: false,
+        });
+      }
+    };
+
+    navigator.serviceWorker.addEventListener('message', handleSwMessage);
+    return () => {
+      navigator.serviceWorker.removeEventListener('message', handleSwMessage);
+    };
+  }, [handleDismissAdhanAlert, triggerFullScreenAdhan]);
+
+  // عند فتح التطبيق مباشرة من إشعار شاشة القفل (?adhan_prayer=...)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const prayerParam = params.get('adhan_prayer') as PrayerKey | null;
+      const timeParam = params.get('adhan_time') || undefined;
+      if (prayerParam && ADHAN_PRAYER_KEYS.includes(prayerParam)) {
+        triggerFullScreenAdhan(prayerParam, {
+          prayerTimeAr: timeParam,
+          showOsNotification: false,
+        });
+        params.delete('adhan_prayer');
+        params.delete('adhan_time');
+        const cleaned = params.toString();
+        const nextUrl = `${window.location.pathname}${cleaned ? `?${cleaned}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', nextUrl);
+      }
+    } catch {
+      // ignore URL parsing errors
+    }
+  }, [triggerFullScreenAdhan]);
+
+  // مراقبة دخول وقت كل صلاة (كل 5 ثوانٍ + فور عودة الشاشة من السكون)
   useEffect(() => {
     const checkPrayerAdhanTrigger = () => {
       try {
-        const now = new Date();
-        let city = POPULAR_CITIES[0];
-        let methodId: CalculationMethodId = 'umm_al_qura';
-        let asrMethodId: AsrMethodId = 'standard';
-
-        const savedCity = localStorage.getItem('rwr_selected_city_v2');
-        if (savedCity) {
-          const parsed = JSON.parse(savedCity);
-          if (parsed && typeof parsed.lat === 'number' && typeof parsed.lng === 'number') {
-            city = parsed;
-          }
-        }
-        const savedMethod = localStorage.getItem('rwr_calc_method_v1') as CalculationMethodId | null;
-        if (savedMethod) methodId = savedMethod;
-        const savedAsr = localStorage.getItem('rwr_asr_method_v1') as AsrMethodId | null;
-        if (savedAsr) asrMethodId = savedAsr;
-
         const config = getAdhanConfig();
+        if (!config.masterEnabled) return;
+
+        const now = new Date();
+        const { city, methodId, asrMethodId } = readCurrentPrayerSettings();
         const summary = calculatePrayerTimes(city.lat, city.lng, now, {
           methodId,
           asrMethodId,
         });
 
-        const currentHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(
-          now.getMinutes()
-        ).padStart(2, '0')}`;
         const dateKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+        const nowMs = now.getTime();
 
         for (const key of ADHAN_PRAYER_KEYS) {
           if (!config[key]?.enabled) continue;
           const prayer = summary.prayers.find((p) => p.id === key);
-          if (!prayer || prayer.timeStr !== currentHHMM) continue;
+          if (!prayer) continue;
+
+          const prayerMs = buildPrayerDate(now, prayer.timeStr);
+          const diffMs = nowMs - prayerMs;
+          // نافذة 75 ثانية لضمان إطلاق الأذان حتى لو استيقظ الهاتف بعد ثوانٍ من دخول الوقت
+          if (diffMs < 0 || diffMs > 75 * 1000) continue;
 
           const firedKey = `rwr_adhan_fired_${dateKey}_${key}`;
           if (localStorage.getItem(firedKey)) continue;
 
           localStorage.setItem(firedKey, '1');
-          const voiceId = config[key].voiceId;
-          const volume = config.volume;
-
-          setActiveAdhanAlert({
-            prayerKey: key,
-            prayerName: prayer.nameAr,
-            voiceId,
-            volume,
+          triggerFullScreenAdhan(key, {
+            prayerTimeAr: formatTime12HourAr(prayer.timeStr),
+            showOsNotification: true,
+            overrideConfig: config,
           });
-
-          const audio = playAdhanPreview(voiceId, key === 'fajr', volume, () => {
-            setIsAlertAudioPlaying(false);
-          });
-          setIsAlertAudioPlaying(true);
-          audio.addEventListener(
-            'error',
-            () => {
-              setIsAlertAudioPlaying(false);
-            },
-            { once: true }
-          );
-
-          if (
-            typeof window !== 'undefined' &&
-            'Notification' in window &&
-            Notification.permission === 'granted'
-          ) {
-            new Notification(`حان الآن موعد أذان ${prayer.nameAr}`, {
-              body: `بتوقيت ${city.name} — تطبيق روح وريحان`,
-              icon: APP_LOGO_SRC,
-            });
-          }
           break;
         }
       } catch {
@@ -184,31 +479,19 @@ export default function App() {
     };
 
     checkPrayerAdhanTrigger();
-    const timer = setInterval(checkPrayerAdhanTrigger, 15000);
-    return () => clearInterval(timer);
-  }, [prayerSettingsVersion]);
-
-  const handleToggleAlertAudio = () => {
-    if (!activeAdhanAlert) return;
-    if (isAlertAudioPlaying) {
-      stopAdhanPreview();
-      setIsAlertAudioPlaying(false);
-    } else {
-      playAdhanPreview(
-        activeAdhanAlert.voiceId,
-        activeAdhanAlert.prayerKey === 'fajr',
-        activeAdhanAlert.volume,
-        () => setIsAlertAudioPlaying(false)
-      );
-      setIsAlertAudioPlaying(true);
-    }
-  };
-
-  const handleDismissAdhanAlert = () => {
-    stopAdhanPreview();
-    setIsAlertAudioPlaying(false);
-    setActiveAdhanAlert(null);
-  };
+    const timer = setInterval(checkPrayerAdhanTrigger, 5000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        checkPrayerAdhanTrigger();
+        syncAdhanScheduleToServiceWorker();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [prayerSettingsVersion, adhanConfigVersion, triggerFullScreenAdhan, syncAdhanScheduleToServiceWorker]);
 
   const handlePageChange = (newPage: number) => {
     if (newPage >= 1 && newPage <= 604) {
@@ -226,8 +509,9 @@ export default function App() {
     setPrayerSettingsVersion((v) => v + 1);
   };
 
-  const handleOpenHadithBook = (bookId: HadithBookId) => {
+  const handleOpenHadithBook = (bookId: HadithBookId, hadithNumber?: number | null) => {
     setSelectedHadithBookId(bookId);
+    setSelectedHadithNumber(typeof hadithNumber === 'number' ? hadithNumber : null);
     setCurrentView('hadith');
   };
 
@@ -378,59 +662,19 @@ export default function App() {
         </header>
       )}
 
-      {/* شريط تنبيه الأذان عند دخول وقت الصلاة */}
+      {/* شاشة تنبيه الأذان الكاملة عند دخول وقت الصلاة */}
       {activeAdhanAlert && (
-        <div
-          role="alert"
-          className="w-full border-b px-4 py-2.5 z-40 animate-fade-in"
-          style={{
-            backgroundColor: 'var(--theme-primary-soft)',
-            borderColor: 'var(--theme-primary)',
-          }}
-        >
-          <div className="max-w-2xl mx-auto flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs sm:text-sm font-extrabold" style={{ color: 'var(--theme-primary)' }}>
-              <Volume2 className="w-4 h-4 shrink-0" />
-              <span>حان الآن موعد أذان {activeAdhanAlert.prayerName}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleToggleAlertAudio}
-                className="min-h-[34px] px-3 py-1 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                style={{
-                  backgroundColor: 'var(--theme-primary)',
-                  color: '#FFFFFF',
-                }}
-              >
-                {isAlertAudioPlaying ? (
-                  <>
-                    <Square className="w-3.5 h-3.5 fill-current" />
-                    <span>إيقاف الأذان</span>
-                  </>
-                ) : (
-                  <>
-                    <Play className="w-3.5 h-3.5 fill-current" />
-                    <span>تشغيل الأذان</span>
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={handleDismissAdhanAlert}
-                aria-label="إغلاق تنبيه الأذان"
-                className="w-8 h-8 rounded-xl border flex items-center justify-center cursor-pointer"
-                style={{
-                  backgroundColor: 'var(--theme-surface)',
-                  borderColor: 'var(--theme-border)',
-                  color: 'var(--theme-text-muted)',
-                }}
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        </div>
+        <FullScreenAdhanOverlay
+          prayerName={activeAdhanAlert.prayerName}
+          prayerTimeAr={activeAdhanAlert.prayerTimeAr}
+          cityName={activeAdhanAlert.cityName}
+          voiceName={activeAdhanAlert.voiceName}
+          countryGroup={activeAdhanAlert.countryGroup}
+          isPlaying={isAlertAudioPlaying}
+          autoplayBlocked={isAutoplayBlocked}
+          onStop={handleDismissAdhanAlert}
+          onReplay={handleReplayAlertAudio}
+        />
       )}
 
       {/* العرض النشط */}
@@ -474,7 +718,11 @@ export default function App() {
           {currentView === 'hadith' && (
             <HadithBookView
               bookId={selectedHadithBookId}
-              onSelectBook={(id) => setSelectedHadithBookId(id)}
+              initialHadithNumber={selectedHadithNumber}
+              onSelectBook={(id) => {
+                setSelectedHadithBookId(id);
+                setSelectedHadithNumber(null);
+              }}
               onBack={() => setCurrentView('dashboard')}
             />
           )}
@@ -485,6 +733,10 @@ export default function App() {
             <AdhanView
               onBack={() => setCurrentView('dashboard')}
               prayerSettingsVersion={prayerSettingsVersion}
+              onConfigUpdated={() => setAdhanConfigVersion((v) => v + 1)}
+              onPreviewFullScreenAdhan={(prayerKey) =>
+                triggerFullScreenAdhan(prayerKey, { showOsNotification: false })
+              }
             />
           )}
         </main>

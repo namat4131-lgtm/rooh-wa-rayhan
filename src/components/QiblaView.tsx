@@ -11,6 +11,17 @@ import {
 } from 'lucide-react';
 import { ARAB_COUNTRIES } from '../data/arabLocations';
 import { calculateQibla } from '../utils/prayerTimes';
+import {
+  SavedLocationChoice,
+  LocationErrorGuidance,
+  getLocationErrorGuidance,
+  getSavedLocationChoice,
+  hasUserDecidedLocation,
+  requestLocalBrowserGeolocation,
+  saveGpsLocationLocally,
+  saveManualArabLocationLocally,
+} from '../utils/locationManager';
+import { LocationPermissionPrompt } from './LocationPermissionPrompt';
 
 interface QiblaViewProps {
   onBack: () => void;
@@ -29,6 +40,20 @@ function loadSavedSelection(): SavedQiblaSelection {
   const defaultCountry = ARAB_COUNTRIES[0];
   const defaultGov = defaultCountry.governorates[0];
   const defaultCity = defaultGov.cities[0];
+
+  const savedChoice = getSavedLocationChoice();
+  if (savedChoice?.mode === 'manual' && savedChoice.countryId && savedChoice.governorateId && savedChoice.cityId) {
+    const country = ARAB_COUNTRIES.find((c) => c.id === savedChoice.countryId) || defaultCountry;
+    const gov =
+      country.governorates.find((g) => g.id === savedChoice.governorateId) ||
+      country.governorates[0];
+    const city = gov.cities.find((ct) => ct.id === savedChoice.cityId) || gov.cities[0];
+    return {
+      countryId: country.id,
+      governorateId: gov.id,
+      cityId: city.id,
+    };
+  }
 
   try {
     const raw = localStorage.getItem(QIBLA_STORAGE_KEY);
@@ -57,14 +82,27 @@ function loadSavedSelection(): SavedQiblaSelection {
 }
 
 export const QiblaView: React.FC<QiblaViewProps> = ({ onBack, onCitySynced }) => {
+  const [showLocationPrompt, setShowLocationPrompt] = useState<boolean>(
+    () => !hasUserDecidedLocation()
+  );
   const [selection, setSelection] = useState<SavedQiblaSelection>(() => loadSavedSelection());
   const [gpsLocation, setGpsLocation] = useState<{
     lat: number;
     lng: number;
     label: string;
-  } | null>(null);
+  } | null>(() => {
+    const savedChoice = getSavedLocationChoice();
+    if (savedChoice?.mode === 'gps') {
+      return {
+        lat: savedChoice.lat,
+        lng: savedChoice.lng,
+        label: savedChoice.label,
+      };
+    }
+    return null;
+  });
   const [gpsLoading, setGpsLoading] = useState(false);
-  const [gpsError, setGpsError] = useState<string | null>(null);
+  const [gpsGuidance, setGpsGuidance] = useState<LocationErrorGuidance | null>(null);
   const [syncedMessage, setSyncedMessage] = useState(false);
 
   // بوصلة الجهاز الحية (اختيارية عند توفر حساس الاتجاه)
@@ -99,6 +137,28 @@ export const QiblaView: React.FC<QiblaViewProps> = ({ onBack, onCitySynced }) =>
     }
   }, [selection]);
 
+  const handlePromptResolved = (choice: SavedLocationChoice) => {
+    setShowLocationPrompt(false);
+    setGpsGuidance(null);
+    if (choice.mode === 'gps') {
+      setGpsLocation({
+        lat: choice.lat,
+        lng: choice.lng,
+        label: choice.label,
+      });
+    } else {
+      setGpsLocation(null);
+      if (choice.countryId && choice.governorateId && choice.cityId) {
+        setSelection({
+          countryId: choice.countryId,
+          governorateId: choice.governorateId,
+          cityId: choice.cityId,
+        });
+      }
+    }
+    onCitySynced?.();
+  };
+
   const activeCoords = useMemo(() => {
     if (gpsLocation) {
       return {
@@ -129,13 +189,15 @@ export const QiblaView: React.FC<QiblaViewProps> = ({ onBack, onCitySynced }) =>
     const firstGov = country.governorates[0];
     const firstCity = firstGov.cities[0];
     setGpsLocation(null);
-    setGpsError(null);
+    setGpsGuidance(null);
     setSyncedMessage(false);
     setSelection({
       countryId: country.id,
       governorateId: firstGov.id,
       cityId: firstCity.id,
     });
+    saveManualArabLocationLocally(country.id, firstGov.id, firstCity.id);
+    onCitySynced?.();
   };
 
   const handleGovernorateChange = (governorateId: string) => {
@@ -143,54 +205,49 @@ export const QiblaView: React.FC<QiblaViewProps> = ({ onBack, onCitySynced }) =>
     if (!gov) return;
     const firstCity = gov.cities[0];
     setGpsLocation(null);
-    setGpsError(null);
+    setGpsGuidance(null);
     setSyncedMessage(false);
     setSelection((prev) => ({
       ...prev,
       governorateId: gov.id,
       cityId: firstCity.id,
     }));
+    saveManualArabLocationLocally(selectedCountry.id, gov.id, firstCity.id);
+    onCitySynced?.();
   };
 
   const handleCityChange = (cityId: string) => {
     setGpsLocation(null);
-    setGpsError(null);
+    setGpsGuidance(null);
     setSyncedMessage(false);
     setSelection((prev) => ({
       ...prev,
       cityId,
     }));
+    saveManualArabLocationLocally(selectedCountry.id, selectedGovernorate.id, cityId);
+    onCitySynced?.();
   };
 
-  const handleUseGps = () => {
-    if (!navigator.geolocation) {
-      setGpsError('متصفحك لا يدعم تحديد الموقع الجغرافي؛ يمكنك اختيار مدينتك من القوائم أدناه.');
+  const handleUseGps = async () => {
+    setGpsLoading(true);
+    setGpsGuidance(null);
+    setSyncedMessage(false);
+
+    const res = await requestLocalBrowserGeolocation();
+    setGpsLoading(false);
+
+    if (res.ok) {
+      const saved = saveGpsLocationLocally(res.lat, res.lng);
+      setGpsLocation({
+        lat: saved.lat,
+        lng: saved.lng,
+        label: saved.label,
+      });
+      onCitySynced?.();
       return;
     }
 
-    setGpsLoading(true);
-    setGpsError(null);
-    setSyncedMessage(false);
-
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setGpsLoading(false);
-        setGpsLocation({
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-          label: 'موقعي الحالي (عبر GPS)',
-        });
-      },
-      (err) => {
-        setGpsLoading(false);
-        if (err.code === err.PERMISSION_DENIED) {
-          setGpsError('تم رفض إذن الموقع. يمكنك تفعيل الإذن أو اختيار مدينتك من القوائم المرتبة.');
-        } else {
-          setGpsError('تعذّر تحديد الموقع حالياً. يرجى المحاولة مجدداً أو اختيار المدينة يدوياً.');
-        }
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
-    );
+    setGpsGuidance(getLocationErrorGuidance(res.reason));
   };
 
   const handleSyncToPrayerTimes = () => {
@@ -371,17 +428,60 @@ export const QiblaView: React.FC<QiblaViewProps> = ({ onBack, onCitySynced }) =>
           </button>
         </div>
 
-        {gpsError && (
+        {gpsGuidance && (
           <div
-            className="rounded-2xl border px-3.5 py-2.5 flex items-start gap-2 text-xs font-medium"
+            className="rounded-2xl border p-3.5 space-y-2.5 text-xs"
             style={{
               backgroundColor: 'var(--theme-accent-soft)',
               borderColor: 'var(--theme-accent)',
               color: 'var(--theme-text)',
             }}
           >
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--theme-accent-strong)' }} />
-            <span>{gpsError}</span>
+            <div className="flex items-start gap-2">
+              <AlertCircle
+                className="w-4 h-4 shrink-0 mt-0.5"
+                style={{ color: 'var(--theme-accent-strong)' }}
+              />
+              <div className="space-y-0.5">
+                <p className="font-extrabold" style={{ color: 'var(--theme-text-heading)' }}>
+                  {gpsGuidance.title}
+                </p>
+                <p className="font-medium">{gpsGuidance.summary}</p>
+              </div>
+            </div>
+            <ol className="list-decimal list-inside space-y-1 pr-1 leading-relaxed">
+              {gpsGuidance.steps.map((s, idx) => (
+                <li key={idx} style={{ color: 'var(--theme-text-heading)' }}>
+                  {s}
+                </li>
+              ))}
+            </ol>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={handleUseGps}
+                disabled={gpsLoading}
+                className="min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer rwr-focus"
+                style={{
+                  backgroundColor: 'var(--theme-primary)',
+                  color: '#FFFFFF',
+                }}
+              >
+                إعادة طلب الموقع
+              </button>
+              <button
+                type="button"
+                onClick={() => setGpsGuidance(null)}
+                className="min-h-[36px] px-3.5 py-1.5 rounded-xl border text-xs font-bold cursor-pointer rwr-focus"
+                style={{
+                  backgroundColor: 'var(--theme-surface)',
+                  borderColor: 'var(--theme-border)',
+                  color: 'var(--theme-text-heading)',
+                }}
+              >
+                الاختيار اليدوي أدناه
+              </button>
+            </div>
           </div>
         )}
 
@@ -746,6 +846,11 @@ export const QiblaView: React.FC<QiblaViewProps> = ({ onBack, onCitySynced }) =>
           )}
         </div>
       </section>
+
+      {/* طلب إذن الموقع عند أول فتح لقسم القبلة فقط */}
+      {showLocationPrompt && (
+        <LocationPermissionPrompt onLocationResolved={handlePromptResolved} />
+      )}
     </div>
   );
 };

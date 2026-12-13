@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   ArrowRight,
   Bell,
@@ -6,6 +6,7 @@ import {
   Play,
   Square,
   Volume2,
+  VolumeX,
   Check,
   MapPin,
   Sunrise,
@@ -13,13 +14,17 @@ import {
   CloudSun,
   Sunset,
   MoonStar,
+  ChevronDown,
+  Smartphone,
 } from 'lucide-react';
 import {
-  MUEZZINS,
+  ADHAN_COUNTRY_GROUPS,
+  FAJR_DEDICATED_VOICES,
   AdhanConfig,
   PrayerKey,
   getAdhanConfig,
   saveAdhanConfig,
+  getAdhanVoiceById,
   playAdhanPreview,
   stopAdhanPreview,
 } from '../utils/adhanManager';
@@ -36,6 +41,7 @@ interface AdhanViewProps {
   onBack: () => void;
   prayerSettingsVersion: number;
   onConfigUpdated?: (config: AdhanConfig) => void;
+  onPreviewFullScreenAdhan?: (prayerKey: PrayerKey) => void;
 }
 
 const PRAYER_META: {
@@ -82,20 +88,44 @@ export const AdhanView: React.FC<AdhanViewProps> = ({
   onBack,
   prayerSettingsVersion,
   onConfigUpdated,
+  onPreviewFullScreenAdhan,
 }) => {
   const [config, setConfig] = useState<AdhanConfig>(() => getAdhanConfig());
   const [playingVoiceId, setPlayingVoiceId] = useState<string | null>(null);
-  const [previewFajrAdhan, setPreviewFajrAdhan] = useState<boolean>(false);
-  const [notificationState, setNotificationState] = useState<NotificationPermission | 'unsupported'>(() => {
+  const [isDropdownOpen, setIsDropdownOpen] = useState<boolean>(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
+  const [notificationState, setNotificationState] = useState<
+    NotificationPermission | 'unsupported'
+  >(() => {
     if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
     return Notification.permission;
   });
+
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     return () => {
       stopAdhanPreview();
     };
   }, []);
+
+  useEffect(() => {
+    if (!isDropdownOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setIsDropdownOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsDropdownOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [isDropdownOpen]);
 
   const prayerSettings = useMemo(
     () => readSavedPrayerSettings(),
@@ -111,8 +141,11 @@ export const AdhanView: React.FC<AdhanViewProps> = ({
     [prayerSettings]
   );
 
-  const activeVoiceId = config.dhuhr.voiceId || MUEZZINS[0].id;
-  const activeMuezzin = MUEZZINS.find((m) => m.id === activeVoiceId) || MUEZZINS[0];
+  const selectedVoice = getAdhanVoiceById(config.selectedVoiceId);
+  const effectiveFajrVoice =
+    config.fajrVoiceId && config.fajrVoiceId !== 'same'
+      ? getAdhanVoiceById(config.fajrVoiceId)
+      : selectedVoice;
 
   const persistConfig = (next: AdhanConfig) => {
     setConfig(next);
@@ -121,38 +154,73 @@ export const AdhanView: React.FC<AdhanViewProps> = ({
     window.dispatchEvent(new Event('rwr-adhan-config-updated'));
   };
 
+  const handleToggleMaster = () => {
+    const nextEnabled = !config.masterEnabled;
+    if (!nextEnabled) {
+      stopAdhanPreview();
+      setPlayingVoiceId(null);
+    }
+    persistConfig({
+      ...config,
+      masterEnabled: nextEnabled,
+    });
+  };
+
   const handleTogglePrayer = (key: PrayerKey) => {
-    const next: AdhanConfig = {
+    persistConfig({
       ...config,
       [key]: {
         ...config[key],
         enabled: !config[key].enabled,
       },
-    };
-    persistConfig(next);
+    });
   };
 
-  const handleSelectMuezzin = (voiceId: string) => {
-    const next: AdhanConfig = {
+  const handleSelectVoice = (voiceId: string) => {
+    const picked = getAdhanVoiceById(voiceId);
+    // إذا اختار المستخدم صوت أذان فجر مخصص من القائمة، نعتمد اختياره أيضاً لصلاة الفجر
+    const nextFajrVoiceId = picked.isFajrDedicated ? picked.id : config.fajrVoiceId;
+    persistConfig({
       ...config,
-      fajr: { ...config.fajr, voiceId },
-      dhuhr: { ...config.dhuhr, voiceId },
-      asr: { ...config.asr, voiceId },
-      maghrib: { ...config.maghrib, voiceId },
-      isha: { ...config.isha, voiceId },
-    };
-    persistConfig(next);
+      selectedVoiceId: picked.id,
+      fajrVoiceId: nextFajrVoiceId,
+      fajr: {
+        ...config.fajr,
+        voiceId: nextFajrVoiceId === 'same' ? picked.id : nextFajrVoiceId,
+      },
+      dhuhr: { ...config.dhuhr, voiceId: picked.id },
+      asr: { ...config.asr, voiceId: picked.id },
+      maghrib: { ...config.maghrib, voiceId: picked.id },
+      isha: { ...config.isha, voiceId: picked.id },
+    });
+    setIsDropdownOpen(false);
+  };
+
+  const handleSelectFajrVoice = (fajrVoiceId: string) => {
+    const resolvedFajrId = fajrVoiceId === 'same' ? config.selectedVoiceId : fajrVoiceId;
+    persistConfig({
+      ...config,
+      fajrVoiceId,
+      fajr: {
+        ...config.fajr,
+        voiceId: resolvedFajrId,
+      },
+    });
   };
 
   const handleVolumeChange = (volume: number) => {
-    const next: AdhanConfig = {
+    persistConfig({
       ...config,
       volume,
-    };
-    persistConfig(next);
+    });
   };
 
-  const handlePlayToggle = (voiceId: string) => {
+  const handlePlayToggle = (voiceId: string, e?: React.MouseEvent) => {
+    if (e) {
+      e.stopPropagation();
+    }
+    setAudioError(null);
+
     if (playingVoiceId === voiceId) {
       stopAdhanPreview();
       setPlayingVoiceId(null);
@@ -160,9 +228,20 @@ export const AdhanView: React.FC<AdhanViewProps> = ({
     }
 
     setPlayingVoiceId(voiceId);
-    playAdhanPreview(voiceId, previewFajrAdhan, config.volume, () => {
-      setPlayingVoiceId(null);
-    });
+    playAdhanPreview(
+      voiceId,
+      false,
+      config.volume,
+      () => {
+        setPlayingVoiceId(null);
+      },
+      {
+        onError: () => {
+          setPlayingVoiceId(null);
+          setAudioError('تعذّر تشغيل صوت الأذان حالياً، تحقق من اتصال الإنترنت ثم أعد المحاولة.');
+        },
+      }
+    );
   };
 
   const handleRequestNotifications = async () => {
@@ -175,7 +254,9 @@ export const AdhanView: React.FC<AdhanViewProps> = ({
     }
   };
 
-  const enabledCount = PRAYER_META.filter(({ key }) => config[key].enabled).length;
+  const enabledCount = config.masterEnabled
+    ? PRAYER_META.filter(({ key }) => config[key].enabled).length
+    : 0;
 
   return (
     <div dir="rtl" className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-5 pb-10 space-y-4">
@@ -208,108 +289,408 @@ export const AdhanView: React.FC<AdhanViewProps> = ({
         <div className="w-[76px]" aria-hidden="true" />
       </div>
 
-      {/* بطاقة تشغيل/إيقاف الأذان ومستوى الصوت */}
+      {/* خيار تفعيل الأذان أو إيقافه كلياً */}
       <section
-        aria-label="التحكم في تشغيل الأذان"
+        aria-label="حالة الأذان العامة"
+        className="rounded-[24px] border p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 shadow-[0_8px_24px_-16px_rgba(20,30,22,0.12)]"
+        style={{
+          backgroundColor: 'var(--theme-surface)',
+          borderColor: 'var(--theme-border)',
+        }}
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div
+            className="w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0"
+            style={{
+              backgroundColor: config.masterEnabled
+                ? 'var(--theme-primary-soft)'
+                : 'var(--theme-reading-bg)',
+              borderColor: 'var(--theme-border)',
+              color: config.masterEnabled ? 'var(--theme-primary)' : 'var(--theme-text-muted)',
+            }}
+          >
+            {config.masterEnabled ? (
+              <Volume2 className="w-5 h-5" />
+            ) : (
+              <VolumeX className="w-5 h-5" />
+            )}
+          </div>
+          <div className="min-w-0">
+            <h3
+              className="text-sm sm:text-base font-extrabold"
+              style={{ color: 'var(--theme-text-heading)' }}
+            >
+              {config.masterEnabled ? 'تنبيه الأذان مفعّل' : 'الأذان متوقف كلياً'}
+            </h3>
+            <p className="text-xs font-medium" style={{ color: 'var(--theme-text-muted)' }}>
+              {config.masterEnabled
+                ? 'يؤذن التطبيق عند دخول وقت الصلوات المفعّلة بالصوت المختار.'
+                : 'تم إيقاف الأذان لجميع الصلوات ويمكنك إعادة تفعيله في أي وقت.'}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          data-testid="adhan-master-toggle"
+          onClick={handleToggleMaster}
+          aria-pressed={config.masterEnabled}
+          className="min-h-[42px] px-4 py-2 rounded-2xl border inline-flex items-center gap-2 text-xs sm:text-sm font-extrabold transition-all active:scale-95 cursor-pointer rwr-focus shrink-0"
+          style={{
+            backgroundColor: config.masterEnabled
+              ? 'var(--theme-surface-alt)'
+              : 'var(--theme-primary)',
+            borderColor: config.masterEnabled ? 'var(--theme-border)' : 'var(--theme-primary)',
+            color: config.masterEnabled ? 'var(--theme-text-heading)' : '#FFFFFF',
+          }}
+        >
+          {config.masterEnabled ? (
+            <>
+              <BellOff className="w-4 h-4" />
+              <span>إيقاف الأذان كلياً</span>
+            </>
+          ) : (
+            <>
+              <Bell className="w-4 h-4" />
+              <span>تفعيل الأذان</span>
+            </>
+          )}
+        </button>
+      </section>
+
+      {/* قائمة منسدلة مرتبة حسب الدولة لاختيار صوت الأذان مع زر تشغيل للتجربة بجانب كل اختيار */}
+      <section
+        aria-label="اختيار صوت الأذان حسب الدولة"
         className="rounded-[26px] border p-5 space-y-4 shadow-[0_10px_28px_-16px_rgba(20,30,22,0.14)]"
         style={{
           backgroundColor: 'var(--theme-surface)',
           borderColor: 'var(--theme-border)',
         }}
       >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-0.5 min-w-0">
-            <p className="text-xs font-bold" style={{ color: 'var(--theme-text-muted)' }}>
-              المؤذن المختار حالياً
-            </p>
-            <h3
-              className="text-base sm:text-lg font-extrabold truncate"
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              className="text-sm sm:text-[15px] font-extrabold"
               style={{ color: 'var(--theme-text-heading)' }}
             >
-              {activeMuezzin.name}
-            </h3>
-            <p className="text-xs font-semibold" style={{ color: 'var(--theme-accent-strong)' }}>
-              {activeMuezzin.location} · {activeMuezzin.city}
-            </p>
+              صوت الأذان (مرتّب حسب الدولة)
+            </label>
+            <span className="text-xs font-semibold" style={{ color: 'var(--theme-text-muted)' }}>
+              {selectedVoice.countryGroup}
+            </span>
           </div>
 
-          <button
-            type="button"
-            data-testid="adhan-play-toggle"
-            onClick={() => handlePlayToggle(activeMuezzin.id)}
-            className="min-h-[44px] px-4 py-2 rounded-2xl inline-flex items-center gap-2 text-sm font-bold transition-all active:scale-95 cursor-pointer rwr-focus shrink-0"
-            style={{
-              backgroundColor:
-                playingVoiceId === activeMuezzin.id
-                  ? 'var(--theme-accent-strong)'
-                  : 'var(--theme-primary)',
-              color: '#FFFFFF',
-            }}
-          >
-            {playingVoiceId === activeMuezzin.id ? (
-              <>
-                <Square className="w-4 h-4 fill-current" />
-                <span>إيقاف الأذان</span>
-              </>
-            ) : (
-              <>
-                <Play className="w-4 h-4 fill-current" />
-                <span>تشغيل الأذان</span>
-              </>
+          {/* القائمة المنسدلة التفاعلية المرتبة حسب الدولة */}
+          <div className="relative" ref={dropdownRef}>
+            <div
+              className="w-full rounded-2xl border p-2.5 flex items-center justify-between gap-2"
+              style={{
+                backgroundColor: 'var(--theme-reading-bg)',
+                borderColor: isDropdownOpen ? 'var(--theme-primary)' : 'var(--theme-border)',
+              }}
+            >
+              <button
+                type="button"
+                data-testid="adhan-voice-dropdown-trigger"
+                onClick={() => setIsDropdownOpen((prev) => !prev)}
+                aria-expanded={isDropdownOpen}
+                aria-haspopup="listbox"
+                className="flex-1 min-h-[40px] px-2 text-right flex items-center justify-between gap-2 cursor-pointer focus:outline-none min-w-0"
+              >
+                <div className="min-w-0">
+                  <span
+                    className="block text-sm font-extrabold truncate"
+                    style={{ color: 'var(--theme-text-heading)' }}
+                  >
+                    {selectedVoice.name}
+                  </span>
+                  <span
+                    className="block text-[11.5px] font-semibold"
+                    style={{ color: 'var(--theme-accent-strong)' }}
+                  >
+                    {selectedVoice.countryGroup}
+                    {selectedVoice.isFajrDedicated ? ' · أذان فجر مخصص' : ''}
+                  </span>
+                </div>
+                <ChevronDown
+                  className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+                    isDropdownOpen ? 'rotate-180' : ''
+                  }`}
+                  style={{ color: 'var(--theme-text-muted)' }}
+                />
+              </button>
+
+              <button
+                type="button"
+                data-testid="adhan-play-toggle"
+                onClick={(e) => handlePlayToggle(selectedVoice.id, e)}
+                aria-label={
+                  playingVoiceId === selectedVoice.id
+                    ? `إيقاف تجربة ${selectedVoice.name}`
+                    : `تشغيل تجربة ${selectedVoice.name}`
+                }
+                className="min-h-[40px] px-3.5 py-2 rounded-xl inline-flex items-center gap-1.5 text-xs font-bold transition-all active:scale-95 cursor-pointer rwr-focus shrink-0"
+                style={{
+                  backgroundColor:
+                    playingVoiceId === selectedVoice.id
+                      ? 'var(--theme-accent-strong)'
+                      : 'var(--theme-primary)',
+                  color: '#FFFFFF',
+                }}
+              >
+                {playingVoiceId === selectedVoice.id ? (
+                  <>
+                    <Square className="w-3.5 h-3.5 fill-current" />
+                    <span>إيقاف</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                    <span>تجربة</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {/* محتوى القائمة المنسدلة المرتبة حسب الدول الست مع زر تشغيل بجانب كل اختيار */}
+            {isDropdownOpen && (
+              <div
+                role="listbox"
+                aria-label="قائمة أصوات الأذان حسب الدولة"
+                data-testid="adhan-voice-dropdown-menu"
+                className="mt-2 rounded-2xl border p-2.5 max-h-[380px] overflow-y-auto space-y-3 shadow-xl animate-fade-in"
+                style={{
+                  backgroundColor: 'var(--theme-surface)',
+                  borderColor: 'var(--theme-border)',
+                }}
+              >
+                {ADHAN_COUNTRY_GROUPS.map((group) => (
+                  <div key={group.country} className="space-y-1.5">
+                    <div
+                      className="px-2.5 py-1 rounded-lg text-xs font-extrabold"
+                      style={{
+                        backgroundColor: 'var(--theme-surface-alt)',
+                        color: 'var(--theme-accent-strong)',
+                      }}
+                    >
+                      {group.country}
+                    </div>
+
+                    <div className="space-y-1">
+                      {group.voices.map((voice) => {
+                        const isSelected = voice.id === config.selectedVoiceId;
+                        const isPlaying = playingVoiceId === voice.id;
+                        return (
+                          <div
+                            key={voice.id}
+                            role="option"
+                            aria-selected={isSelected}
+                            className="rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-colors"
+                            style={{
+                              backgroundColor: isSelected
+                                ? 'var(--theme-primary-soft)'
+                                : 'var(--theme-reading-bg)',
+                              borderColor: isSelected
+                                ? 'var(--theme-primary)'
+                                : 'var(--theme-border)',
+                            }}
+                          >
+                            <button
+                              type="button"
+                              data-testid={`adhan-option-${voice.id}`}
+                              onClick={() => handleSelectVoice(voice.id)}
+                              className="flex-1 text-right min-w-0 flex items-center gap-2 cursor-pointer focus:outline-none py-1"
+                            >
+                              <span
+                                className="text-xs sm:text-sm font-bold truncate"
+                                style={{ color: 'var(--theme-text-heading)' }}
+                              >
+                                {voice.name}
+                              </span>
+                              {voice.isFajrDedicated && (
+                                <span
+                                  className="text-[10px] font-extrabold px-2 py-0.5 rounded-md shrink-0"
+                                  style={{
+                                    backgroundColor: 'var(--theme-accent-soft)',
+                                    color: 'var(--theme-accent-strong)',
+                                  }}
+                                >
+                                  أذان فجر
+                                </span>
+                              )}
+                              {isSelected && (
+                                <Check
+                                  className="w-4 h-4 shrink-0 mr-auto"
+                                  style={{ color: 'var(--theme-primary)' }}
+                                />
+                              )}
+                            </button>
+
+                            <button
+                              type="button"
+                              data-testid={`adhan-preview-${voice.id}`}
+                              onClick={(e) => handlePlayToggle(voice.id, e)}
+                              aria-label={
+                                isPlaying
+                                  ? `إيقاف تجربة ${voice.name}`
+                                  : `تشغيل تجربة ${voice.name}`
+                              }
+                              className="min-h-[34px] px-2.5 py-1 rounded-lg border inline-flex items-center gap-1 text-xs font-bold transition-colors active:scale-95 cursor-pointer rwr-focus shrink-0"
+                              style={{
+                                backgroundColor: isPlaying
+                                  ? 'var(--theme-accent-strong)'
+                                  : 'var(--theme-surface)',
+                                borderColor: isPlaying
+                                  ? 'var(--theme-accent-strong)'
+                                  : 'var(--theme-border)',
+                                color: isPlaying ? '#FFFFFF' : 'var(--theme-primary)',
+                              }}
+                            >
+                              {isPlaying ? (
+                                <>
+                                  <Square className="w-3 h-3 fill-current" />
+                                  <span>إيقاف</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Play className="w-3 h-3 fill-current" />
+                                  <span>تشغيل</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
             )}
-          </button>
+          </div>
+
+          {audioError && (
+            <p className="text-xs font-semibold" style={{ color: 'var(--theme-accent-strong)' }}>
+              {audioError}
+            </p>
+          )}
         </div>
 
-        {/* نوع المعاينة ومستوى الصوت */}
+        {/* خيار أذان الفجر المخصص لصلاة الفجر */}
         <div
-          className="rounded-2xl border p-3.5 space-y-3"
+          className="rounded-2xl border p-3.5 space-y-2.5"
+          style={{
+            backgroundColor: 'var(--theme-surface-alt)',
+            borderColor: 'var(--theme-border)',
+          }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Sunrise className="w-4 h-4 shrink-0" style={{ color: 'var(--theme-accent-strong)' }} />
+              <span className="text-xs sm:text-sm font-extrabold" style={{ color: 'var(--theme-text-heading)' }}>
+                صوت أذان الفجر المخصص
+              </span>
+            </div>
+            <span className="text-[11px] font-bold" style={{ color: 'var(--theme-primary)' }}>
+              المعتمد للفجر: {effectiveFajrVoice.name}
+            </span>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2 cursor-pointer"
+              style={{
+                backgroundColor:
+                  config.fajrVoiceId === 'same'
+                    ? 'var(--theme-primary-soft)'
+                    : 'var(--theme-surface)',
+                borderColor:
+                  config.fajrVoiceId === 'same' ? 'var(--theme-primary)' : 'var(--theme-border)',
+              }}
+            >
+              <span className="flex items-center gap-2 text-xs font-bold" style={{ color: 'var(--theme-text-heading)' }}>
+                <input
+                  type="radio"
+                  name="fajr-adhan-voice"
+                  checked={config.fajrVoiceId === 'same'}
+                  onChange={() => handleSelectFajrVoice('same')}
+                  className="accent-[var(--theme-primary)]"
+                />
+                <span>استخدام نفس صوت الأذان المختار ({selectedVoice.name})</span>
+              </span>
+            </label>
+
+            {FAJR_DEDICATED_VOICES.map((fajrVoice) => {
+              const isSelectedFajr = config.fajrVoiceId === fajrVoice.id;
+              const isPlayingFajr = playingVoiceId === fajrVoice.id;
+              return (
+                <div
+                  key={fajrVoice.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2"
+                  style={{
+                    backgroundColor: isSelectedFajr
+                      ? 'var(--theme-primary-soft)'
+                      : 'var(--theme-surface)',
+                    borderColor: isSelectedFajr ? 'var(--theme-primary)' : 'var(--theme-border)',
+                  }}
+                >
+                  <label className="flex-1 flex items-center gap-2 text-xs font-bold cursor-pointer min-w-0">
+                    <input
+                      type="radio"
+                      name="fajr-adhan-voice"
+                      checked={isSelectedFajr}
+                      onChange={() => handleSelectFajrVoice(fajrVoice.id)}
+                      className="accent-[var(--theme-primary)]"
+                    />
+                    <span className="truncate" style={{ color: 'var(--theme-text-heading)' }}>
+                      {fajrVoice.name} ({fajrVoice.countryGroup})
+                    </span>
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={(e) => handlePlayToggle(fajrVoice.id, e)}
+                    className="min-h-[32px] px-2.5 py-1 rounded-lg border inline-flex items-center gap-1 text-xs font-bold cursor-pointer rwr-focus shrink-0"
+                    style={{
+                      backgroundColor: isPlayingFajr
+                        ? 'var(--theme-accent-strong)'
+                        : 'var(--theme-reading-bg)',
+                      borderColor: isPlayingFajr
+                        ? 'var(--theme-accent-strong)'
+                        : 'var(--theme-border)',
+                      color: isPlayingFajr ? '#FFFFFF' : 'var(--theme-primary)',
+                    }}
+                  >
+                    {isPlayingFajr ? (
+                      <>
+                        <Square className="w-3 h-3 fill-current" />
+                        <span>إيقاف</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="w-3 h-3 fill-current" />
+                        <span>تجربة</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* مستوى الصوت */}
+        <div
+          className="rounded-2xl border p-3.5"
           style={{
             backgroundColor: 'var(--theme-reading-bg)',
             borderColor: 'var(--theme-border)',
           }}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-bold" style={{ color: 'var(--theme-text-muted)' }}>
-              نوع الصوت عند التجربة:
-            </span>
-            <div className="inline-flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setPreviewFajrAdhan(false)}
-                className="px-3 py-1 rounded-lg text-xs font-bold border cursor-pointer"
-                style={{
-                  backgroundColor: !previewFajrAdhan
-                    ? 'var(--theme-primary)'
-                    : 'var(--theme-surface)',
-                  borderColor: !previewFajrAdhan
-                    ? 'var(--theme-primary)'
-                    : 'var(--theme-border)',
-                  color: !previewFajrAdhan ? '#FFFFFF' : 'var(--theme-text)',
-                }}
-              >
-                الأذان العادي
-              </button>
-              <button
-                type="button"
-                onClick={() => setPreviewFajrAdhan(true)}
-                className="px-3 py-1 rounded-lg text-xs font-bold border cursor-pointer"
-                style={{
-                  backgroundColor: previewFajrAdhan
-                    ? 'var(--theme-primary)'
-                    : 'var(--theme-surface)',
-                  borderColor: previewFajrAdhan
-                    ? 'var(--theme-primary)'
-                    : 'var(--theme-border)',
-                  color: previewFajrAdhan ? '#FFFFFF' : 'var(--theme-text)',
-                }}
-              >
-                أذان الفجر
-              </button>
-            </div>
-          </div>
-
           <label className="flex items-center gap-3">
             <Volume2 className="w-4 h-4 shrink-0" style={{ color: 'var(--theme-primary)' }} />
+            <span className="text-xs font-bold shrink-0" style={{ color: 'var(--theme-text-muted)' }}>
+              مستوى الصوت
+            </span>
             <input
               type="range"
               min={10}
@@ -329,39 +710,71 @@ export const AdhanView: React.FC<AdhanViewProps> = ({
           </label>
         </div>
 
-        {/* إذن إشعارات المتصفح */}
-        {notificationState !== 'unsupported' && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <div className="flex items-center gap-2 text-xs font-semibold" style={{ color: 'var(--theme-text-muted)' }}>
-              <Bell className="w-4 h-4 shrink-0" style={{ color: 'var(--theme-accent-strong)' }} />
-              <span>
-                {notificationState === 'granted'
-                  ? 'إشعارات دخول وقت الصلاة مفعّلة في المتصفح.'
-                  : 'فعّل إشعارات المتصفح للتنبيه فور دخول وقت كل صلاة.'}
-              </span>
+        {/* إذن إشعارات الأذان والهاتف مغلق + معاينة شاشة الأذان الكاملة */}
+        <div className="space-y-2.5 pt-1">
+          {notificationState !== 'unsupported' && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div
+                className="flex items-center gap-2 text-xs font-semibold"
+                style={{ color: 'var(--theme-text-muted)' }}
+              >
+                <Bell className="w-4 h-4 shrink-0" style={{ color: 'var(--theme-accent-strong)' }} />
+                <span>
+                  {notificationState === 'granted'
+                    ? 'إشعارات الأذان على شاشة القفل مفعّلة.'
+                    : 'فعّل الإشعارات ليصلك تنبيه الأذان والشاشة مطفأة.'}
+                </span>
+              </div>
+              {notificationState !== 'granted' && (
+                <button
+                  type="button"
+                  onClick={handleRequestNotifications}
+                  className="min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer rwr-focus"
+                  style={{
+                    backgroundColor: 'var(--theme-primary-soft)',
+                    borderColor: 'var(--theme-primary)',
+                    color: 'var(--theme-primary)',
+                  }}
+                >
+                  تفعيل الإشعارات
+                </button>
+              )}
             </div>
-            {notificationState !== 'granted' && (
+          )}
+
+          {onPreviewFullScreenAdhan && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div
+                className="flex items-center gap-2 text-[11.5px] font-medium"
+                style={{ color: 'var(--theme-text-muted)' }}
+              >
+                <Smartphone className="w-4 h-4 shrink-0" style={{ color: 'var(--theme-primary)' }} />
+                <span>لأفضل أداء للأذان والهاتف مقفل، ثبّت التطبيق على الشاشة الرئيسية وفعّل الإشعارات.</span>
+              </div>
               <button
                 type="button"
-                onClick={handleRequestNotifications}
-                className="min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer rwr-focus"
+                data-testid="preview-fullscreen-adhan-btn"
+                onClick={() => onPreviewFullScreenAdhan('maghrib')}
+                className="min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer rwr-focus shrink-0"
                 style={{
-                  backgroundColor: 'var(--theme-primary-soft)',
-                  borderColor: 'var(--theme-primary)',
-                  color: 'var(--theme-primary)',
+                  backgroundColor: 'var(--theme-surface-alt)',
+                  borderColor: 'var(--theme-border)',
+                  color: 'var(--theme-text-heading)',
                 }}
               >
-                تفعيل الإشعارات
+                تجربة شاشة الأذان الكاملة
               </button>
-            )}
-          </div>
-        )}
+            </div>
+          )}
+        </div>
       </section>
 
       {/* تفعيل/إيقاف التنبيه لكل صلاة */}
       <section
         aria-label="تنبيهات الصلوات الخمس"
-        className="rounded-[26px] border p-4 sm:p-5 space-y-3 shadow-[0_8px_24px_-16px_rgba(20,30,22,0.12)]"
+        className={`rounded-[26px] border p-4 sm:p-5 space-y-3 shadow-[0_8px_24px_-16px_rgba(20,30,22,0.12)] transition-opacity ${
+          config.masterEnabled ? 'opacity-100' : 'opacity-55'
+        }`}
         style={{
           backgroundColor: 'var(--theme-surface)',
           borderColor: 'var(--theme-border)',
@@ -385,7 +798,7 @@ export const AdhanView: React.FC<AdhanViewProps> = ({
 
         <div className="space-y-2">
           {PRAYER_META.map(({ key, label, Icon }) => {
-            const isEnabled = config[key].enabled;
+            const isEnabled = config.masterEnabled && config[key].enabled;
             const prayerItem = todaySummary.prayers.find((p) => p.id === key);
             return (
               <div
@@ -418,22 +831,24 @@ export const AdhanView: React.FC<AdhanViewProps> = ({
                     >
                       صلاة {label}
                     </p>
-                    {prayerItem && (
-                      <p
-                        className="text-xs font-semibold tabular-nums"
-                        style={{ color: 'var(--theme-text-muted)' }}
-                      >
-                        {formatTime12HourAr(prayerItem.timeStr)}
-                      </p>
-                    )}
+                    <p
+                      className="text-xs font-semibold tabular-nums"
+                      style={{ color: 'var(--theme-text-muted)' }}
+                    >
+                      {prayerItem ? formatTime12HourAr(prayerItem.timeStr) : ''}
+                      {key === 'fajr' && config.fajrVoiceId !== 'same'
+                        ? ` · ${effectiveFajrVoice.name}`
+                        : ''}
+                    </p>
                   </div>
                 </div>
 
                 <button
                   type="button"
+                  disabled={!config.masterEnabled}
                   onClick={() => handleTogglePrayer(key)}
                   aria-pressed={isEnabled}
-                  className="min-h-[38px] px-3.5 py-1.5 rounded-xl border inline-flex items-center gap-1.5 text-xs font-bold transition-colors cursor-pointer rwr-focus shrink-0"
+                  className="min-h-[38px] px-3.5 py-1.5 rounded-xl border inline-flex items-center gap-1.5 text-xs font-bold transition-colors cursor-pointer rwr-focus shrink-0 disabled:cursor-not-allowed"
                   style={{
                     backgroundColor: isEnabled ? 'var(--theme-primary)' : 'var(--theme-surface)',
                     borderColor: isEnabled ? 'var(--theme-primary)' : 'var(--theme-border)',
@@ -450,84 +865,6 @@ export const AdhanView: React.FC<AdhanViewProps> = ({
                       <BellOff className="w-3.5 h-3.5" />
                       <span>متوقف</span>
                     </>
-                  )}
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* قائمة اختيار المؤذن */}
-      <section
-        aria-label="اختيار صوت المؤذن"
-        className="rounded-[26px] border p-4 sm:p-5 space-y-3 shadow-[0_8px_24px_-16px_rgba(20,30,22,0.12)]"
-        style={{
-          backgroundColor: 'var(--theme-surface)',
-          borderColor: 'var(--theme-border)',
-        }}
-      >
-        <h3
-          className="text-sm sm:text-[15px] font-extrabold"
-          style={{ color: 'var(--theme-text-heading)' }}
-        >
-          اختيار صوت المؤذن
-        </h3>
-
-        <div className="space-y-2.5">
-          {MUEZZINS.map((muezzin) => {
-            const isSelected = activeVoiceId === muezzin.id;
-            const isPlaying = playingVoiceId === muezzin.id;
-
-            return (
-              <div
-                key={muezzin.id}
-                className="rounded-2xl border p-3.5 flex items-center justify-between gap-3 transition-colors"
-                style={{
-                  backgroundColor: isSelected
-                    ? 'var(--theme-primary-soft)'
-                    : 'var(--theme-reading-bg)',
-                  borderColor: isSelected ? 'var(--theme-primary)' : 'var(--theme-border)',
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => handleSelectMuezzin(muezzin.id)}
-                  className="flex-1 text-right min-w-0 cursor-pointer focus:outline-none"
-                >
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="text-sm font-extrabold truncate"
-                      style={{ color: 'var(--theme-text-heading)' }}
-                    >
-                      {muezzin.name}
-                    </span>
-                    {isSelected && (
-                      <Check className="w-4 h-4 shrink-0" style={{ color: 'var(--theme-primary)' }} />
-                    )}
-                  </div>
-                  <p className="text-xs font-semibold mt-0.5" style={{ color: 'var(--theme-text-muted)' }}>
-                    {muezzin.location} · {muezzin.city}
-                  </p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handlePlayToggle(muezzin.id)}
-                  aria-label={isPlaying ? `إيقاف أذان ${muezzin.name}` : `سماع أذان ${muezzin.name}`}
-                  className="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 transition-colors active:scale-95 cursor-pointer rwr-focus"
-                  style={{
-                    backgroundColor: isPlaying
-                      ? 'var(--theme-accent-strong)'
-                      : 'var(--theme-surface)',
-                    borderColor: isPlaying ? 'var(--theme-accent-strong)' : 'var(--theme-border)',
-                    color: isPlaying ? '#FFFFFF' : 'var(--theme-primary)',
-                  }}
-                >
-                  {isPlaying ? (
-                    <Square className="w-4 h-4 fill-current" />
-                  ) : (
-                    <Play className="w-4 h-4 fill-current" />
                   )}
                 </button>
               </div>

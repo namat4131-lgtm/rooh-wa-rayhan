@@ -2529,18 +2529,61 @@ export const MushafView: React.FC<MushafViewProps> = ({
     setPlayingAyahNumber(ayah.number);
     setIsPlayingAyahAudio(true);
 
+    const currentIdxInPage = pageAyahs.findIndex(
+      (a) => a.surah.number === ayah.surah.number && a.numberInSurah === ayah.numberInSurah
+    );
+
     unifiedAudioEngine.playTrack(
       {
         id: `mushaf-ayah-${ayah.surah.number}-${ayah.numberInSurah}-${reciterToUse.id}`,
         section: 'mushaf-ayah',
-        title: `${ayah.surah.name}: ${toArabicDigits(ayah.numberInSurah)}`,
+        title: `${ayah.surah.name} — آية ${toArabicDigits(ayah.numberInSurah)}`,
         reciterName: reciterToUse.name,
+        surahOrDhikrName: ayah.surah.name,
         primaryUrl: audioUrl
       },
       {
         onPlay: () => setIsPlayingAyahAudio(true),
         onPause: () => setIsPlayingAyahAudio(false),
         onEnded: () => handleAyahEndedRef.current(),
+        onNext: () => {
+          if (currentIdxInPage >= 0 && currentIdxInPage < pageAyahs.length - 1) {
+            const nextAyah = pageAyahs[currentIdxInPage + 1];
+            setSelectedAyah(nextAyah);
+            handlePlayAyahAudio(nextAyah, reciterToUse, keepRange);
+          } else {
+            const nextSurahNum = Math.min(114, ayah.surah.number + 1);
+            const nextSurahMeta = SURAHS_LIST.find((s) => s.number === nextSurahNum);
+            if (nextSurahMeta && nextSurahNum !== ayah.surah.number) {
+              const nextSurahUrl = getSurahAudioUrl(reciterToUse.server, nextSurahNum);
+              unifiedAudioEngine.playTrack(
+                {
+                  id: `mushaf-surah-${nextSurahNum}-${reciterToUse.id}`,
+                  section: 'mushaf-ayah',
+                  title: `سورة ${nextSurahMeta.name}`,
+                  reciterName: reciterToUse.name,
+                  surahOrDhikrName: nextSurahMeta.name,
+                  primaryUrl: nextSurahUrl
+                },
+                {
+                  onPlay: () => setIsPlayingAyahAudio(true),
+                  onPause: () => setIsPlayingAyahAudio(false),
+                  onEnded: () => setIsPlayingAyahAudio(false),
+                  onSectionPreempted: () => setIsPlayingAyahAudio(false)
+                }
+              );
+            }
+          }
+        },
+        onPrev: () => {
+          if (currentIdxInPage > 0) {
+            const prevAyah = pageAyahs[currentIdxInPage - 1];
+            setSelectedAyah(prevAyah);
+            handlePlayAyahAudio(prevAyah, reciterToUse, keepRange);
+          } else {
+            unifiedAudioEngine.seekTo(0);
+          }
+        },
         onError: () => {
           setIsPlayingAyahAudio(false);
           setIsRangePlaying(false);
@@ -5295,24 +5338,44 @@ export const MushafView: React.FC<MushafViewProps> = ({
             if (!selectedAyah) setSelectedAyah(targetAyah);
             handlePlayAyahAudio(targetAyah, r);
           } else {
-            const surahUrl = getSurahAudioUrl(r.server, currentSurahNumber);
-            setIsPlayingAyahAudio(true);
-            unifiedAudioEngine.playTrack(
-              {
-                id: `mushaf-surah-${currentSurahNumber}-${r.id}`,
-                section: 'mushaf-ayah',
-                title: `سورة ${currentSurahName}`,
-                reciterName: r.name,
-                primaryUrl: surahUrl
-              },
-              {
-                onPlay: () => setIsPlayingAyahAudio(true),
-                onPause: () => setIsPlayingAyahAudio(false),
-                onEnded: () => setIsPlayingAyahAudio(false),
-                onError: () => setIsPlayingAyahAudio(false),
-                onSectionPreempted: () => setIsPlayingAyahAudio(false)
-              }
-            );
+            const playSurahByNumber = (surahNum: number) => {
+              const clampedSurah = Math.max(1, Math.min(114, surahNum));
+              const surahMeta = SURAHS_LIST.find((s) => s.number === clampedSurah);
+              const surahNameLabel = surahMeta?.name || currentSurahName;
+              const surahUrl = getSurahAudioUrl(r.server, clampedSurah);
+              setIsPlayingAyahAudio(true);
+              unifiedAudioEngine.playTrack(
+                {
+                  id: `mushaf-surah-${clampedSurah}-${r.id}`,
+                  section: 'mushaf-ayah',
+                  title: `سورة ${surahNameLabel}`,
+                  reciterName: r.name,
+                  surahOrDhikrName: surahNameLabel,
+                  primaryUrl: surahUrl
+                },
+                {
+                  onPlay: () => setIsPlayingAyahAudio(true),
+                  onPause: () => setIsPlayingAyahAudio(false),
+                  onEnded: () => {
+                    if (clampedSurah < 114) {
+                      playSurahByNumber(clampedSurah + 1);
+                    } else {
+                      setIsPlayingAyahAudio(false);
+                    }
+                  },
+                  onNext: () => {
+                    if (clampedSurah < 114) playSurahByNumber(clampedSurah + 1);
+                  },
+                  onPrev: () => {
+                    if (clampedSurah > 1) playSurahByNumber(clampedSurah - 1);
+                    else unifiedAudioEngine.seekTo(0);
+                  },
+                  onError: () => setIsPlayingAyahAudio(false),
+                  onSectionPreempted: () => setIsPlayingAyahAudio(false)
+                }
+              );
+            };
+            playSurahByNumber(currentSurahNumber);
           }
           showToast(`جاري التلاوة بصوت القارئ: ${r.name}`);
         }}

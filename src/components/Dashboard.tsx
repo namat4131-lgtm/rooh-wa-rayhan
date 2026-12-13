@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Calendar,
   ArrowLeftRight,
@@ -21,6 +21,10 @@ import {
   CloudSun,
   Sunset,
   MoonStar,
+  Search,
+  X,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
 import {
   POPULAR_CITIES,
@@ -34,6 +38,10 @@ import {
   formatArabicDates,
 } from '../utils/prayerTimes';
 import { CANONICAL_BOOKS, HadithBookId } from '../data/canonicalHadiths';
+import {
+  CrossBookSearchResult,
+  searchAcrossAllHadithBooks,
+} from '../services/roohHadithService';
 
 interface DashboardProps {
   currentPage: number;
@@ -44,7 +52,7 @@ interface DashboardProps {
   onOpenQibla: () => void;
   onOpenTasbih: () => void;
   onOpenAdhan: () => void;
-  onOpenHadithBook: (bookId: HadithBookId) => void;
+  onOpenHadithBook: (bookId: HadithBookId, hadithNumber?: number | null) => void;
   onOpenPrayerTimes: () => void;
 }
 
@@ -126,11 +134,88 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const [isNightExpanded, setIsNightExpanded] = useState<boolean>(false);
   const [isGregorianPrimary, setIsGregorianPrimary] = useState<boolean>(false);
 
+  // محرك البحث الخاص بكتب الحديث الثمانية فقط أعلى قسم كتب الحديث الصحيحة
+  const [hadithQuery, setHadithQuery] = useState<string>('');
+  const [isSearchingHadith, setIsSearchingHadith] = useState<boolean>(false);
+  const [searchProgress, setSearchProgress] = useState<{ loaded: number; total: number } | null>(
+    null
+  );
+  const [hadithResults, setHadithResults] = useState<CrossBookSearchResult[] | null>(null);
+  const [hadithTotalMatches, setHadithTotalMatches] = useState<number>(0);
+  const [hadithVisibleCount, setHadithVisibleCount] = useState<number>(12);
+  const [hadithSearchError, setHadithSearchError] = useState<string | null>(null);
+  const searchAbortRef = useRef<AbortController | null>(null);
+
   // تحديث الوقت والعد التنازلي للصلاة القادمة كل 15 ثانية
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 15000);
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    return () => {
+      searchAbortRef.current?.abort();
+    };
+  }, []);
+
+  const handleHadithSearchSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = hadithQuery.trim();
+    if (!trimmed) {
+      searchAbortRef.current?.abort();
+      setHadithResults(null);
+      setHadithTotalMatches(0);
+      setHadithSearchError(null);
+      setIsSearchingHadith(false);
+      setSearchProgress(null);
+      return;
+    }
+
+    searchAbortRef.current?.abort();
+    const controller = new AbortController();
+    searchAbortRef.current = controller;
+
+    setIsSearchingHadith(true);
+    setHadithSearchError(null);
+    setHadithVisibleCount(12);
+    setSearchProgress({ loaded: 0, total: CANONICAL_BOOKS.length });
+
+    try {
+      const { results, totalMatches, failedBooks } = await searchAcrossAllHadithBooks(trimmed, {
+        signal: controller.signal,
+        maxResults: 150,
+        onProgress: (loaded, total) => setSearchProgress({ loaded, total }),
+      });
+
+      if (controller.signal.aborted) return;
+
+      setHadithResults(results);
+      setHadithTotalMatches(totalMatches);
+      if (failedBooks.length === CANONICAL_BOOKS.length) {
+        setHadithSearchError('تعذّر الوصول إلى فهارس الكتب حالياً. تحقق من الاتصال بالإنترنت ثم أعد المحاولة.');
+      } else if (failedBooks.length > 0) {
+        setHadithSearchError(`تعذّر فحص ${failedBooks.length} من الكتب؛ النتائج المعروضة من بقية الكتب.`);
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      setHadithSearchError('حدث خطأ أثناء البحث في كتب الحديث. يرجى إعادة المحاولة.');
+    } finally {
+      if (!controller.signal.aborted) {
+        setIsSearchingHadith(false);
+        setSearchProgress(null);
+      }
+    }
+  };
+
+  const handleClearHadithSearch = () => {
+    searchAbortRef.current?.abort();
+    setHadithQuery('');
+    setHadithResults(null);
+    setHadithTotalMatches(0);
+    setHadithSearchError(null);
+    setIsSearchingHadith(false);
+    setSearchProgress(null);
+  };
 
   const prayerSettings = useMemo(
     () => readSavedPrayerSettings(),
@@ -839,11 +924,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </section>
 
         {/* ============================================================
-            ٥. كتب الحديث الصحيحة (ثماني أيقونات مستقلة لكل كتاب)
+            ٥. كتب الحديث الصحيحة (محرك بحث في الكتب الثمانية + 8 أيقونات مستقلة)
            ============================================================ */}
         <section
           aria-label="كتب الحديث الصحيحة"
-          className="rounded-[26px] border p-4 sm:p-5 space-y-3.5 shadow-[0_8px_24px_-16px_rgba(20,30,22,0.12)]"
+          className="rounded-[26px] border p-4 sm:p-5 space-y-4 shadow-[0_8px_24px_-16px_rgba(20,30,22,0.12)]"
           style={{
             backgroundColor: 'var(--theme-surface)',
             borderColor: 'var(--theme-border)',
@@ -869,12 +954,222 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   كتب الحديث الصحيحة
                 </h2>
                 <p className="text-[11px]" style={{ color: 'var(--theme-text-muted)' }}>
-                  تصفح وبحث بنصوص نبوية موثوقة
+                  تصفح وبحث داخل الكتب الثمانية المعتمدة
                 </p>
               </div>
             </div>
           </div>
 
+          {/* محرك بحث أعلى قسم كتب الحديث الصحيحة يخص الكتب الثمانية فقط */}
+          <form onSubmit={handleHadithSearchSubmit} className="space-y-2.5">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1 min-w-0">
+                <Search
+                  className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  style={{ color: 'var(--theme-text-muted)' }}
+                />
+                <input
+                  type="search"
+                  data-testid="hadith-books-search-input"
+                  value={hadithQuery}
+                  onChange={(e) => setHadithQuery(e.target.value)}
+                  placeholder="ابحث في الكتب الثمانية (النص، الراوي، الرقم، الكتاب)..."
+                  className="w-full min-h-[44px] rounded-2xl border pr-10 pl-9 py-2 text-xs sm:text-sm rwr-focus"
+                  style={{
+                    backgroundColor: 'var(--theme-reading-bg)',
+                    borderColor: 'var(--theme-border)',
+                    color: 'var(--theme-text-heading)',
+                  }}
+                />
+                {hadithQuery && (
+                  <button
+                    type="button"
+                    onClick={handleClearHadithSearch}
+                    aria-label="مسح البحث"
+                    className="w-8 h-8 rounded-lg flex items-center justify-center absolute left-1.5 top-1/2 -translate-y-1/2 cursor-pointer"
+                    style={{ color: 'var(--theme-text-muted)' }}
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                data-testid="hadith-books-search-submit"
+                disabled={isSearchingHadith || !hadithQuery.trim()}
+                className="min-h-[44px] px-4 rounded-2xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer rwr-focus shrink-0 disabled:opacity-55"
+                style={{
+                  backgroundColor: 'var(--theme-primary)',
+                  color: '#FFFFFF',
+                }}
+              >
+                {isSearchingHadith ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Search className="w-4 h-4" />
+                )}
+                <span>بحث</span>
+              </button>
+            </div>
+
+            {isSearchingHadith && searchProgress && (
+              <div
+                className="rounded-xl border px-3 py-2 flex items-center gap-2 text-xs font-semibold"
+                style={{
+                  backgroundColor: 'var(--theme-surface-alt)',
+                  borderColor: 'var(--theme-border)',
+                  color: 'var(--theme-text-muted)',
+                }}
+              >
+                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" style={{ color: 'var(--theme-primary)' }} />
+                <span>
+                  جاري البحث في فهارس الكتب الثمانية ({searchProgress.loaded}/{searchProgress.total})...
+                </span>
+              </div>
+            )}
+
+            {hadithSearchError && (
+              <div
+                className="rounded-xl border px-3 py-2 flex items-start gap-2 text-xs font-semibold"
+                style={{
+                  backgroundColor: 'var(--theme-accent-soft)',
+                  borderColor: 'var(--theme-accent)',
+                  color: 'var(--theme-text)',
+                }}
+              >
+                <AlertCircle
+                  className="w-4 h-4 shrink-0 mt-0.5"
+                  style={{ color: 'var(--theme-accent-strong)' }}
+                />
+                <span>{hadithSearchError}</span>
+              </div>
+            )}
+          </form>
+
+          {/* نتائج البحث عبر الكتب الثمانية */}
+          {hadithResults !== null && !isSearchingHadith && (
+            <div
+              data-testid="hadith-books-search-results"
+              className="rounded-2xl border p-3.5 space-y-2.5 animate-fade-in"
+              style={{
+                backgroundColor: 'var(--theme-surface-alt)',
+                borderColor: 'var(--theme-border)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-extrabold tabular-nums" style={{ color: 'var(--theme-text-heading)' }}>
+                  {hadithTotalMatches === 0
+                    ? 'لا توجد نتائج مطابقة في الكتب الثمانية'
+                    : `عُثر على ${hadithTotalMatches.toLocaleString('ar-EG')} حديث مطابق`}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleClearHadithSearch}
+                  className="text-xs font-bold underline underline-offset-4 cursor-pointer"
+                  style={{ color: 'var(--theme-primary)' }}
+                >
+                  إغلاق النتائج
+                </button>
+              </div>
+
+              {hadithResults.length > 0 && (
+                <div className="space-y-2 max-h-[420px] overflow-y-auto pl-1">
+                  {hadithResults.slice(0, hadithVisibleCount).map((res) => (
+                    <button
+                      key={`${res.bookId}-${res.hadithNumber}`}
+                      type="button"
+                      onClick={() => onOpenHadithBook(res.bookId, res.hadithNumber)}
+                      className="w-full text-right rounded-2xl border p-3 space-y-1.5 transition-colors cursor-pointer rwr-focus"
+                      style={{
+                        backgroundColor: 'var(--theme-surface)',
+                        borderColor: 'var(--theme-border)',
+                      }}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className="text-[11px] font-extrabold px-2 py-0.5 rounded-lg"
+                            style={{
+                              backgroundColor: 'var(--theme-primary-soft)',
+                              color: 'var(--theme-primary)',
+                            }}
+                          >
+                            {res.shortNameAr}
+                          </span>
+                          <span
+                            className="text-[11px] font-extrabold px-2 py-0.5 rounded-lg border tabular-nums"
+                            style={{
+                              backgroundColor: 'var(--theme-reading-bg)',
+                              borderColor: 'var(--theme-border)',
+                              color: 'var(--theme-text-heading)',
+                            }}
+                          >
+                            حديث {res.hadithNumber}
+                          </span>
+                          {res.gradeLabelAr && (
+                            <span
+                              className="text-[10.5px] font-bold px-2 py-0.5 rounded-lg"
+                              style={{
+                                backgroundColor: 'var(--theme-accent-soft)',
+                                color: 'var(--theme-accent-strong)',
+                              }}
+                            >
+                              {res.gradeLabelAr}
+                            </span>
+                          )}
+                        </div>
+                        <ChevronLeft
+                          className="w-4 h-4 shrink-0"
+                          style={{ color: 'var(--theme-text-muted)' }}
+                        />
+                      </div>
+
+                      {(res.companionNameAr || res.chapterTitleAr) && (
+                        <p
+                          className="text-[11px] font-semibold truncate"
+                          style={{ color: 'var(--theme-text-muted)' }}
+                        >
+                          {[
+                            res.companionNameAr ? `الراوي: ${res.companionNameAr}` : null,
+                            res.chapterTitleAr || null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
+                      )}
+
+                      {res.excerpt && (
+                        <p
+                          className="font-surah-title text-[15px] leading-relaxed line-clamp-2"
+                          style={{ color: 'var(--theme-text-heading)' }}
+                        >
+                          {res.excerpt}
+                        </p>
+                      )}
+                    </button>
+                  ))}
+
+                  {hadithVisibleCount < hadithResults.length && (
+                    <button
+                      type="button"
+                      onClick={() => setHadithVisibleCount((c) => c + 15)}
+                      className="w-full min-h-[38px] rounded-xl border text-xs font-bold cursor-pointer rwr-focus"
+                      style={{
+                        backgroundColor: 'var(--theme-surface)',
+                        borderColor: 'var(--theme-border)',
+                        color: 'var(--theme-primary)',
+                      }}
+                    >
+                      عرض المزيد من النتائج ({hadithResults.length - hadithVisibleCount} متبقية)
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* أيقونات الكتب الثمانية المستقلة */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             {CANONICAL_BOOKS.map((book, idx) => {
               const useAccentTone = idx % 2 === 1;
@@ -883,7 +1178,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   key={book.id}
                   type="button"
                   data-testid={`open-hadith-book-${book.id}`}
-                  onClick={() => onOpenHadithBook(book.id)}
+                  onClick={() => onOpenHadithBook(book.id, null)}
                   className="rounded-2xl border px-3 py-3.5 text-center flex flex-col items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer rwr-focus group"
                   style={{
                     backgroundColor: 'var(--theme-reading-bg)',

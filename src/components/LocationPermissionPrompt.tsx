@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   LocateFixed,
   MapPin,
@@ -7,7 +7,9 @@ import {
   AlertCircle,
   Check,
   RefreshCw,
+  X,
 } from 'lucide-react';
+import { backStack } from '../utils/backStack';
 import { ARAB_COUNTRIES } from '../data/arabLocations';
 import {
   SavedLocationChoice,
@@ -20,6 +22,7 @@ import {
 
 interface LocationPermissionPromptProps {
   onLocationResolved: (choice: SavedLocationChoice) => void;
+  onClose?: () => void;
 }
 
 /**
@@ -29,10 +32,35 @@ interface LocationPermissionPromptProps {
  */
 export const LocationPermissionPrompt: React.FC<LocationPermissionPromptProps> = ({
   onLocationResolved,
+  onClose,
 }) => {
   const [step, setStep] = useState<'ask' | 'error' | 'manual'>('ask');
   const [isLoadingGps, setIsLoadingGps] = useState(false);
   const [errorGuidance, setErrorGuidance] = useState<LocationErrorGuidance | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    const unregister = backStack.register(() => {
+      if (onCloseRef.current) {
+        onCloseRef.current();
+        return true;
+      }
+      return false;
+    });
+    return unregister;
+  }, []);
+
+  useEffect(() => {
+    if (!onClose) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onCloseRef.current?.();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [onClose]);
 
   const [countryId, setCountryId] = useState<string>(ARAB_COUNTRIES[0].id);
   const [governorateId, setGovernorateId] = useState<string>(
@@ -103,17 +131,36 @@ export const LocationPermissionPrompt: React.FC<LocationPermissionPromptProps> =
       aria-modal="true"
       aria-labelledby="location-prompt-title"
       data-testid="location-permission-prompt"
-      className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/45 backdrop-blur-xs animate-fade-in"
+      onClick={() => {
+        if (onClose) onClose();
+      }}
+      className="fixed inset-0 z-[70] flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] bg-black/45 backdrop-blur-xs animate-fade-in"
     >
       <div
-        className="w-full max-w-md rounded-[28px] border p-5 sm:p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+        className="relative w-full max-w-md rounded-[28px] border p-5 sm:p-6 space-y-4 shadow-2xl max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-2rem)] overflow-y-auto"
         style={{
           backgroundColor: 'var(--theme-surface)',
           borderColor: 'var(--theme-border)',
           color: 'var(--theme-text)',
         }}
       >
-        <div className="flex items-start gap-3">
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="إغلاق نافذة تحديد الموقع"
+            className="absolute left-3.5 top-3.5 w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer rwr-focus"
+            style={{
+              backgroundColor: 'var(--theme-surface-alt)',
+              borderColor: 'var(--theme-border)',
+              color: 'var(--theme-text-muted)',
+            }}
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+        <div className={`flex items-start gap-3 ${onClose ? 'pl-10' : ''}`}>
           <div
             className="w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0"
             style={{

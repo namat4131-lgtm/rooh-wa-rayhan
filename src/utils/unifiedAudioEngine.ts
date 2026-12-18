@@ -26,6 +26,7 @@ export interface AudioTrackMetadata {
   primaryUrl: string;
   fallbackUrls?: string[];
   durationSeconds?: number;
+  startAtSeconds?: number;
 }
 
 export interface UnifiedAudioCallbacks {
@@ -483,7 +484,13 @@ class UnifiedAudioEngine {
 
     this.acquireWakeLock();
     this.updateMediaSession(track);
-    this.attemptStreamUrl(0, 0);
+    const initialSeek =
+      typeof track.startAtSeconds === 'number' &&
+      Number.isFinite(track.startAtSeconds) &&
+      track.startAtSeconds > 0
+        ? track.startAtSeconds
+        : 0;
+    this.attemptStreamUrl(0, initialSeek);
   }
 
   private attemptStreamUrl(candidateIdx: number, seekOffsetSeconds: number = 0): void {
@@ -523,16 +530,28 @@ class UnifiedAudioEngine {
       }
     }, CONNECTION_TIMEOUT_MS);
 
+    let pendingSeekSeconds = seekOffsetSeconds > 0 ? seekOffsetSeconds : 0;
+    const applyPendingSeek = () => {
+      if (pendingSeekSeconds <= 0) return;
+      const dur = Number.isFinite(player.duration) ? player.duration : 0;
+      if (dur > 0 && pendingSeekSeconds >= dur) {
+        pendingSeekSeconds = 0;
+        return;
+      }
+      try {
+        player.currentTime = pendingSeekSeconds;
+        if (Math.abs((player.currentTime || 0) - pendingSeekSeconds) < 1.5) {
+          pendingSeekSeconds = 0;
+        }
+      } catch {
+        // سيُعاد تطبيق الموضع عند حدث onplaying
+      }
+    };
+
     player.onloadedmetadata = () => {
       if (this.sessionToken !== currentToken) return;
       const dur = Number.isFinite(player.duration) ? player.duration : 0;
-      if (seekOffsetSeconds > 0 && dur > seekOffsetSeconds) {
-        try {
-          player.currentTime = seekOffsetSeconds;
-        } catch {
-          // ignore
-        }
-      }
+      applyPendingSeek();
       this.updateMediaPositionState(player.currentTime || 0, dur);
       this.activeCallbacks?.onLoadedMetadata?.(dur);
     };
@@ -540,6 +559,7 @@ class UnifiedAudioEngine {
     player.onplaying = () => {
       if (this.sessionToken !== currentToken) return;
       this.clearConnectionTimer();
+      applyPendingSeek();
       const latency = Math.max(15, Math.round(performance.now() - this.playStartTimestamp));
       this.latencySamples.push(latency);
       if (this.latencySamples.length > 30) this.latencySamples.shift();
@@ -601,9 +621,17 @@ class UnifiedAudioEngine {
 
     if (player.src !== targetUrl) {
       player.src = targetUrl;
-    } else if (seekOffsetSeconds === 0) {
+    } else {
       try {
-        player.currentTime = 0;
+        if (seekOffsetSeconds > 0) {
+          const dur = Number.isFinite(player.duration) ? player.duration : 0;
+          if (!dur || seekOffsetSeconds < dur) {
+            player.currentTime = seekOffsetSeconds;
+            pendingSeekSeconds = 0;
+          }
+        } else {
+          player.currentTime = 0;
+        }
       } catch {
         // ignore
       }

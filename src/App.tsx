@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, startTransition } from 'react';
 import { Sun, Moon, Palette, Check } from 'lucide-react';
+import { backStack } from './utils/backStack';
 import { getLastViewedPage, saveLastViewedPage } from './utils/quranStorage';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import {
@@ -585,7 +586,12 @@ export default function App() {
     }
   }, [triggerFullScreenAdhan]);
 
-  // مراقبة دخول وقت كل صلاة (كل 5 ثوانٍ + فور عودة الشاشة من السكون)
+  // مراقبة دخول وقت كل صلاة (كل 15 ثانية مع تخزين حساب اليوم في الذاكرة لتجنّب إعادة الحساب الثقيل)
+  const prayerSummaryCacheRef = useRef<{
+    key: string;
+    summary: ReturnType<typeof calculatePrayerTimes>;
+  } | null>(null);
+
   useEffect(() => {
     const checkPrayerAdhanTrigger = () => {
       try {
@@ -594,12 +600,20 @@ export default function App() {
 
         const now = new Date();
         const { city, methodId, asrMethodId } = readCurrentPrayerSettings();
-        const summary = calculatePrayerTimes(city.lat, city.lng, now, {
-          methodId,
-          asrMethodId,
-        });
-
         const dateKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+        const cacheKey = `${dateKey}|${city.lat}|${city.lng}|${methodId}|${asrMethodId}`;
+
+        let summary: ReturnType<typeof calculatePrayerTimes>;
+        if (prayerSummaryCacheRef.current?.key === cacheKey) {
+          summary = prayerSummaryCacheRef.current.summary;
+        } else {
+          summary = calculatePrayerTimes(city.lat, city.lng, now, {
+            methodId,
+            asrMethodId,
+          });
+          prayerSummaryCacheRef.current = { key: cacheKey, summary };
+        }
+
         const nowMs = now.getTime();
 
         for (const key of ADHAN_PRAYER_KEYS) {
@@ -629,7 +643,7 @@ export default function App() {
     };
 
     checkPrayerAdhanTrigger();
-    const timer = setInterval(checkPrayerAdhanTrigger, 5000);
+    const timer = setInterval(checkPrayerAdhanTrigger, 15000);
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
         checkPrayerAdhanTrigger();
@@ -643,41 +657,73 @@ export default function App() {
     };
   }, [prayerSettingsVersion, adhanConfigVersion, triggerFullScreenAdhan, syncAdhanScheduleToServiceWorker]);
 
-  const handlePageChange = (newPage: number) => {
+  const navigateTo = useCallback((view: AppView) => {
+    if (view !== 'dashboard') {
+      backStack.ensureSentinel();
+    }
+    startTransition(() => {
+      setCurrentView(view);
+    });
+  }, []);
+
+  const handlePageChange = useCallback((newPage: number) => {
     if (newPage >= 1 && newPage <= 604) {
       setCurrentPage(newPage);
     }
-  };
+  }, []);
 
-  const handleSelectColorTheme = (themeId: ColorThemeId) => {
+  const handleSelectColorTheme = useCallback((themeId: ColorThemeId) => {
     setColorTheme(themeId);
     setIsThemeMenuOpen(false);
-  };
+  }, []);
 
-  const handleClosePrayerTimes = () => {
+  const handleClosePrayerTimes = useCallback(() => {
     setIsPrayerTimesOpen(false);
     setPrayerSettingsVersion((v) => v + 1);
-  };
+  }, []);
 
-  const handleOpenHadithBook = (bookId: HadithBookId, hadithNumber?: number | null) => {
+  const handleOpenHadithBook = useCallback((bookId: HadithBookId, hadithNumber?: number | null) => {
     setSelectedHadithBookId(bookId);
     setSelectedHadithNumber(typeof hadithNumber === 'number' ? hadithNumber : null);
-    setCurrentView('hadith');
-  };
+    navigateTo('hadith');
+  }, [navigateTo]);
+
+  // تسجيل منسدل السمات في أعلى المكدّس فقط أثناء فتحه حتى يُغلق قبل القسم النشط
+  useEffect(() => {
+    if (!isThemeMenuOpen) return;
+    return backStack.register(() => {
+      setIsThemeMenuOpen(false);
+      return true;
+    });
+  }, [isThemeMenuOpen]);
+
+  // المعالج الأساسي للرجوع بين الأقسام (الطبقات المنبثقة تسجّل نفسها ديناميكياً بأولوية LIFO)
+  const appBackViewRef = useRef(currentView);
+  appBackViewRef.current = currentView;
+
+  useEffect(() => {
+    return backStack.register(() => {
+      if (appBackViewRef.current !== 'dashboard' && appBackViewRef.current !== 'mushaf') {
+        startTransition(() => setCurrentView('dashboard'));
+        return true;
+      }
+      return false;
+    });
+  }, []);
 
   return (
     <div
       dir="rtl"
-      className="min-h-screen w-full max-w-full overflow-x-hidden flex flex-col font-sans transition-colors duration-200"
+      className="min-h-[100dvh] w-full max-w-full overflow-x-hidden flex flex-col font-sans transition-colors duration-200"
       style={{
         backgroundColor: 'var(--theme-bg)',
         color: 'var(--theme-text)',
       }}
     >
-      {/* الشريط العلوي: الشعار واسم «روح وريحان» + زر الوضع الليلي/النهاري + زر السمات الخمس فقط */}
+      {/* الشريط العلوي: الشعار + زر الوضع الليلي/النهاري + زر السمات فقط */}
       {currentView !== 'mushaf' && (
         <header
-          className="sticky top-0 z-30 w-full backdrop-blur-md border-b px-4 sm:px-6 py-2.5 transition-colors duration-200"
+          className="sticky top-0 z-30 w-full backdrop-blur-md border-b pt-[max(0.625rem,env(safe-area-inset-top,0px))] pb-2.5 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))] transition-colors duration-200"
           style={{
             backgroundColor: 'var(--theme-header)',
             borderColor: 'var(--theme-border)',
@@ -685,12 +731,12 @@ export default function App() {
           }}
         >
           <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
-            {/* الشعار واسم التطبيق */}
+            {/* الشعار فقط دون نص ظاهر في الشريط العلوي */}
             <button
               type="button"
-              onClick={() => setCurrentView('dashboard')}
-              className="flex items-center gap-2.5 min-w-0 cursor-pointer focus:outline-none"
-              aria-label="روح وريحان — الواجهة الرئيسية"
+              onClick={() => navigateTo('dashboard')}
+              className="flex items-center shrink-0 cursor-pointer focus:outline-none"
+              aria-label="الواجهة الرئيسية"
             >
               <div
                 className="w-11 h-11 rounded-full overflow-hidden border shrink-0 shadow-sm"
@@ -706,12 +752,6 @@ export default function App() {
                   className="w-full h-full object-cover scale-[1.06]"
                 />
               </div>
-              <h1
-                className="font-surah-title font-bold text-lg sm:text-xl tracking-wide whitespace-nowrap leading-[1.6]"
-                style={{ color: 'var(--theme-header-text)' }}
-              >
-                روح وريحان
-              </h1>
             </button>
 
             {/* زرا الوضع الليلي/النهاري والسمات فقط */}
@@ -841,7 +881,7 @@ export default function App() {
           />
         </div>
       ) : (
-        <main className="flex-1 w-full max-w-full flex flex-col">
+        <main className="flex-1 w-full max-w-full flex flex-col pb-[env(safe-area-inset-bottom,0px)]">
           {currentView === 'dashboard' && (
             <Dashboard
               currentPage={currentPage}
@@ -849,34 +889,34 @@ export default function App() {
               notificationPrefs={notificationPrefs}
               onUpdateNotificationPrefs={handleUpdateNotificationPrefs}
               onOpenNotificationSettings={() => setIsNotificationSettingsOpen(true)}
-              onOpenMushaf={() => setCurrentView('mushaf')}
+              onOpenMushaf={() => navigateTo('mushaf')}
               onOpenAzkar={() => {
                 setAzkarInitialCategory('morning');
-                setCurrentView('azkar');
+                navigateTo('azkar');
               }}
-              onOpenSeerah={() => setCurrentView('seerah')}
-              onOpenQibla={() => setCurrentView('qibla')}
-              onOpenTasbih={() => setCurrentView('tasbih')}
-              onOpenAdhan={() => setCurrentView('adhan')}
-              onOpenAsmaAllah={() => setCurrentView('asma')}
-              onOpenDuas={() => setCurrentView('duas')}
-              onOpenAbout={() => setCurrentView('about')}
+              onOpenSeerah={() => navigateTo('seerah')}
+              onOpenQibla={() => navigateTo('qibla')}
+              onOpenTasbih={() => navigateTo('tasbih')}
+              onOpenAdhan={() => navigateTo('adhan')}
+              onOpenAsmaAllah={() => navigateTo('asma')}
+              onOpenDuas={() => navigateTo('duas')}
+              onOpenAbout={() => navigateTo('about')}
               onOpenHadithBook={handleOpenHadithBook}
               onOpenPrayerTimes={() => setIsPrayerTimesOpen(true)}
             />
           )}
           {currentView === 'azkar' && (
             <AzkarView
-              onBack={() => setCurrentView('dashboard')}
+              onBack={() => navigateTo('dashboard')}
               initialCategory={azkarInitialCategory}
             />
           )}
           {currentView === 'seerah' && (
-            <SeerahView onBack={() => setCurrentView('dashboard')} />
+            <SeerahView onBack={() => navigateTo('dashboard')} />
           )}
           {currentView === 'qibla' && (
             <QiblaView
-              onBack={() => setCurrentView('dashboard')}
+              onBack={() => navigateTo('dashboard')}
               onCitySynced={() => setPrayerSettingsVersion((v) => v + 1)}
             />
           )}
@@ -888,15 +928,15 @@ export default function App() {
                 setSelectedHadithBookId(id);
                 setSelectedHadithNumber(null);
               }}
-              onBack={() => setCurrentView('dashboard')}
+              onBack={() => navigateTo('dashboard')}
             />
           )}
           {currentView === 'tasbih' && (
-            <TasbihView onBack={() => setCurrentView('dashboard')} />
+            <TasbihView onBack={() => navigateTo('dashboard')} />
           )}
           {currentView === 'adhan' && (
             <AdhanView
-              onBack={() => setCurrentView('dashboard')}
+              onBack={() => navigateTo('dashboard')}
               prayerSettingsVersion={prayerSettingsVersion}
               onConfigUpdated={(cfg) => {
                 setAdhanConfigVersion((v) => v + 1);
@@ -913,13 +953,13 @@ export default function App() {
             />
           )}
           {currentView === 'asma' && (
-            <AsmaAllahView onBack={() => setCurrentView('dashboard')} />
+            <AsmaAllahView onBack={() => navigateTo('dashboard')} />
           )}
           {currentView === 'duas' && (
-            <DuasView onBack={() => setCurrentView('dashboard')} />
+            <DuasView onBack={() => navigateTo('dashboard')} />
           )}
           {currentView === 'about' && (
-            <AboutAppView onBack={() => setCurrentView('dashboard')} />
+            <AboutAppView onBack={() => navigateTo('dashboard')} />
           )}
         </main>
       )}

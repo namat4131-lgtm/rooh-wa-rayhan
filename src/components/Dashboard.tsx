@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { backStack } from '../utils/backStack';
 import {
   Calendar,
   ArrowLeftRight,
@@ -237,6 +238,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
     setIsSearchingHadith(false);
     setSearchedBookCount(0);
   };
+
+  useEffect(() => {
+    if (hadithResults === null || isSearchingHadith || searchedBookCount === 0) return;
+    return backStack.register(() => {
+      handleClearHadithSearch();
+      return true;
+    });
+  }, [hadithResults, isSearchingHadith, searchedBookCount]);
 
   const prayerSettings = useMemo(
     () => readSavedPrayerSettings(),
@@ -1339,7 +1348,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       {/* ============================================================
           ٦. خانة «عن التطبيق» وإعدادات التنبيهات أسفل الرئيسية
          ============================================================ */}
-      <footer className="mt-auto pt-6 pb-2 flex flex-col items-center">
+      <footer className="mt-auto pt-6 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] flex flex-col items-center">
         <div className="w-full grid grid-cols-2 gap-2.5">
           <button
             type="button"

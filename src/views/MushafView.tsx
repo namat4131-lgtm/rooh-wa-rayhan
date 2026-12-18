@@ -32,6 +32,13 @@ import {
 import { SURAHS_LIST } from '../data/quranData';
 import { VirtualList } from '../components/VirtualList';
 import { unifiedAudioEngine } from '../utils/unifiedAudioEngine';
+import {
+  fetchSurahAyahTimings,
+  findActiveAyahSegment,
+  getAyahStartSeconds,
+  type AyahTimingSegment
+} from '../utils/recitationTimingService';
+import { backStack } from '../utils/backStack';
 
 const ALL_30_JUZS = Array.from({ length: 30 }, (_, i) => i + 1);
 const ALL_604_PAGES = Array.from({ length: 604 }, (_, i) => i + 1);
@@ -1805,6 +1812,18 @@ export const MushafView: React.FC<MushafViewProps> = ({
   const [isPlayingAyahAudio, setIsPlayingAyahAudio] = useState(false);
   const [playingAyahNumber, setPlayingAyahNumber] = useState<number | null>(null);
   const handleAyahEndedRef = useRef<() => void>(() => {});
+  const activePlaybackSessionRef = useRef(0);
+  const activePlaybackReciterRef = useRef<Reciter | null>(null);
+  const activePlaybackCursorRef = useRef<{
+    surahNumber: number;
+    ayahNumber: number;
+    surahName: string;
+    globalAyahNumber?: number;
+  } | null>(null);
+  const activeSurahTimingsRef = useRef<AyahTimingSegment[] | null>(null);
+  const pageAyahsRef = useRef<PageAyah[]>([]);
+  const isRangePlayingRef = useRef<boolean>(false);
+  isRangePlayingRef.current = isRangePlaying;
 
   // Library (المكتبة: التفسير ومعاني الكلمات) State
   const [activeLibraryTab, setActiveLibraryTab] = useState<LinguisticOption>(
@@ -2686,11 +2705,315 @@ export const MushafView: React.FC<MushafViewProps> = ({
     }
   };
 
-  // Play single Ayah or Range of Ayahs
+  pageAyahsRef.current = pageAyahs;
+
+  const startSurahStreamAtAyah = useCallback(
+    async (
+      coords: {
+        surahNumber: number;
+        ayahNumber: number;
+        surahName: string;
+        globalAyahNumber?: number;
+      },
+      reciterToUse: Reciter,
+      sessionId: number,
+      knownStartSeconds?: number | null
+    ) => {
+      const clampedSurah = Math.max(1, Math.min(114, coords.surahNumber));
+      const surahMeta = SURAHS_LIST.find((s) => s.number === clampedSurah);
+      const surahName = coords.surahName || surahMeta?.name || currentSurahName;
+      const audioUrl = getSurahAudioUrl(reciterToUse.server, clampedSurah);
+
+      let startSec =
+        typeof knownStartSeconds === 'number' && Number.isFinite(knownStartSeconds)
+          ? Math.max(0, knownStartSeconds)
+          : null;
+
+      if (startSec === null) {
+        if (coords.ayahNumber <= 1) {
+          startSec = 0;
+          // جلب التوقيتات في الخلفية لتحديث تظليل الآيات أثناء الاستماع
+          void fetchSurahAyahTimings(reciterToUse.server, clampedSurah).then((timings) => {
+            if (activePlaybackSessionRef.current !== sessionId) return;
+            activeSurahTimingsRef.current = timings;
+          });
+        } else {
+          const timings = await fetchSurahAyahTimings(reciterToUse.server, clampedSurah);
+          if (activePlaybackSessionRef.current !== sessionId) return;
+          activeSurahTimingsRef.current = timings;
+          const ayahStart = getAyahStartSeconds(timings, coords.ayahNumber);
+          if (ayahStart !== null) {
+            startSec = ayahStart;
+          } else {
+            startSec = 0;
+            showToast('لا تتوفر توقيتات آيات لهذا القارئ؛ سيبدأ التشغيل من بداية السورة');
+          }
+        }
+      }
+
+      if (activePlaybackSessionRef.current !== sessionId) return;
+
+      activePlaybackReciterRef.current = reciterToUse;
+      activePlaybackCursorRef.current = {
+        surahNumber: clampedSurah,
+        ayahNumber: coords.ayahNumber,
+        surahName,
+        globalAyahNumber: coords.globalAyahNumber
+      };
+
+      const seekStepAyah = (direction: 'next' | 'prev') => {
+        const cur = activePlaybackCursorRef.current;
+        if (!cur) return;
+        const timings = activeSurahTimingsRef.current;
+        const targetAyahNum = direction === 'next' ? cur.ayahNumber + 1 : cur.ayahNumber - 1;
+        const meta = SURAHS_LIST.find((s) => s.number === cur.surahNumber);
+        const maxAyahs = meta?.numberOfAyahs || 286;
+
+        if (targetAyahNum >= 1 && targetAyahNum <= maxAyahs && timings) {
+          const targetSec = getAyahStartSeconds(timings, targetAyahNum);
+          if (targetSec !== null) {
+            activePlaybackCursorRef.current = {
+              ...cur,
+              ayahNumber: targetAyahNum
+            };
+            const matched = pageAyahsRef.current.find(
+              (a) => a.surah.number === cur.surahNumber && a.numberInSurah === targetAyahNum
+            );
+            if (matched) {
+              setSelectedAyah(matched);
+              setPlayingAyahNumber(matched.number);
+            }
+            unifiedAudioEngine.seekTo(targetSec);
+            return;
+          }
+        }
+
+        if (direction === 'next' && cur.surahNumber < 114) {
+          const nextNum = cur.surahNumber + 1;
+          const nextMeta = SURAHS_LIST.find((s) => s.number === nextNum);
+          const nextSession = ++activePlaybackSessionRef.current;
+          activeSurahTimingsRef.current = null;
+          void startSurahStreamAtAyah(
+            {
+              surahNumber: nextNum,
+              ayahNumber: 1,
+              surahName: nextMeta?.name || `سورة ${nextNum}`
+            },
+            reciterToUse,
+            nextSession,
+            0
+          );
+        } else if (direction === 'prev' && cur.surahNumber > 1) {
+          const prevNum = cur.surahNumber - 1;
+          const prevMeta = SURAHS_LIST.find((s) => s.number === prevNum);
+          const prevSession = ++activePlaybackSessionRef.current;
+          activeSurahTimingsRef.current = null;
+          void startSurahStreamAtAyah(
+            {
+              surahNumber: prevNum,
+              ayahNumber: 1,
+              surahName: prevMeta?.name || `سورة ${prevNum}`
+            },
+            reciterToUse,
+            prevSession,
+            0
+          );
+        } else {
+          unifiedAudioEngine.seekTo(0);
+        }
+      };
+
+      unifiedAudioEngine.playTrack(
+        {
+          id: `mushaf-surah-${clampedSurah}-${reciterToUse.id}`,
+          section: 'mushaf-ayah',
+          title: `${surahName} — آية ${toArabicDigits(coords.ayahNumber)}`,
+          reciterName: reciterToUse.name,
+          surahOrDhikrName: surahName,
+          primaryUrl: audioUrl,
+          startAtSeconds: startSec
+        },
+        {
+          onPlay: () => setIsPlayingAyahAudio(true),
+          onPause: () => setIsPlayingAyahAudio(false),
+          onTimeUpdate: (currentSeconds) => {
+            if (activePlaybackSessionRef.current !== sessionId) return;
+            const timings = activeSurahTimingsRef.current;
+            if (!timings) return;
+            const seg = findActiveAyahSegment(timings, currentSeconds);
+            if (!seg || seg.ayah < 1) return;
+            const prevCursor = activePlaybackCursorRef.current;
+            if (prevCursor && prevCursor.surahNumber === clampedSurah && prevCursor.ayahNumber === seg.ayah) {
+              return;
+            }
+            activePlaybackCursorRef.current = {
+              surahNumber: clampedSurah,
+              ayahNumber: seg.ayah,
+              surahName
+            };
+            const visibleMatch = pageAyahsRef.current.find(
+              (a) => a.surah.number === clampedSurah && a.numberInSurah === seg.ayah
+            );
+            if (visibleMatch) {
+              setPlayingAyahNumber(visibleMatch.number);
+              setSelectedAyah((prev) =>
+                prev && prev.number === visibleMatch.number ? prev : visibleMatch
+              );
+            }
+          },
+          onEnded: () => {
+            if (activePlaybackSessionRef.current !== sessionId) return;
+            if (clampedSurah < 114) {
+              const nextNum = clampedSurah + 1;
+              const nextMeta = SURAHS_LIST.find((s) => s.number === nextNum);
+              const nextSession = ++activePlaybackSessionRef.current;
+              activeSurahTimingsRef.current = null;
+              void startSurahStreamAtAyah(
+                {
+                  surahNumber: nextNum,
+                  ayahNumber: 1,
+                  surahName: nextMeta?.name || `سورة ${nextNum}`
+                },
+                reciterToUse,
+                nextSession,
+                0
+              );
+            } else {
+              setIsPlayingAyahAudio(false);
+              setIsRangePlaying(false);
+            }
+          },
+          onNext: () => seekStepAyah('next'),
+          onPrev: () => seekStepAyah('prev'),
+          onError: () => {
+            setIsPlayingAyahAudio(false);
+            setIsRangePlaying(false);
+            showToast('تعذّر تشغيل المقطع الصوتي حالياً، يرجى المحاولة مرة أخرى');
+          },
+          onSectionPreempted: () => {
+            setIsPlayingAyahAudio(false);
+            setIsRangePlaying(false);
+          }
+        }
+      );
+    },
+    [currentSurahName, showToast]
+  );
+
+  const playPerAyahTrack = useCallback(
+    (
+      coords: {
+        surahNumber: number;
+        ayahNumber: number;
+        surahName: string;
+        globalAyahNumber?: number;
+      },
+      reciterToUse: Reciter,
+      keepRange = false
+    ) => {
+      const sessionId = ++activePlaybackSessionRef.current;
+      activeSurahTimingsRef.current = null;
+      activePlaybackReciterRef.current = reciterToUse;
+      activePlaybackCursorRef.current = coords;
+
+      const audioUrl = getReciterAyahOrSurahAudioUrl(
+        reciterToUse,
+        coords.surahNumber,
+        coords.ayahNumber
+      );
+
+      if (typeof coords.globalAyahNumber === 'number') {
+        setPlayingAyahNumber(coords.globalAyahNumber);
+      } else {
+        const match = pageAyahsRef.current.find(
+          (a) =>
+            a.surah.number === coords.surahNumber &&
+            a.numberInSurah === coords.ayahNumber
+        );
+        setPlayingAyahNumber(match ? match.number : null);
+      }
+      setIsPlayingAyahAudio(true);
+
+      const stepRelativeAyah = (delta: 1 | -1) => {
+        const meta = SURAHS_LIST.find((s) => s.number === coords.surahNumber);
+        const maxAyah = meta?.numberOfAyahs || 286;
+        let nextSurah = coords.surahNumber;
+        let nextAyah = coords.ayahNumber + delta;
+        if (nextAyah > maxAyah) {
+          if (coords.surahNumber >= 114) {
+            setIsPlayingAyahAudio(false);
+            setIsRangePlaying(false);
+            return;
+          }
+          nextSurah = coords.surahNumber + 1;
+          nextAyah = 1;
+        } else if (nextAyah < 1) {
+          if (coords.surahNumber <= 1) {
+            unifiedAudioEngine.seekTo(0);
+            return;
+          }
+          nextSurah = coords.surahNumber - 1;
+          const prevMeta = SURAHS_LIST.find((s) => s.number === nextSurah);
+          nextAyah = prevMeta?.numberOfAyahs || 1;
+        }
+        const nextMeta = SURAHS_LIST.find((s) => s.number === nextSurah);
+        const visibleMatch = pageAyahsRef.current.find(
+          (a) => a.surah.number === nextSurah && a.numberInSurah === nextAyah
+        );
+        if (visibleMatch) {
+          setSelectedAyah(visibleMatch);
+        }
+        playPerAyahTrack(
+          {
+            surahNumber: nextSurah,
+            ayahNumber: nextAyah,
+            surahName: visibleMatch?.surah.name || nextMeta?.name || coords.surahName,
+            globalAyahNumber: visibleMatch?.number
+          },
+          reciterToUse,
+          keepRange
+        );
+      };
+
+      unifiedAudioEngine.playTrack(
+        {
+          id: `mushaf-ayah-${coords.surahNumber}-${coords.ayahNumber}-${reciterToUse.id}`,
+          section: 'mushaf-ayah',
+          title: `${coords.surahName} — آية ${toArabicDigits(coords.ayahNumber)}`,
+          reciterName: reciterToUse.name,
+          surahOrDhikrName: coords.surahName,
+          primaryUrl: audioUrl
+        },
+        {
+          onPlay: () => setIsPlayingAyahAudio(true),
+          onPause: () => setIsPlayingAyahAudio(false),
+          onEnded: () => {
+            if (activePlaybackSessionRef.current !== sessionId) return;
+            handleAyahEndedRef.current();
+          },
+          onNext: () => stepRelativeAyah(1),
+          onPrev: () => stepRelativeAyah(-1),
+          onError: () => {
+            setIsPlayingAyahAudio(false);
+            setIsRangePlaying(false);
+            showToast('تعذّر تشغيل المقطع الصوتي حالياً، يرجى المحاولة مرة أخرى');
+          },
+          onSectionPreempted: () => {
+            setIsPlayingAyahAudio(false);
+            setIsRangePlaying(false);
+          }
+        }
+      );
+    },
+    [showToast]
+  );
+
+  // Play single Ayah (starting from that exact ayah and continuing sequentially) or Range of Ayahs
   const handlePlayAyahAudio = (ayah: PageAyah, customReciter?: Reciter, keepRange = false) => {
     const reciterToUse = customReciter || selectedReciter;
     if (!keepRange) {
       setIsRangePlaying(false);
+      isRangePlayingRef.current = false;
     }
 
     if (
@@ -2699,105 +3022,93 @@ export const MushafView: React.FC<MushafViewProps> = ({
       !customReciter &&
       !keepRange
     ) {
+      activePlaybackSessionRef.current += 1;
       unifiedAudioEngine.stopSection('mushaf-ayah');
       setIsPlayingAyahAudio(false);
       return;
     }
 
-    const audioUrl = getReciterAyahOrSurahAudioUrl(
-      reciterToUse,
-      ayah.surah.number,
-      ayah.numberInSurah
-    );
+    const coords = {
+      surahNumber: ayah.surah.number,
+      ayahNumber: ayah.numberInSurah,
+      surahName: ayah.surah.name,
+      globalAyahNumber: ayah.number
+    };
+
+    if (reciterToUse.everyAyahFolder) {
+      playPerAyahTrack(coords, reciterToUse, keepRange);
+      return;
+    }
+
+    // قراء MP3Quran الكاملون بالسورة: جلب توقيت الآية الحقيقي والبدء منها مباشرةً ثم المتابعة تلقائياً
+    const sessionId = ++activePlaybackSessionRef.current;
+    activeSurahTimingsRef.current = null;
+    activePlaybackReciterRef.current = reciterToUse;
+    activePlaybackCursorRef.current = coords;
     setPlayingAyahNumber(ayah.number);
     setIsPlayingAyahAudio(true);
-
-    const currentIdxInPage = pageAyahs.findIndex(
-      (a) => a.surah.number === ayah.surah.number && a.numberInSurah === ayah.numberInSurah
-    );
-
-    unifiedAudioEngine.playTrack(
-      {
-        id: `mushaf-ayah-${ayah.surah.number}-${ayah.numberInSurah}-${reciterToUse.id}`,
-        section: 'mushaf-ayah',
-        title: `${ayah.surah.name} — آية ${toArabicDigits(ayah.numberInSurah)}`,
-        reciterName: reciterToUse.name,
-        surahOrDhikrName: ayah.surah.name,
-        primaryUrl: audioUrl
-      },
-      {
-        onPlay: () => setIsPlayingAyahAudio(true),
-        onPause: () => setIsPlayingAyahAudio(false),
-        onEnded: () => handleAyahEndedRef.current(),
-        onNext: () => {
-          if (currentIdxInPage >= 0 && currentIdxInPage < pageAyahs.length - 1) {
-            const nextAyah = pageAyahs[currentIdxInPage + 1];
-            setSelectedAyah(nextAyah);
-            handlePlayAyahAudio(nextAyah, reciterToUse, keepRange);
-          } else {
-            const nextSurahNum = Math.min(114, ayah.surah.number + 1);
-            const nextSurahMeta = SURAHS_LIST.find((s) => s.number === nextSurahNum);
-            if (nextSurahMeta && nextSurahNum !== ayah.surah.number) {
-              const nextSurahUrl = getSurahAudioUrl(reciterToUse.server, nextSurahNum);
-              unifiedAudioEngine.playTrack(
-                {
-                  id: `mushaf-surah-${nextSurahNum}-${reciterToUse.id}`,
-                  section: 'mushaf-ayah',
-                  title: `سورة ${nextSurahMeta.name}`,
-                  reciterName: reciterToUse.name,
-                  surahOrDhikrName: nextSurahMeta.name,
-                  primaryUrl: nextSurahUrl
-                },
-                {
-                  onPlay: () => setIsPlayingAyahAudio(true),
-                  onPause: () => setIsPlayingAyahAudio(false),
-                  onEnded: () => setIsPlayingAyahAudio(false),
-                  onSectionPreempted: () => setIsPlayingAyahAudio(false)
-                }
-              );
-            }
-          }
-        },
-        onPrev: () => {
-          if (currentIdxInPage > 0) {
-            const prevAyah = pageAyahs[currentIdxInPage - 1];
-            setSelectedAyah(prevAyah);
-            handlePlayAyahAudio(prevAyah, reciterToUse, keepRange);
-          } else {
-            unifiedAudioEngine.seekTo(0);
-          }
-        },
-        onError: () => {
-          setIsPlayingAyahAudio(false);
-          setIsRangePlaying(false);
-          showToast('تعذّر تشغيل المقطع الصوتي حالياً، يرجى المحاولة مرة أخرى');
-        },
-        onSectionPreempted: () => {
-          setIsPlayingAyahAudio(false);
-          setIsRangePlaying(false);
-        }
-      }
-    );
+    void startSurahStreamAtAyah(coords, reciterToUse, sessionId);
   };
 
   const handleAyahAudioEnded = () => {
-    if (isRangePlaying && playRangeQueueRef.current.length > 0) {
+    if (isRangePlayingRef.current && playRangeQueueRef.current.length > 0) {
       const nextIndex = playRangeIndexRef.current + 1;
       if (nextIndex < playRangeQueueRef.current.length) {
         playRangeIndexRef.current = nextIndex;
         const nextAyah = playRangeQueueRef.current[nextIndex];
         setSelectedAyah(nextAyah);
-        handlePlayAyahAudio(nextAyah, undefined, true);
+        handlePlayAyahAudio(nextAyah, activePlaybackReciterRef.current || undefined, true);
         return;
       } else if (playRangeRemainingRepeatsRef.current > 1) {
         playRangeRemainingRepeatsRef.current -= 1;
         playRangeIndexRef.current = 0;
         const firstAyah = playRangeQueueRef.current[0];
         setSelectedAyah(firstAyah);
-        handlePlayAyahAudio(firstAyah, undefined, true);
+        handlePlayAyahAudio(firstAyah, activePlaybackReciterRef.current || undefined, true);
         return;
       }
+      setIsRangePlaying(false);
+      isRangePlayingRef.current = false;
+      setIsPlayingAyahAudio(false);
+      return;
     }
+
+    // المتابعة التلقائية للآية التالية بالترتيب (حتى عند عبور الصفحة أو السورة)
+    const cursor = activePlaybackCursorRef.current;
+    const reciterToUse = activePlaybackReciterRef.current || selectedReciter;
+    if (cursor && reciterToUse.everyAyahFolder) {
+      const meta = SURAHS_LIST.find((s) => s.number === cursor.surahNumber);
+      const maxAyah = meta?.numberOfAyahs || 286;
+      let nextSurah = cursor.surahNumber;
+      let nextAyah = cursor.ayahNumber + 1;
+      if (nextAyah > maxAyah) {
+        if (cursor.surahNumber >= 114) {
+          setIsPlayingAyahAudio(false);
+          return;
+        }
+        nextSurah = cursor.surahNumber + 1;
+        nextAyah = 1;
+      }
+      const nextMeta = SURAHS_LIST.find((s) => s.number === nextSurah);
+      const visibleMatch = pageAyahsRef.current.find(
+        (a) => a.surah.number === nextSurah && a.numberInSurah === nextAyah
+      );
+      if (visibleMatch) {
+        setSelectedAyah(visibleMatch);
+      }
+      playPerAyahTrack(
+        {
+          surahNumber: nextSurah,
+          ayahNumber: nextAyah,
+          surahName: visibleMatch?.surah.name || nextMeta?.name || cursor.surahName,
+          globalAyahNumber: visibleMatch?.number
+        },
+        reciterToUse,
+        false
+      );
+      return;
+    }
+
     setIsRangePlaying(false);
     setIsPlayingAyahAudio(false);
   };
@@ -3061,102 +3372,9 @@ export const MushafView: React.FC<MushafViewProps> = ({
     isAyahSheetOpen ||
     isTarteelMode;
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    window.history.pushState({ rwrMushafView: true }, '');
-    const onPopState = () => {
-      if (isMushafThemeModalOpen) {
-        setIsMushafThemeModalOpen(false);
-        window.history.pushState({ rwrMushafView: true }, '');
-        return;
-      }
-      if (scholarlyModalState.isOpen) {
-        setScholarlyModalState((prev) => ({ ...prev, isOpen: false }));
-        window.history.pushState({ rwrMushafView: true }, '');
-        return;
-      }
-      if (isShareDialogOpen) {
-        setIsShareDialogOpen(false);
-        window.history.pushState({ rwrMushafView: true }, '');
-        return;
-      }
-      if (isLibraryOpen) {
-        setIsLibraryOpen(false);
-        window.history.pushState({ rwrMushafView: true }, '');
-        return;
-      }
-      if (isPlayUntilOpen) {
-        setIsPlayUntilOpen(false);
-        window.history.pushState({ rwrMushafView: true }, '');
-        return;
-      }
-      if (isNotesOpen) {
-        setIsNotesOpen(false);
-        window.history.pushState({ rwrMushafView: true }, '');
-        return;
-      }
-      if (isBookmarksSheetOpen) {
-        setIsBookmarksSheetOpen(false);
-        window.history.pushState({ rwrMushafView: true }, '');
-        return;
-      }
-      if (isFavoritesModalOpen) {
-        setIsFavoritesModalOpen(false);
-        window.history.pushState({ rwrMushafView: true }, '');
-        return;
-      }
-      if (isQiraatModalOpen) {
-        setIsQiraatModalOpen(false);
-        window.history.pushState({ rwrMushafView: true }, '');
-        return;
-      }
-      if (isAudioRecitersOpen) {
-        setIsAudioRecitersOpen(false);
-        window.history.pushState({ rwrMushafView: true }, '');
-        return;
-      }
-      if (isJumpModalOpen) {
-        setIsJumpModalOpen(false);
-        window.history.pushState({ rwrMushafView: true }, '');
-        return;
-      }
-      if (isJuzModalOpen) {
-        setIsJuzModalOpen(false);
-        window.history.pushState({ rwrMushafView: true }, '');
-        return;
-      }
-      if (isSurahModalOpen) {
-        setIsSurahModalOpen(false);
-        window.history.pushState({ rwrMushafView: true }, '');
-        return;
-      }
-      if (isAyahSheetOpen) {
-        setIsAyahSheetOpen(false);
-        setSheetExpanded(false);
-        window.history.pushState({ rwrMushafView: true }, '');
-        return;
-      }
-      if (isTarteelMode) {
-        setIsTarteelMode(false);
-        window.history.pushState({ rwrMushafView: true }, '');
-        return;
-      }
-      if (!isControlsVisible) {
-        toggleControls(true);
-        window.history.pushState({ rwrMushafView: true }, '');
-        return;
-      }
-      if (handleExitMushafRef.current) {
-        handleExitMushafRef.current();
-      }
-    };
-    window.addEventListener('popstate', onPopState);
-    return () => {
-      window.removeEventListener('popstate', onPopState);
-    };
-  }, [
+  const backStateRef = useRef({
     isMushafThemeModalOpen,
-    scholarlyModalState.isOpen,
+    scholarlyOpen: scholarlyModalState.isOpen,
     isShareDialogOpen,
     isLibraryOpen,
     isPlayUntilOpen,
@@ -3172,7 +3390,102 @@ export const MushafView: React.FC<MushafViewProps> = ({
     isTarteelMode,
     isControlsVisible,
     toggleControls
-  ]);
+  });
+  backStateRef.current = {
+    isMushafThemeModalOpen,
+    scholarlyOpen: scholarlyModalState.isOpen,
+    isShareDialogOpen,
+    isLibraryOpen,
+    isPlayUntilOpen,
+    isNotesOpen,
+    isBookmarksSheetOpen,
+    isFavoritesModalOpen,
+    isQiraatModalOpen,
+    isAudioRecitersOpen,
+    isJumpModalOpen,
+    isJuzModalOpen,
+    isSurahModalOpen,
+    isAyahSheetOpen,
+    isTarteelMode,
+    isControlsVisible,
+    toggleControls
+  };
+
+  useEffect(() => {
+    return backStack.register(() => {
+      const s = backStateRef.current;
+      if (s.isMushafThemeModalOpen) {
+        setIsMushafThemeModalOpen(false);
+        return true;
+      }
+      if (s.scholarlyOpen) {
+        setScholarlyModalState((prev) => ({ ...prev, isOpen: false }));
+        return true;
+      }
+      if (s.isShareDialogOpen) {
+        setIsShareDialogOpen(false);
+        return true;
+      }
+      if (s.isLibraryOpen) {
+        setIsLibraryOpen(false);
+        return true;
+      }
+      if (s.isPlayUntilOpen) {
+        setIsPlayUntilOpen(false);
+        return true;
+      }
+      if (s.isNotesOpen) {
+        setIsNotesOpen(false);
+        return true;
+      }
+      if (s.isBookmarksSheetOpen) {
+        setIsBookmarksSheetOpen(false);
+        return true;
+      }
+      if (s.isFavoritesModalOpen) {
+        setIsFavoritesModalOpen(false);
+        return true;
+      }
+      if (s.isQiraatModalOpen) {
+        setIsQiraatModalOpen(false);
+        return true;
+      }
+      if (s.isAudioRecitersOpen) {
+        setIsAudioRecitersOpen(false);
+        return true;
+      }
+      if (s.isJumpModalOpen) {
+        setIsJumpModalOpen(false);
+        return true;
+      }
+      if (s.isJuzModalOpen) {
+        setIsJuzModalOpen(false);
+        return true;
+      }
+      if (s.isSurahModalOpen) {
+        setIsSurahModalOpen(false);
+        return true;
+      }
+      if (s.isAyahSheetOpen) {
+        setIsAyahSheetOpen(false);
+        setSheetExpanded(false);
+        return true;
+      }
+      if (s.isTarteelMode) {
+        setIsTarteelMode(false);
+        return true;
+      }
+      if (!s.isControlsVisible) {
+        s.toggleControls(true);
+        return true;
+      }
+      if (handleExitMushafRef.current) {
+        handleExitMushafRef.current();
+        return true;
+      }
+      return false;
+    });
+  }, []);
 
   // التنقل بلوحة المفاتيح (ArrowLeft للصفحة التالية في RTL و ArrowRight للسابقة و Escape للإغلاق)
   useEffect(() => {

@@ -849,7 +849,10 @@ export const QiblaView: React.FC<QiblaViewProps> = ({ onBack, onCitySynced }) =>
 
       {/* طلب إذن الموقع عند أول فتح لقسم القبلة فقط */}
       {showLocationPrompt && (
-        <LocationPermissionPrompt onLocationResolved={handlePromptResolved} />
+        <LocationPermissionPrompt
+          onLocationResolved={handlePromptResolved}
+          onClose={() => setShowLocationPrompt(false)}
+        />
       )}
     </div>
   );

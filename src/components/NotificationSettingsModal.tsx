@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { backStack } from '../utils/backStack';
 import { Bell, BellOff, X, Volume2, Sunrise, Sunset, MoonStar, CheckCircle2 } from 'lucide-react';
 import {
   AppNotificationPrefs,
@@ -131,6 +132,17 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
     if (isOpen) {
       setPermission(getBrowserNotificationPermission());
     }
+  }, [isOpen]);
+
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    return backStack.register(() => {
+      onCloseRef.current();
+      return true;
+    });
   }, [isOpen]);
 
   useEffect(() => {

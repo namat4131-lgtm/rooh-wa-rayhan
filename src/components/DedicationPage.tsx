@@ -201,13 +201,13 @@ export const DedicationPage: React.FC<DedicationPageProps> = ({
   return (
     <div
       dir="rtl"
-      className="min-h-screen flex flex-col transition-colors duration-300 bg-[#F6F2E9] dark:bg-[#0C1815] text-[#1C1B18] dark:text-[#F6F2E9]"
+      className="min-h-[100dvh] flex flex-col transition-colors duration-300 bg-[#F6F2E9] dark:bg-[#0C1815] text-[#1C1B18] dark:text-[#F6F2E9]"
     >
       <RuhSvgDefs />
 
       {/* 1. الشريط العلوي المتناغم للصفحة المستقلة (سطر واحد فقط بدون تكديس) */}
-      <header className="sticky top-0 z-30 bg-[#0F2E26]/95 dark:bg-[#071D15]/95 backdrop-blur-md border-b border-[#D8D1C0] text-[#F6F2E9] shadow-sm">
-        <div className="max-w-4xl mx-auto px-3.5 sm:px-6 h-15 flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-30 pt-[env(safe-area-inset-top,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] bg-[#0F2E26]/95 dark:bg-[#071D15]/95 backdrop-blur-md border-b border-[#D8D1C0] text-[#F6F2E9] shadow-sm">
+        <div className="max-w-4xl mx-auto px-3.5 sm:px-6 min-h-[60px] py-2 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
@@ -258,7 +258,7 @@ export const DedicationPage: React.FC<DedicationPageProps> = ({
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md px-4 py-3 rounded-2xl bg-[#0F2E26] text-[#F6F2E9] border border-[#C59B27] shadow-2xl flex items-center justify-between gap-3 animate-fade-in"
+          className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md px-4 py-3 rounded-2xl bg-[#0F2E26] text-[#F6F2E9] border border-[#C59B27] shadow-2xl flex items-center justify-between gap-3 animate-fade-in"
         >
           <div className="flex items-center gap-2.5 text-xs sm:text-sm font-bold">
             <CheckCircle2 className="w-5 h-5 text-[#0A9363] shrink-0" />
@@ -275,7 +275,7 @@ export const DedicationPage: React.FC<DedicationPageProps> = ({
       )}
 
       {/* 2. المحتوى الرئيسي لصفحة الإهداء المستقلة */}
-      <main className="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-8 space-y-6">
+      <main className="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-8 pb-[max(2rem,env(safe-area-inset-bottom,0px))] space-y-6">
         {/* بطاقة الإهداء الوقفية الرئيسية — مستوى ارتفاع واحد بدون صناديق متداخلة أو تكرار بصري */}
         <section
           aria-labelledby="dedication-hero-heading"

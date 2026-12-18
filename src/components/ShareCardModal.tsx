@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { X, Share2, FileText, Download, Loader2, Check, Palette } from 'lucide-react';
+import { backStack } from '../utils/backStack';
 import {
   ShareCardPayload,
   ShareCardThemeId,
@@ -52,6 +53,15 @@ export const ShareCardModal: React.FC = () => {
     window.addEventListener(OPEN_SHARE_CARD_EVENT, handleOpen);
     return () => window.removeEventListener(OPEN_SHARE_CARD_EVENT, handleOpen);
   }, []);
+
+  // تسجيل في مكدّس الرجوع المركزي طالما نافذة المشاركة مفتوحة
+  useEffect(() => {
+    if (!payload) return;
+    return backStack.register(() => {
+      closeModal();
+      return true;
+    });
+  }, [payload, closeModal]);
 
   // إغلاق بزر Escape
   useEffect(() => {

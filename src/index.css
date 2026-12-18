@@ -401,11 +401,27 @@ body {
   padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
 }
 
+.fixed.inset-0.items-center:not([data-mushaf-root="true"]):not([data-safe-area-managed="true"]) > div {
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 1.5rem);
+}
+
 .fixed.inset-0.items-end:not([data-mushaf-root="true"]):not([data-safe-area-managed="true"]) {
   padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
 }
 
 .fixed.inset-0.items-end:not([data-mushaf-root="true"]):not([data-safe-area-managed="true"]) > div {
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 0.75rem);
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}
+
+.fixed.inset-0.overflow-y-auto:not([data-mushaf-root="true"]):not([data-safe-area-managed="true"]) > header.sticky.top-0,
+.fixed.inset-0.flex-col:not([data-mushaf-root="true"]):not([data-safe-area-managed="true"]) > header.sticky.top-0 {
+  padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+}
+
+.fixed.inset-0.overflow-y-auto:not([data-mushaf-root="true"]):not([data-safe-area-managed="true"]) {
   padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
 }
 

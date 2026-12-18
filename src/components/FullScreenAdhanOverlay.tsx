@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Volume2, Square, Play, MapPin, Clock, BellRing } from 'lucide-react';
+import { backStack } from '../utils/backStack';
 
 const APP_LOGO_SRC = '/logo.png';
 
@@ -27,6 +28,15 @@ export const FullScreenAdhanOverlay: React.FC<FullScreenAdhanOverlayProps> = ({
   onReplay,
 }) => {
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
+  const onStopRef = useRef(onStop);
+  onStopRef.current = onStop;
+
+  useEffect(() => {
+    return backStack.register(() => {
+      onStopRef.current();
+      return true;
+    });
+  }, []);
 
   // إبقاء الشاشة مضاءة أثناء عرض تنبيه الأذان الكامل
   useEffect(() => {
@@ -76,7 +86,8 @@ export const FullScreenAdhanOverlay: React.FC<FullScreenAdhanOverlayProps> = ({
       aria-modal="true"
       aria-labelledby="fullscreen-adhan-title"
       data-testid="fullscreen-adhan-overlay"
-      className="fixed inset-0 z-[100] flex flex-col items-center justify-between px-6 py-10 sm:py-14 overflow-y-auto animate-fade-in"
+      data-safe-area-managed="true"
+      className="fixed inset-0 z-[100] flex flex-col items-center justify-between pt-[max(2rem,env(safe-area-inset-top,0px))] pb-[max(2rem,env(safe-area-inset-bottom,0px))] pl-[max(1.5rem,env(safe-area-inset-left,0px))] pr-[max(1.5rem,env(safe-area-inset-right,0px))] overflow-y-auto animate-fade-in"
       style={{
         background:
           'radial-gradient(circle at 50% 20%, var(--theme-primary-soft) 0%, var(--theme-bg) 58%, var(--theme-surface-muted) 100%)',

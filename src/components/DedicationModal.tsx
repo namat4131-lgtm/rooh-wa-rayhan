@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Heart, Copy, Check, Share2, BookOpen, Scroll, ShieldCheck } from 'lucide-react';
+import { X, Heart, Copy, Check, Share2, Scroll, ShieldCheck } from 'lucide-react';
 
 interface DedicationModalProps {
   isOpen: boolean;
@@ -102,13 +102,13 @@ export const DedicationModal: React.FC<DedicationModalProps> = ({
 
   return (
     <div 
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] bg-black/60 backdrop-blur-sm animate-fade-in"
       role="dialog"
       aria-modal="true"
       aria-labelledby="dedication-title"
     >
       <div 
-        className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl shadow-2xl overflow-hidden border border-[#C59B27]/55"
+        className="w-full max-w-2xl max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-1.5rem)] flex flex-col rounded-2xl shadow-2xl overflow-hidden border border-[#C59B27]/55"
         style={{ backgroundColor: '#F5F0DF', color: '#25352C' }}
       >
         {/* ترويسة الصفحة */}
@@ -139,18 +139,21 @@ export const DedicationModal: React.FC<DedicationModalProps> = ({
           </button>
         </div>
 
-        {/* بطاقة التكريم والإهداء النبيل */}
-        <div className="p-4 sm:p-5 border-b border-[#D8D1C0] bg-[#FAF7F0]/60">
+        {/* بطاقة التكريم والإهداء النبيل (طبقة واحدة هادئة مع الشعار) */}
+        <div className="p-4 sm:p-5 border-b border-[#D8D1C0] shrink-0">
           <div className="text-center max-w-lg mx-auto space-y-2.5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0F2E26] text-[#C59B27] text-xs font-semibold border border-[#D8D1C0]">
-              <BookOpen className="w-3.5 h-3.5" />
-              <span>وقف لوجه الله تعالى • صدقة جارية</span>
-            </div>
-            <div className="py-2 px-3 rounded-xl bg-white/85 border border-[#C59B27]/55 flex items-center justify-center">
-              <p className="font-surah-title font-bold text-lg sm:text-xl text-[#059669] whitespace-nowrap">
-                رَمَضَان أَحْمَد الشَّدَّاد
-              </p>
-            </div>
+            <img
+              src="/logo.png"
+              alt="شعار تطبيق روح وريحان"
+              referrerPolicy="no-referrer"
+              className="w-16 h-16 rounded-full object-cover mx-auto border border-[#C59B27]/60 shadow-sm"
+            />
+            <p className="text-xs font-semibold text-[#0F2E26]">
+              وقف لوجه الله تعالى • صدقة جارية
+            </p>
+            <p className="font-surah-title font-bold text-xl sm:text-2xl text-[#059669] whitespace-nowrap">
+              رَمَضَان أَحْمَد الشَّدَّاد
+            </p>
             <p className="text-xs sm:text-sm font-medium leading-relaxed text-[#1C1B18]">
               اللهم اجعل كل تلاوة وآية وتدبّر في هذا التطبيق في ميزان حسناته، وتغمّده بواسع رحمتك ورضوانك، واغفر لوالديه ولجميع موتى المسلمين.
             </p>
@@ -281,7 +284,7 @@ export const DedicationModal: React.FC<DedicationModalProps> = ({
 
         {/* تذييل الصفحة - لا تبرعات ولا روابط دفع */}
         <div 
-          className="px-6 py-3.5 border-t border-[#D8D1C0] text-center flex items-center justify-between"
+          className="px-6 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] border-t border-[#D8D1C0] text-center flex items-center justify-between shrink-0"
           style={{ backgroundColor: '#123D2D', color: '#D1C7AC' }}
         >
           <span className="text-xs">
@@ -289,7 +292,7 @@ export const DedicationModal: React.FC<DedicationModalProps> = ({
           </span>
           <button
             onClick={onClose}
-            className="px-4 py-1.5 rounded-lg bg-[#059669] text-[#F6F2E9] hover:bg-[#047857] text-xs font-semibold transition-colors rwr-focus"
+            className="px-4 py-1.5 rounded-lg bg-[#059669] text-[#F6F2E9] hover:bg-[#047857] text-xs font-semibold transition-colors rwr-focus shrink-0"
           >
             إغلاق
           </button>

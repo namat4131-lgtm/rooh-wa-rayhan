@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { backStack } from '../utils/backStack';
 import {
   ArrowRight,
   Bell,
@@ -111,6 +112,10 @@ export const AdhanView: React.FC<AdhanViewProps> = ({
 
   useEffect(() => {
     if (!isDropdownOpen) return;
+    const unregisterBack = backStack.register(() => {
+      setIsDropdownOpen(false);
+      return true;
+    });
     const handlePointerDown = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setIsDropdownOpen(false);
@@ -122,6 +127,7 @@ export const AdhanView: React.FC<AdhanViewProps> = ({
     document.addEventListener('mousedown', handlePointerDown);
     document.addEventListener('keydown', handleKey);
     return () => {
+      unregisterBack();
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('keydown', handleKey);
     };

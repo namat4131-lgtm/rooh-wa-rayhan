@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { backStack } from '../utils/backStack';
 import {
   X,
   Clock,
@@ -50,6 +51,16 @@ export const PrayerTimesModal: React.FC<PrayerTimesModalProps> = ({
   onClose,
   onOpenAdhanStudio
 }) => {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    return backStack.register(() => {
+      onCloseRef.current();
+      return true;
+    });
+  }, [isOpen]);
   const [selectedCity, setSelectedCity] = useState<LocationCity>(() => {
     try {
       const saved = localStorage.getItem('rwr_selected_city_v2');
@@ -734,7 +745,10 @@ export const PrayerTimesModal: React.FC<PrayerTimesModalProps> = ({
       </footer>
       {/* طلب إذن الموقع عند أول فتح لمواقيت الصلاة فقط */}
       {showLocationPrompt && (
-        <LocationPermissionPrompt onLocationResolved={handlePromptResolved} />
+        <LocationPermissionPrompt
+          onLocationResolved={handlePromptResolved}
+          onClose={() => setShowLocationPrompt(false)}
+        />
       )}
     </div>
   );

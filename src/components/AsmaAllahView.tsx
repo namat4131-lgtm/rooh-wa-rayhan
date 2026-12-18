@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { backStack } from '../utils/backStack';
 import {
   ArrowRight,
   Search,
@@ -88,6 +89,14 @@ export const AsmaAllahView: React.FC<AsmaAllahViewProps> = ({ onBack }) => {
   useEffect(() => {
     void fetchData(false);
   }, []);
+
+  useEffect(() => {
+    if (!selectedName) return;
+    return backStack.register(() => {
+      setSelectedName(null);
+      return true;
+    });
+  }, [selectedName]);
 
   useEffect(() => {
     if (!selectedName || !dataset) return;

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Heart, ShieldCheck, MapPin, EyeOff, BookOpen, Headphones, FileCheck2 } from 'lucide-react';
+import { ArrowRight, ShieldCheck, MapPin, EyeOff, BookOpen, Headphones, FileCheck2 } from 'lucide-react';
 
 interface AboutAppViewProps {
   onBack: () => void;
@@ -71,36 +71,15 @@ export const AboutAppView: React.FC<AboutAppViewProps> = ({ onBack }) => {
           </div>
         </div>
 
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <h2
             className="font-surah-title font-bold text-2xl sm:text-3xl"
             style={{ color: 'var(--theme-primary)' }}
           >
             روح وريحان
           </h2>
-        </div>
-
-        <div
-          className="rounded-2xl border p-4 sm:p-5 space-y-2"
-          style={{
-            backgroundColor: 'var(--theme-surface-alt)',
-            borderColor: 'var(--theme-border)',
-          }}
-        >
-          <div className="flex justify-center">
-            <span
-              className="w-8 h-8 rounded-xl flex items-center justify-center"
-              style={{
-                backgroundColor: 'var(--theme-accent-soft)',
-                color: 'var(--theme-accent-strong)',
-              }}
-              aria-hidden="true"
-            >
-              <Heart className="w-4 h-4" />
-            </span>
-          </div>
           <p
-            className="text-sm sm:text-base font-semibold leading-[2] text-center"
+            className="text-sm sm:text-base font-semibold leading-[2] text-center max-w-xl mx-auto pt-2"
             style={{ color: 'var(--theme-text-heading)' }}
           >
             تطبيق روح وريحان صدقة جارية عن رمضان أحمد الشداد رحمه الله، وعن موتى المسلمين. تطبيق مجاني بالكامل، بلا إعلانات، وغير ربحي، وُضع ابتغاء وجه الله تعالى. لا تنسوه من دعائكم.

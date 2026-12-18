@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { backStack } from '../utils/backStack';
 import {
   ArrowRight,
   BookOpen,
@@ -60,6 +61,14 @@ export const HadithBookView: React.FC<HadithBookViewProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [downloadedIds, setDownloadedIds] = useState<HadithBookId[]>([]);
   const [confirmDelete, setConfirmDelete] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!confirmDelete) return;
+    return backStack.register(() => {
+      setConfirmDelete(false);
+      return true;
+    });
+  }, [confirmDelete]);
 
   const [displayMode, setDisplayMode] = useState<'matn' | 'full'>('matn');
   const [searchQuery, setSearchQuery] = useState<string>('');

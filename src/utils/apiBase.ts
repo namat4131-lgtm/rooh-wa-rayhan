@@ -1,13 +1,13 @@
 /**
  * API origin resolver for Web vs Capacitor (Android/iOS native WebView).
  *
- * Inside Capacitor, relative `/api/...` requests hit the local bundled WebView origin
- * (`https://localhost` / `capacitor://localhost`) which has no backend server.
- * We automatically resolve every `/api/...` path to the live production origin
- * `https://turjumanquran-1448.ai.studio/api/...`.
+ * Inside Capacitor, relative `/api/...` requests resolve against VITE_API_ORIGIN when configured.
  */
 
-export const LIVE_API_ORIGIN = 'https://turjumanquran-1448.ai.studio';
+export const LIVE_API_ORIGIN =
+  (typeof import.meta !== 'undefined' &&
+    (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_API_ORIGIN) ||
+  '';
 
 interface CapacitorGlobalLike {
   isNativePlatform?: () => boolean;

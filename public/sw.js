@@ -6,13 +6,14 @@
  * - ذاكرة موثوقة متزامنة (Single-Flight In-Memory Cache) تمنع تكرار فحص SHA-256 وتحمي من التلاعب اللاحق
  */
 
-const SW_VERSION = '13';
+const SW_VERSION = '14';
 const CACHE_PREFIX = 'ruh-wa-rihan-v';
 const FIRST_INSTALL_MARKER = '/__sw_meta__/first-install';
 const VERIFIED_CACHE_SEAL = '/__sw_meta__/precache-verified';
 const ADHAN_AUDIO_CACHE = 'rooh-adhan-audio-v1';
 const ADHAN_SCHEDULE_CACHE = 'rooh-adhan-schedule-v1';
 const ADHAN_SCHEDULE_KEY = '/__sw_meta__/adhan-schedule.json';
+const AZKAR_SCHEDULE_KEY = '/__sw_meta__/azkar-schedule.json';
 const ADHAN_FIRED_KEY = '/__sw_meta__/adhan-fired.json';
 
 const LEGACY_OWNED_CACHES = new Set([
@@ -35,6 +36,7 @@ const STATIC_PRECACHE = [
   '/index.html',
   '/manifest.webmanifest',
   '/icon.svg',
+  '/logo.png',
   '/pwa-192x192.png',
   '/pwa-512x512.png',
   '/apple-touch-icon.png',
@@ -759,8 +761,8 @@ async function showAdhanLockScreenNotification(prayer, cityName) {
 
   const options = {
     body: `وقت الصلاة: ${prayer.time12Ar || ''} · ${cityName || ''}${prayer.voiceName ? ` — ${prayer.voiceName}` : ''}`,
-    icon: '/assets/aistudio/file_0000000017648210b60467c829f100db_a14db709.png',
-    badge: '/pwa-192x192.png',
+    icon: '/logo.png',
+    badge: '/logo.png',
     dir: 'rtl',
     lang: 'ar',
     tag: `rooh-adhan-${prayer.key}`,
@@ -836,6 +838,98 @@ async function evaluateAndScheduleNextAdhan(schedule) {
   }, safeDelay + 250);
 }
 
+// ─── جدولة تنبيهات الأذكار اليومية (الصباح، المساء، النوم) بشعار التطبيق ────
+let scheduledAzkarTimer = null;
+let cachedAzkarSchedule = null;
+
+async function readSavedAzkarSchedule() {
+  if (cachedAzkarSchedule) return cachedAzkarSchedule;
+  try {
+    const cache = await caches.open(ADHAN_SCHEDULE_CACHE);
+    const res = await cache.match(AZKAR_SCHEDULE_KEY);
+    if (!res) return null;
+    cachedAzkarSchedule = await res.json();
+    return cachedAzkarSchedule;
+  } catch {
+    return null;
+  }
+}
+
+async function saveAzkarSchedule(payload) {
+  cachedAzkarSchedule = payload;
+  try {
+    const cache = await caches.open(ADHAN_SCHEDULE_CACHE);
+    await safeCachePut(
+      cache,
+      AZKAR_SCHEDULE_KEY,
+      new Response(JSON.stringify(payload), {
+        headers: { 'Content-Type': 'application/json' }
+      })
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+async function showAzkarReminderNotification(reminder) {
+  const fireId = `azkar_${reminder.key}_${reminder.timestamp}`;
+  if (await hasPrayerAlreadyFired(fireId)) return;
+  await markPrayerFired(fireId);
+
+  const options = {
+    body: reminder.body || 'حان موعد الأذكار المباركة في تطبيق روح وريحان',
+    icon: '/logo.png',
+    badge: '/logo.png',
+    dir: 'rtl',
+    lang: 'ar',
+    tag: `rooh-azkar-${reminder.key}`,
+    renotify: true,
+    requireInteraction: false,
+    vibrate: [250, 120, 250],
+    data: {
+      url: reminder.url || `/?open_azkar=${reminder.key}`,
+      openAzkar: reminder.key
+    }
+  };
+
+  await self.registration.showNotification(reminder.title || 'روح وريحان', options);
+}
+
+async function evaluateAndScheduleNextAzkar(schedule) {
+  if (scheduledAzkarTimer) {
+    clearTimeout(scheduledAzkarTimer);
+    scheduledAzkarTimer = null;
+  }
+
+  if (!schedule || !Array.isArray(schedule.reminders)) {
+    return;
+  }
+
+  const now = Date.now();
+  const enabledReminders = schedule.reminders
+    .filter((r) => r && r.enabled && typeof r.timestamp === 'number')
+    .sort((a, b) => a.timestamp - b.timestamp);
+
+  // إطلاق أي تذكير دخل موعده خلال آخر دقيقتين ولم يُطلق بعد
+  for (const reminder of enabledReminders) {
+    const diff = now - reminder.timestamp;
+    if (diff >= 0 && diff <= 120 * 1000) {
+      await showAzkarReminderNotification(reminder);
+    }
+  }
+
+  const nextReminder = enabledReminders.find((r) => r.timestamp > now);
+  if (!nextReminder) return;
+
+  const safeDelay = Math.min(nextReminder.timestamp - now, 6 * 60 * 60 * 1000);
+  scheduledAzkarTimer = setTimeout(() => {
+    void (async () => {
+      const latest = await readSavedAzkarSchedule();
+      await evaluateAndScheduleNextAzkar(latest);
+    })();
+  }, safeDelay + 250);
+}
+
 self.addEventListener('message', (event) => {
   const data = event.data;
   if (!data || typeof data !== 'object') return;
@@ -845,6 +939,13 @@ self.addEventListener('message', (event) => {
       (async () => {
         await saveAdhanSchedule(data.payload);
         await evaluateAndScheduleNextAdhan(data.payload);
+      })()
+    );
+  } else if (data.type === 'SCHEDULE_AZKAR_REMINDERS' && data.payload) {
+    event.waitUntil(
+      (async () => {
+        await saveAzkarSchedule(data.payload);
+        await evaluateAndScheduleNextAzkar(data.payload);
       })()
     );
   } else if (data.type === 'CLEAR_ADHAN_NOTIFICATIONS') {
@@ -864,8 +965,12 @@ self.addEventListener('periodicsync', (event) => {
   if (event.tag === 'rooh-adhan-check') {
     event.waitUntil(
       (async () => {
-        const schedule = await readSavedAdhanSchedule();
-        await evaluateAndScheduleNextAdhan(schedule);
+        const [adhanSchedule, azkarSchedule] = await Promise.all([
+          readSavedAdhanSchedule(),
+          readSavedAzkarSchedule()
+        ]);
+        await evaluateAndScheduleNextAdhan(adhanSchedule);
+        await evaluateAndScheduleNextAzkar(azkarSchedule);
       })()
     );
   }
@@ -873,7 +978,7 @@ self.addEventListener('periodicsync', (event) => {
 
 self.addEventListener('push', (event) => {
   let data = {
-    title: 'روح وريحان: تذكير الأذكار 🔔',
+    title: 'روح وريحان: تذكير الأذكار',
     body: 'حان الآن موعد الأذكار المباركة',
     url: '/'
   };
@@ -888,8 +993,8 @@ self.addEventListener('push', (event) => {
 
   const options = {
     body: data.body,
-    icon: '/assets/aistudio/file_0000000017648210b60467c829f100db_a14db709.png',
-    badge: '/pwa-192x192.png',
+    icon: '/logo.png',
+    badge: '/logo.png',
     dir: 'rtl',
     lang: 'ar',
     tag: 'azkar-push-notification',
@@ -928,6 +1033,11 @@ self.addEventListener('notificationclick', (event) => {
               prayerKey: notifData.prayerKey,
               prayerName: notifData.prayerName,
               time12Ar: notifData.time12Ar || ''
+            });
+          } else if (notifData.openAzkar) {
+            client.postMessage({
+              type: 'OPEN_AZKAR_CATEGORY',
+              category: notifData.openAzkar
             });
           }
           return client.focus();

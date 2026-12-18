@@ -337,7 +337,7 @@ body {
   font-display: swap;
 }
 
-/* خط مصحف المدينة النبوية بالرسم العثماني (مجمع الملك فهد — ترجمان القرآن) */
+/* خط مصحف المدينة النبوية بالرسم العثماني (مجمع الملك فهد — روح وريحان) */
 .font-quran {
   font-family: 'UthmanicHafs', 'Amiri Quran', 'Scheherazade New', 'Amiri', serif;
   font-feature-settings: "kern" 1, "liga" 1, "clig" 1, "calt" 1, "ccmp" 1, "mark" 1, "mkmk" 1;

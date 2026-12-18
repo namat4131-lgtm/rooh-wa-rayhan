@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Volume2, Square, Play, MapPin, Clock, BellRing } from 'lucide-react';
 
-const APP_LOGO_SRC = '/assets/aistudio/file_0000000017648210b60467c829f100db_a14db709.png';
+const APP_LOGO_SRC = '/logo.png';
 
 export interface FullScreenAdhanOverlayProps {
   prayerName: string;

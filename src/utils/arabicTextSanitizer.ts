@@ -1,5 +1,5 @@
 /**
- * Global Arabic & Islamic Text Sanitizer for «ترجمان القرآن»
+ * Global Arabic & Islamic Text Sanitizer for «روح وريحان»
  *
  * Removes extraneous decorative circles (◉, ◎, ●, ○, ◌, ◍, ◯, ⚪, ⚫, ⦁, ⦿, ⦾, •, etc.),
  * geometric dingbats, HTML entities/tags, and orphan combining marks that cause dotted/filled

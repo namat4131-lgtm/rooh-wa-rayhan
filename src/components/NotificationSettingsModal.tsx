@@ -1,404 +1,419 @@
 import React, { useState, useEffect } from 'react';
+import { Bell, BellOff, X, Volume2, Sunrise, Sunset, MoonStar, CheckCircle2 } from 'lucide-react';
 import {
-  Bell,
-  BellOff,
-  BellRing,
-  Sun,
-  Moon,
-  Clock,
-  Volume2,
-  VolumeX,
-  X,
-  Check,
-  AlertCircle,
-  Send,
-  ShieldCheck
-} from 'lucide-react';
-import {
-  AzkarNotificationSettings,
-  getNotificationSettings,
-  saveNotificationSettings,
-  requestNotificationPermission,
-  getNotificationPermission,
-  isNotificationSupported,
-  sendTestNotification,
-  playSpiritualChime
-} from '../utils/notificationService';
-import { toArabicDigits } from '../utils/arabicNumbers';
+  AppNotificationPrefs,
+  APP_NOTIFICATION_ICON,
+  getBrowserNotificationPermission,
+  requestAppNotificationPermissionOnce,
+} from '../utils/notificationSettings';
+
+interface NotificationPermissionBannerProps {
+  prefs: AppNotificationPrefs;
+  onUpdatePrefs: (next: AppNotificationPrefs) => void;
+}
+
+/**
+ * بطاقة طلب إذن التنبيهات مرة واحدة فقط برسالة واضحة وهادئة
+ */
+export const NotificationPermissionBanner: React.FC<NotificationPermissionBannerProps> = ({
+  prefs,
+  onUpdatePrefs,
+}) => {
+  const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(() =>
+    getBrowserNotificationPermission()
+  );
+
+  if (permission !== 'default' || prefs.permissionAskedOnce) {
+    return null;
+  }
+
+  const handleAllow = async () => {
+    const res = await requestAppNotificationPermissionOnce();
+    setPermission(res);
+    onUpdatePrefs({ ...prefs, permissionAskedOnce: true });
+  };
+
+  const handleDismiss = () => {
+    onUpdatePrefs({ ...prefs, permissionAskedOnce: true });
+  };
+
+  return (
+    <section
+      aria-label="طلب إذن التنبيهات"
+      data-testid="notification-permission-banner"
+      className="rounded-[24px] border p-4 sm:p-5 space-y-3 shadow-[0_8px_24px_-16px_rgba(20,30,22,0.12)] animate-fade-in"
+      style={{
+        backgroundColor: 'var(--theme-surface-alt)',
+        borderColor: 'var(--theme-border)',
+      }}
+    >
+      <div className="flex items-start gap-3">
+        <div
+          className="w-11 h-11 rounded-full overflow-hidden border shrink-0"
+          style={{
+            borderColor: 'var(--theme-accent)',
+            backgroundColor: 'var(--theme-surface)',
+          }}
+        >
+          <img
+            src={APP_NOTIFICATION_ICON}
+            alt="شعار روح وريحان"
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover scale-[1.06]"
+          />
+        </div>
+        <div className="min-w-0 flex-1 space-y-1">
+          <h2
+            className="text-sm sm:text-[15px] font-extrabold leading-snug"
+            style={{ color: 'var(--theme-text-heading)' }}
+          >
+            تفعيل تنبيهات الأذان والأذكار
+          </h2>
+          <p
+            className="text-xs sm:text-[13px] leading-relaxed"
+            style={{ color: 'var(--theme-text-muted)' }}
+          >
+            اسمح بالتنبيهات ليذكّرك التطبيق بدخول وقت الصلاة بالأذان المختار، وبمواعيد أذكار الصباح والمساء والنوم في الخلفية. يمكنك التحكم في كل تنبيه أو إيقافه في أي وقت.
+          </p>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2.5 pt-0.5">
+        <button
+          type="button"
+          data-testid="allow-notifications-btn"
+          onClick={() => void handleAllow()}
+          className="flex-1 min-h-[44px] px-4 rounded-2xl text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer rwr-focus active:scale-[0.99]"
+          style={{
+            backgroundColor: 'var(--theme-primary)',
+            color: '#FFFFFF',
+          }}
+        >
+          <Bell className="w-4 h-4" />
+          <span>تفعيل التنبيهات</span>
+        </button>
+        <button
+          type="button"
+          data-testid="dismiss-notifications-btn"
+          onClick={handleDismiss}
+          className="min-h-[44px] px-4 rounded-2xl border text-xs sm:text-sm font-bold cursor-pointer rwr-focus"
+          style={{
+            backgroundColor: 'var(--theme-surface)',
+            borderColor: 'var(--theme-border)',
+            color: 'var(--theme-text-muted)',
+          }}
+        >
+          لاحقاً
+        </button>
+      </div>
+    </section>
+  );
+};
 
 interface NotificationSettingsModalProps {
   isOpen: boolean;
+  prefs: AppNotificationPrefs;
+  onUpdatePrefs: (next: AppNotificationPrefs) => void;
   onClose: () => void;
 }
 
 export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps> = ({
   isOpen,
+  prefs,
+  onUpdatePrefs,
   onClose,
 }) => {
-  const [settings, setSettings] = useState<AzkarNotificationSettings>(getNotificationSettings());
-  const [permission, setPermission] = useState<NotificationPermission>(getNotificationPermission());
-  const [isTesting, setIsTesting] = useState<boolean>(false);
-  const [testSuccess, setTestSuccess] = useState<boolean>(false);
-  const [savedSuccess, setSavedSuccess] = useState<boolean>(false);
+  const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(() =>
+    getBrowserNotificationPermission()
+  );
 
   useEffect(() => {
     if (isOpen) {
-      setSettings(getNotificationSettings());
-      setPermission(getNotificationPermission());
-      setTestSuccess(false);
-      setSavedSuccess(false);
+      setPermission(getBrowserNotificationPermission());
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
-  const supported = isNotificationSupported();
-
   const handleRequestPermission = async () => {
-    const granted = await requestNotificationPermission();
-    setPermission(getNotificationPermission());
-    if (granted) {
-      const updated = saveNotificationSettings({ enabled: true });
-      setSettings(updated);
-    }
+    const res = await requestAppNotificationPermissionOnce();
+    setPermission(res);
+    onUpdatePrefs({ ...prefs, permissionAskedOnce: true });
   };
 
-  const handleToggleMaster = async (enabled: boolean) => {
-    if (enabled && permission !== 'granted') {
-      const granted = await requestNotificationPermission();
-      setPermission(getNotificationPermission());
-      if (!granted) return;
-    }
-    const updated = saveNotificationSettings({ enabled });
-    setSettings(updated);
-    showSavedFeedback();
+  const toggleField = (
+    field: 'prayerAdhan' | 'morningAzkar' | 'eveningAzkar' | 'sleepAzkar'
+  ) => {
+    onUpdatePrefs({
+      ...prefs,
+      [field]: !prefs[field],
+    });
   };
 
-  const handleUpdate = (partial: Partial<AzkarNotificationSettings>) => {
-    const updated = saveNotificationSettings(partial);
-    setSettings(updated);
-    showSavedFeedback();
+  const updateTime = (field: 'morningTime' | 'eveningTime' | 'sleepTime', value: string) => {
+    onUpdatePrefs({
+      ...prefs,
+      [field]: value,
+    });
   };
 
-  const showSavedFeedback = () => {
-    setSavedSuccess(true);
-    setTimeout(() => setSavedSuccess(false), 2000);
-  };
-
-  const handleTestNotification = async () => {
-    setIsTesting(true);
-    setTestSuccess(false);
-    const success = await sendTestNotification();
-    setIsTesting(false);
-    if (success) {
-      setTestSuccess(true);
-      setTimeout(() => setTestSuccess(false), 4000);
-    }
-  };
+  const rows: {
+    key: 'prayerAdhan' | 'morningAzkar' | 'eveningAzkar' | 'sleepAzkar';
+    label: string;
+    subtitle: string;
+    Icon: React.FC<{ className?: string }>;
+    timeField?: 'morningTime' | 'eveningTime' | 'sleepTime';
+  }[] = [
+    {
+      key: 'prayerAdhan',
+      label: 'تنبيه الأذان عند دخول وقت الصلاة',
+      subtitle: 'تشغيل الأذان المختار وتنبيه شاشة القفل للصلوات الخمس',
+      Icon: Volume2,
+    },
+    {
+      key: 'morningAzkar',
+      label: 'حان موعد أذكار الصباح',
+      subtitle: 'تذكير يومي يفتح قسم أذكار الصباح مباشرة',
+      Icon: Sunrise,
+      timeField: 'morningTime',
+    },
+    {
+      key: 'eveningAzkar',
+      label: 'حان موعد أذكار المساء',
+      subtitle: 'تذكير يومي يفتح قسم أذكار المساء مباشرة',
+      Icon: Sunset,
+      timeField: 'eveningTime',
+    },
+    {
+      key: 'sleepAzkar',
+      label: 'حان موعد أذكار النوم',
+      subtitle: 'تذكير مسائي يفتح قسم أذكار النوم مباشرة',
+      Icon: MoonStar,
+      timeField: 'sleepTime',
+    },
+  ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#0F2E26]/45 dark:bg-black/70 backdrop-blur-sm animate-fade-in select-none">
+    <div
+      dir="rtl"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/45 backdrop-blur-[2px] animate-fade-in"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="notif-settings-title"
+      data-testid="notification-settings-modal"
+    >
       <div
-        className="relative w-full max-w-lg max-h-[92vh] bg-[#FFFDF8] dark:bg-[#142621] border border-[#D8D1C0] dark:border-[#243B34] rounded-3xl shadow-2xl flex flex-col overflow-hidden text-[#1C1B18] dark:text-[#F6F2E9]"
+        className="w-full sm:max-w-md max-h-[88vh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] border p-5 sm:p-6 space-y-4 shadow-2xl"
+        style={{
+          backgroundColor: 'var(--theme-surface)',
+          borderColor: 'var(--theme-border)',
+          color: 'var(--theme-text)',
+        }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* رأس النافذة */}
-        <div className="px-4 py-3 bg-[#FAF7F0] dark:bg-[#10201C] border-b border-[#D8D1C0] dark:border-[#243B34] flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-2xl bg-[#059669]/12 dark:bg-[#059669]/20 border border-[#D8D1C0] dark:border-[#243B34] flex items-center justify-center text-[#0D9488] dark:text-[#14B8A6] font-bold shadow-xs">
-              <BellRing className="w-5 h-5" />
+            <div
+              className="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0"
+              style={{
+                backgroundColor: 'var(--theme-primary-soft)',
+                borderColor: 'var(--theme-border)',
+                color: 'var(--theme-primary)',
+              }}
+            >
+              <Bell className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-bold text-[#0F2E26] dark:text-[#F6F2E9] font-surah-title text-base">
-                تنبيهات أذكار الصباح والمساء
-              </h3>
-              <p className="text-[11px] text-[#545149] dark:text-[#B8B3A6]">
-                إشعارات هاتفية (Push Notifications) تذكرك بالأوراد في أوقاتها
+              <h2
+                id="notif-settings-title"
+                className="font-surah-title font-bold text-xl leading-snug"
+                style={{ color: 'var(--theme-text-heading)' }}
+              >
+                إعدادات التنبيهات
+              </h2>
+              <p className="text-[11.5px]" style={{ color: 'var(--theme-text-muted)' }}>
+                تحكم في تنبيهات الأذان والأذكار بالخلفية
               </p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 text-[#545149] dark:text-[#B8B3A6] hover:text-[#0F2E26] dark:hover:text-[#F6F2E9] rounded-xl bg-[#F6F2E9] dark:bg-[#142621] hover:bg-[#FAF7F0] dark:hover:bg-[#1B332C] border border-[#D8D1C0] dark:border-[#243B34] transition"
+            aria-label="إغلاق إعدادات التنبيهات"
+            className="w-10 h-10 rounded-2xl border flex items-center justify-center cursor-pointer rwr-focus"
+            style={{
+              backgroundColor: 'var(--theme-surface-alt)',
+              borderColor: 'var(--theme-border)',
+              color: 'var(--theme-text-muted)',
+            }}
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* محتوى الإعدادات */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          
-          {/* 1. حالة الإذن العام للإشعارات */}
-          {!supported ? (
-            <div className="p-3 rounded-2xl bg-[#FAF7F0] dark:bg-[#10201C] border border-[#C59B27]/50 dark:border-[#D4AF47]/40 text-xs text-[#1C1B18] dark:text-[#F6F2E9] flex items-center gap-2">
-              <AlertCircle className="w-5 h-5 text-[#C59B27] dark:text-[#D4AF47] shrink-0" />
-              <span>متصفحك الحالي لا يدعم إشعارات الويب أو تعمل في بيئة مقيدة.</span>
-            </div>
-          ) : permission !== 'granted' ? (
-            <div className="p-3.5 rounded-2xl bg-[#FAF7F0] dark:bg-[#10201C] border border-[#C59B27]/60 dark:border-[#D4AF47]/50 space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-xs font-bold text-[#0F2E26] dark:text-[#F6F2E9]">
-                  <Bell className="w-4 h-4 text-[#C59B27] dark:text-[#D4AF47]" />
-                  <span>تفعيل إذن الإشعارات مطلوب</span>
-                </div>
-                <span className="text-[10px] bg-[#C59B27]/15 text-[#C59B27] dark:text-[#D4AF47] px-2 py-0.5 rounded-full border border-[#C59B27]/40 font-semibold">
-                  غير مفعّل
-                </span>
-              </div>
-              <p className="text-[11px] text-[#545149] dark:text-[#B8B3A6] leading-relaxed">
-                لكي يرسل التطبيق تذكيراً بأذكار الصباح والمساء على هاتفك، يرجى الضغط على زر التفعيل والسماح بالإشعارات.
+        {/* حالة إذن المتصفح */}
+        <div
+          className="rounded-2xl border p-3.5 flex items-center justify-between gap-3"
+          style={{
+            backgroundColor: 'var(--theme-surface-alt)',
+            borderColor: 'var(--theme-border)',
+          }}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            {permission === 'granted' ? (
+              <CheckCircle2
+                className="w-5 h-5 shrink-0"
+                style={{ color: 'var(--theme-primary)' }}
+              />
+            ) : (
+              <BellOff
+                className="w-5 h-5 shrink-0"
+                style={{ color: 'var(--theme-accent-strong)' }}
+              />
+            )}
+            <div className="text-xs leading-relaxed">
+              <p className="font-extrabold" style={{ color: 'var(--theme-text-heading)' }}>
+                {permission === 'granted'
+                  ? 'إذن التنبيهات مفعّل'
+                  : permission === 'denied'
+                    ? 'إذن التنبيهات مرفوض في المتصفح'
+                    : permission === 'unsupported'
+                      ? 'المتصفح الحالي لا يدعم التنبيهات'
+                      : 'إذن التنبيهات غير مفعّل بعد'}
               </p>
-              <button
-                onClick={handleRequestPermission}
-                className="w-full py-2.5 rounded-xl bg-[#059669] hover:bg-[#047857] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm active:scale-95 transition"
-              >
-                <ShieldCheck className="w-4 h-4" />
-                <span>السماح بالإشعارات الآن</span>
-              </button>
-            </div>
-          ) : (
-            /* الإذن ممنوح ومفعل */
-            <div className="p-3 rounded-2xl bg-[#FAF7F0] dark:bg-[#10201C] border border-[#059669]/40 dark:border-[#059669]/50 flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#059669] animate-pulse" />
-                <span className="font-bold text-[#0F2E26] dark:text-[#F6F2E9]">
-                  إذن الإشعارات مفعّل في المتصفح بنجاح
-                </span>
-              </div>
-
-              {/* زر التبديل الرئيسي */}
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={settings.enabled}
-                  onChange={(e) => handleToggleMaster(e.target.checked)}
-                  className="sr-only peer"
-                />
-                <div className="w-11 h-6 bg-[#D8D1C0] dark:bg-[#243B34] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:right-[2px] after:bg-white after:border-[#D8D1C0] after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#059669]"></div>
-              </label>
-            </div>
-          )}
-
-          {/* 2. قسم أذكار الصباح */}
-          <div className="p-3.5 rounded-2xl bg-[#FAF7F0] dark:bg-[#10201C] border border-[#D8D1C0] dark:border-[#243B34] space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-[#D8D1C0] dark:border-[#243B34]">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-xl bg-[#C59B27]/12 dark:bg-[#D4AF47]/15 text-[#C59B27] dark:text-[#D4AF47] flex items-center justify-center border border-[#C59B27]/35">
-                  <Sun className="w-4 h-4" />
-                </div>
-                <div>
-                  <h4 className="font-bold text-[#0F2E26] dark:text-[#F6F2E9] text-xs sm:text-sm font-surah-title">
-                    تنبيه أذكار الصباح
-                  </h4>
-                  <p className="text-[10px] text-[#545149] dark:text-[#B8B3A6]">
-                    يبدأ بعد الفجر وحتى شروق الشمس
-                  </p>
-                </div>
-              </div>
-
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={settings.morningEnabled}
-                  onChange={(e) => handleUpdate({ morningEnabled: e.target.checked })}
-                  disabled={!settings.enabled}
-                  className="sr-only peer"
-                />
-                <div className="w-9 h-5 bg-[#D8D1C0] dark:bg-[#243B34] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:right-[2px] after:bg-white after:border-[#D8D1C0] after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#059669] disabled:opacity-40"></div>
-              </label>
-            </div>
-
-            {/* تحديد وقت أذكار الصباح */}
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-[#545149] dark:text-[#B8B3A6] flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-[#0D9488] dark:text-[#14B8A6]" />
-                <span>وقت التنبيه:</span>
-              </span>
-
-              <input
-                type="time"
-                value={settings.morningTime}
-                onChange={(e) => handleUpdate({ morningTime: e.target.value })}
-                disabled={!settings.morningEnabled || !settings.enabled}
-                className="bg-[#FFFDF8] dark:bg-[#142621] border border-[#D8D1C0] dark:border-[#243B34] rounded-xl px-2.5 py-1 text-sm text-[#0F2E26] dark:text-[#F6F2E9] font-mono font-bold focus:outline-hidden focus:border-[#059669] disabled:opacity-40"
-              />
-            </div>
-
-            {/* أوقات سريعة مقترحة */}
-            <div className="flex items-center gap-1.5 overflow-x-auto text-[11px] no-scrollbar pt-1">
-              <span className="text-[10px] text-[#545149] dark:text-[#B8B3A6] shrink-0">أوقات مقترحة:</span>
-              {['05:30', '06:00', '06:30', '07:00'].map((t) => (
-                <button
-                  key={t}
-                  onClick={() => handleUpdate({ morningTime: t })}
-                  disabled={!settings.morningEnabled || !settings.enabled}
-                  className={`px-2 py-0.5 rounded-lg border text-xs font-mono transition ${
-                    settings.morningTime === t
-                      ? 'bg-[#059669] text-white font-bold border-[#059669]'
-                      : 'bg-[#FFFDF8] dark:bg-[#142621] text-[#1C1B18] dark:text-[#F6F2E9] border-[#D8D1C0] dark:border-[#243B34] hover:border-[#C59B27]'
-                  }`}
-                >
-                  {toArabicDigits(t)}
-                </button>
-              ))}
-            </div>
-
-            {/* معاينة نص إشعار الصباح */}
-            <div className="p-2.5 rounded-xl bg-[#FFFDF8] dark:bg-[#142621] border border-[#D8D1C0] dark:border-[#243B34] text-[11px] text-[#545149] dark:text-[#B8B3A6] leading-relaxed font-surah-title">
-              <span className="text-[#C59B27] dark:text-[#D4AF47] font-bold">نموذج الإشعار: </span>
-              "أصبَحْنا وأصبَحَ المُلْكُ للهِ، والحمدُ للهِ.. حان وقت أذكار الصباح لتحفظك يومك المبارك."
-            </div>
-          </div>
-
-          {/* 3. قسم أذكار المساء */}
-          <div className="p-3.5 rounded-2xl bg-[#FAF7F0] dark:bg-[#10201C] border border-[#D8D1C0] dark:border-[#243B34] space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-[#D8D1C0] dark:border-[#243B34]">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-xl bg-[#0D9488]/12 dark:bg-[#14B8A6]/15 text-[#0D9488] dark:text-[#14B8A6] flex items-center justify-center border border-[#0D9488]/30">
-                  <Moon className="w-4 h-4" />
-                </div>
-                <div>
-                  <h4 className="font-bold text-[#0F2E26] dark:text-[#F6F2E9] text-xs sm:text-sm font-surah-title">
-                    تنبيه أذكار المساء
-                  </h4>
-                  <p className="text-[10px] text-[#545149] dark:text-[#B8B3A6]">
-                    يبدأ بعد العصر وحتى غروب الشمس
-                  </p>
-                </div>
-              </div>
-
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={settings.eveningEnabled}
-                  onChange={(e) => handleUpdate({ eveningEnabled: e.target.checked })}
-                  disabled={!settings.enabled}
-                  className="sr-only peer"
-                />
-                <div className="w-9 h-5 bg-[#D8D1C0] dark:bg-[#243B34] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:right-[2px] after:bg-white after:border-[#D8D1C0] after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#059669] disabled:opacity-40"></div>
-              </label>
-            </div>
-
-            {/* تحديد وقت أذكار المساء */}
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-[#545149] dark:text-[#B8B3A6] flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-[#0D9488] dark:text-[#14B8A6]" />
-                <span>وقت التنبيه:</span>
-              </span>
-
-              <input
-                type="time"
-                value={settings.eveningTime}
-                onChange={(e) => handleUpdate({ eveningTime: e.target.value })}
-                disabled={!settings.eveningEnabled || !settings.enabled}
-                className="bg-[#FFFDF8] dark:bg-[#142621] border border-[#D8D1C0] dark:border-[#243B34] rounded-xl px-2.5 py-1 text-sm text-[#0F2E26] dark:text-[#F6F2E9] font-mono font-bold focus:outline-hidden focus:border-[#059669] disabled:opacity-40"
-              />
-            </div>
-
-            {/* أوقات سريعة مقترحة للمساء */}
-            <div className="flex items-center gap-1.5 overflow-x-auto text-[11px] no-scrollbar pt-1">
-              <span className="text-[10px] text-[#545149] dark:text-[#B8B3A6] shrink-0">أوقات مقترحة:</span>
-              {['16:30', '17:00', '17:30', '18:00'].map((t) => (
-                <button
-                  key={t}
-                  onClick={() => handleUpdate({ eveningTime: t })}
-                  disabled={!settings.eveningEnabled || !settings.enabled}
-                  className={`px-2 py-0.5 rounded-lg border text-xs font-mono transition ${
-                    settings.eveningTime === t
-                      ? 'bg-[#059669] text-white font-bold border-[#059669]'
-                      : 'bg-[#FFFDF8] dark:bg-[#142621] text-[#1C1B18] dark:text-[#F6F2E9] border-[#D8D1C0] dark:border-[#243B34] hover:border-[#C59B27]'
-                  }`}
-                >
-                  {toArabicDigits(t)}
-                </button>
-              ))}
-            </div>
-
-            {/* معاينة نص إشعار المساء */}
-            <div className="p-2.5 rounded-xl bg-[#FFFDF8] dark:bg-[#142621] border border-[#D8D1C0] dark:border-[#243B34] text-[11px] text-[#545149] dark:text-[#B8B3A6] leading-relaxed font-surah-title">
-              <span className="text-[#C59B27] dark:text-[#D4AF47] font-bold">نموذج الإشعار: </span>
-              "أمْسَيْنا وأمْسَى المُلْكُ للهِ، والحمدُ للهِ.. حان وقت أذكار المساء لتحصين نفسك وأهلك."
-            </div>
-          </div>
-
-          {/* 4. خيار صوت التنبيه */}
-          <div className="p-3 rounded-2xl bg-[#FAF7F0] dark:bg-[#10201C] border border-[#D8D1C0] dark:border-[#243B34] flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs">
-              {settings.soundEnabled ? (
-                <Volume2 className="w-4 h-4 text-[#0D9488] dark:text-[#14B8A6]" />
-              ) : (
-                <VolumeX className="w-4 h-4 text-[#545149] dark:text-[#B8B3A6]" />
+              {permission === 'denied' && (
+                <p style={{ color: 'var(--theme-text-muted)' }}>
+                  يمكنك تفعيله من إعدادات الموقع في المتصفح ثم إعادة فتح التطبيق.
+                </p>
               )}
-              <div>
-                <div className="font-bold text-[#0F2E26] dark:text-[#F6F2E9]">نغمة التنبيه الروحانية</div>
-                <div className="text-[10px] text-[#545149] dark:text-[#B8B3A6]">عزف نغمات هادئة عند صدور الإشعار</div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={playSpiritualChime}
-                className="px-2.5 py-1 rounded-lg bg-[#FFFDF8] dark:bg-[#142621] hover:bg-[#F6F2E9] dark:hover:bg-[#1B332C] border border-[#D8D1C0] dark:border-[#243B34] text-[10px] text-[#0F2E26] dark:text-[#D4AF47] font-semibold transition"
-                title="سماع نغمة التنبيه"
-              >
-                تجربة الصوت
-              </button>
-
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={settings.soundEnabled}
-                  onChange={(e) => handleUpdate({ soundEnabled: e.target.checked })}
-                  className="sr-only peer"
-                />
-                <div className="w-9 h-5 bg-[#D8D1C0] dark:bg-[#243B34] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:right-[2px] after:bg-white after:border-[#D8D1C0] after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#059669]"></div>
-              </label>
             </div>
           </div>
 
-          {/* 5. زر تجربة إرسال إشعار فوري على الهاتف أو الجهاز */}
-          <div className="pt-1">
+          {permission === 'default' && (
             <button
-              onClick={handleTestNotification}
-              disabled={isTesting}
-              className="w-full py-2.5 rounded-2xl bg-[#FAF7F0] dark:bg-[#10201C] hover:bg-[#F6F2E9] dark:hover:bg-[#1B332C] border border-[#C59B27]/55 dark:border-[#D4AF47]/45 text-[#0F2E26] dark:text-[#D4AF47] font-bold text-xs flex items-center justify-center gap-2 transition active:scale-95 shadow-xs disabled:opacity-50"
+              type="button"
+              onClick={() => void handleRequestPermission()}
+              className="min-h-[38px] px-3.5 rounded-xl text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer"
+              style={{
+                backgroundColor: 'var(--theme-primary)',
+                color: '#FFFFFF',
+              }}
             >
-              <Send className="w-4 h-4 text-[#0D9488] dark:text-[#14B8A6]" />
-              <span>{isTesting ? 'جاري إرسال الإشعار التجريبي...' : 'إرسال إشعار تجريبي الآن للتأكد'}</span>
+              تفعيل الإذن
             </button>
-          </div>
-
-          {testSuccess && (
-            <div className="p-2.5 rounded-xl bg-[#059669]/10 dark:bg-[#059669]/20 border border-[#059669]/40 text-xs text-[#0F2E26] dark:text-[#F6F2E9] flex items-center gap-2 animate-fade-in">
-              <Check className="w-4 h-4 text-[#059669] dark:text-[#14B8A6] shrink-0" />
-              <span>تم إرسال الإشعار التجريبي بنجاح! راجع شريط إشعارات جهازك.</span>
-            </div>
           )}
-
-          {savedSuccess && (
-            <div className="p-2 rounded-xl bg-[#C59B27]/12 dark:bg-[#D4AF47]/15 border border-[#C59B27]/40 text-[11px] text-[#0F2E26] dark:text-[#D4AF47] text-center animate-fade-in font-semibold">
-              تم حفظ إعدادات التنبيهات تلقائياً ✓
-            </div>
-          )}
-
         </div>
 
-        {/* شريط الإغلاق والحفظ */}
-        <div className="p-3 bg-[#FAF7F0] dark:bg-[#10201C] border-t border-[#D8D1C0] dark:border-[#243B34] flex items-center justify-between">
-          <span className="text-[11px] text-[#545149] dark:text-[#B8B3A6] flex items-center gap-1 font-semibold">
-            <Clock className="w-3.5 h-3.5 text-[#0D9488] dark:text-[#14B8A6]" />
-            <span>التطبيق يحفظ أوقاتك المحددة تلقائياً</span>
-          </span>
+        {/* قائمة التنبيهات الأربعة */}
+        <div className="space-y-2.5">
+          {rows.map(({ key, label, subtitle, Icon, timeField }) => {
+            const enabled = prefs[key];
+            return (
+              <div
+                key={key}
+                className="rounded-2xl border p-3.5 space-y-2.5 transition-colors"
+                style={{
+                  backgroundColor: enabled ? 'var(--theme-reading-bg)' : 'var(--theme-surface-alt)',
+                  borderColor: enabled ? 'var(--theme-primary)' : 'var(--theme-border)',
+                }}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <div
+                      className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 mt-0.5"
+                      style={{
+                        backgroundColor: enabled
+                          ? 'var(--theme-primary-soft)'
+                          : 'var(--theme-surface)',
+                        borderColor: 'var(--theme-border)',
+                        color: enabled ? 'var(--theme-primary)' : 'var(--theme-text-muted)',
+                      }}
+                    >
+                      <Icon className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p
+                        className="text-xs sm:text-sm font-extrabold leading-snug"
+                        style={{ color: 'var(--theme-text-heading)' }}
+                      >
+                        {label}
+                      </p>
+                      <p
+                        className="text-[11px] leading-relaxed mt-0.5"
+                        style={{ color: 'var(--theme-text-muted)' }}
+                      >
+                        {subtitle}
+                      </p>
+                    </div>
+                  </div>
 
-          <button
-            onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-[#059669] hover:bg-[#047857] text-white font-bold text-xs active:scale-95 transition shadow-xs"
-          >
-            إتمام وإغلاق
-          </button>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={enabled}
+                    aria-label={label}
+                    data-testid={`notif-toggle-${key}`}
+                    onClick={() => toggleField(key)}
+                    className="w-12 h-7 rounded-full p-0.5 transition-colors shrink-0 cursor-pointer rwr-focus flex items-center"
+                    style={{
+                      backgroundColor: enabled ? 'var(--theme-primary)' : 'var(--theme-border)',
+                      justifyContent: enabled ? 'flex-start' : 'flex-end',
+                    }}
+                  >
+                    <span className="w-6 h-6 rounded-full bg-white shadow-sm block" />
+                  </button>
+                </div>
+
+                {timeField && enabled && (
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t text-xs" style={{ borderColor: 'var(--theme-border)' }}>
+                    <label
+                      htmlFor={`time-${timeField}`}
+                      className="font-bold"
+                      style={{ color: 'var(--theme-text-muted)' }}
+                    >
+                      وقت التنبيه اليومي:
+                    </label>
+                    <input
+                      id={`time-${timeField}`}
+                      type="time"
+                      value={prefs[timeField]}
+                      onChange={(e) => updateTime(timeField, e.target.value)}
+                      className="min-h-[36px] px-2.5 rounded-xl border text-xs font-bold tabular-nums rwr-focus"
+                      style={{
+                        backgroundColor: 'var(--theme-surface)',
+                        borderColor: 'var(--theme-border)',
+                        color: 'var(--theme-text-heading)',
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-full min-h-[46px] rounded-2xl text-sm font-extrabold cursor-pointer rwr-focus"
+          style={{
+            backgroundColor: 'var(--theme-primary)',
+            color: '#FFFFFF',
+          }}
+        >
+          حفظ وإغلاق
+        </button>
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 /**
- * محرك الصوت الموحد لتطبيق «ترجمان القرآن» (Unified Streaming Audio Engine)
+ * محرك الصوت الموحد لتطبيق «روح وريحان» (Unified Streaming Audio Engine)
  * يدير جميع الأقسام الصوتية بمشغل واحد مستقر (Singleton HTMLAudioElement):
  * 1. القرآن الكريم والمصحف الشريف
  * 2. المكتبة الصوتية لجميع القراء والروايات (245 قارئاً · 300 مصحف ورواية)
@@ -365,7 +365,7 @@ class UnifiedAudioEngine {
       };
 
       const artworkUrl =
-        '/assets/aistudio/file_0000000017648210b60467c829f100db_a14db709.png';
+        '/logo.png';
 
       navigator.mediaSession.metadata = new MediaMetadata({
         title: track.title,

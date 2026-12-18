@@ -57,7 +57,7 @@ export const ROOH_ADHAN_BASE_URL =
   'https://raw.githubusercontent.com/namat4131-lgtm/rooh-wa-rayhan/main/public/audio/adhan';
 
 const ADHAN_AUDIO_CACHE_NAME = 'rooh-adhan-audio-v1';
-const APP_LOGO_ARTWORK = '/assets/aistudio/file_0000000017648210b60467c829f100db_a14db709.png';
+const APP_LOGO_ARTWORK = '/logo.png';
 
 function buildVoice(
   id: string,

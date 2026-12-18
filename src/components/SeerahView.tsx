@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, Share2 } from 'lucide-react';
 import { SEERAH_DATA } from '../data/seerah';
+import { openShareCard } from '../utils/shareCardGenerator';
 
 interface SeerahViewProps {
   onBack: () => void;
@@ -96,18 +97,46 @@ export const SeerahView: React.FC<SeerahViewProps> = ({ onBack }) => {
           className="pb-4 border-b space-y-1.5"
           style={{ borderColor: 'var(--theme-border)' }}
         >
-          <p
-            className="text-xs sm:text-sm font-medium"
-            style={{ color: 'var(--theme-text-muted)' }}
-          >
-            المرحلة {activeIndex + 1} من {SEERAH_DATA.length} · {currentStage.period}
-          </p>
-          <h3
-            className="font-surah-title font-bold text-2xl sm:text-3xl leading-snug"
-            style={{ color: 'var(--theme-text-heading)' }}
-          >
-            {currentStage.title}
-          </h3>
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <p
+                className="text-xs sm:text-sm font-medium"
+                style={{ color: 'var(--theme-text-muted)' }}
+              >
+                المرحلة {activeIndex + 1} من {SEERAH_DATA.length} · {currentStage.period}
+              </p>
+              <h3
+                className="font-surah-title font-bold text-2xl sm:text-3xl leading-snug"
+                style={{ color: 'var(--theme-text-heading)' }}
+              >
+                {currentStage.title}
+              </h3>
+            </div>
+
+            <button
+              type="button"
+              data-testid={`share-seerah-${currentStage.id}`}
+              onClick={() =>
+                openShareCard({
+                  categoryLabel: 'السيرة النبوية',
+                  title: currentStage.title,
+                  text: currentStage.content.join('\n'),
+                  source: `السيرة النبوية · ${currentStage.period}`,
+                  fileName: `seerah_${currentStage.id}`,
+                })
+              }
+              className="min-h-[40px] px-3.5 rounded-xl border inline-flex items-center gap-1.5 text-xs font-extrabold transition-colors cursor-pointer rwr-focus shrink-0"
+              style={{
+                backgroundColor: 'var(--theme-primary-soft)',
+                borderColor: 'var(--theme-primary)',
+                color: 'var(--theme-primary)',
+              }}
+              aria-label={`مشاركة ${currentStage.title}`}
+            >
+              <Share2 className="w-3.5 h-3.5 shrink-0" />
+              <span>مشاركة</span>
+            </button>
+          </div>
           <p
             className="text-sm sm:text-[15px] leading-relaxed pt-1"
             style={{ color: 'var(--theme-text-muted)' }}

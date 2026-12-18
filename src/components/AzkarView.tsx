@@ -1,13 +1,15 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { ArrowRight, Check, RotateCcw } from 'lucide-react';
+import { ArrowRight, Check, RotateCcw, Share2 } from 'lucide-react';
 import { AZKAR_DATA } from '../data/azkar';
 import { DhikrItem } from '../types/quran';
+import { openShareCard } from '../utils/shareCardGenerator';
 
 interface AzkarViewProps {
   onBack: () => void;
+  initialCategory?: AzkarCategoryId;
 }
 
-type AzkarCategoryId = DhikrItem['category'];
+export type AzkarCategoryId = DhikrItem['category'];
 
 const AZKAR_CATEGORIES: { id: AzkarCategoryId; label: string }[] = [
   { id: 'morning', label: 'أذكار الصباح' },
@@ -50,11 +52,19 @@ function saveTodayProgress(counts: Record<string, number>): void {
   }
 }
 
-export const AzkarView: React.FC<AzkarViewProps> = ({ onBack }) => {
-  const [activeCategory, setActiveCategory] = useState<AzkarCategoryId>('morning');
+export const AzkarView: React.FC<AzkarViewProps> = ({ onBack, initialCategory }) => {
+  const [activeCategory, setActiveCategory] = useState<AzkarCategoryId>(
+    initialCategory || 'morning'
+  );
   const [completedCounts, setCompletedCounts] = useState<Record<string, number>>(() =>
     loadTodayProgress()
   );
+
+  useEffect(() => {
+    if (initialCategory) {
+      setActiveCategory(initialCategory);
+    }
+  }, [initialCategory]);
 
   useEffect(() => {
     saveTodayProgress(completedCounts);
@@ -226,7 +236,7 @@ export const AzkarView: React.FC<AzkarViewProps> = ({ onBack }) => {
                 aria-label={`عدّ الذكر (${done} من ${item.count})`}
               >
                 <p
-                  className="font-surah-title text-[19px] sm:text-[21px] leading-[2.05] select-text"
+                  className="font-surah-title text-[19px] sm:text-[21px] leading-[2.05] select-text whitespace-pre-line"
                   style={{
                     color: 'var(--theme-text)',
                     opacity: isCompleted ? 0.78 : 1,
@@ -254,6 +264,33 @@ export const AzkarView: React.FC<AzkarViewProps> = ({ onBack }) => {
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                  <button
+                    type="button"
+                    data-testid={`share-dhikr-${item.id}`}
+                    onClick={() => {
+                      const catLabel =
+                        AZKAR_CATEGORIES.find((c) => c.id === activeCategory)?.label || 'الأذكار';
+                      openShareCard({
+                        categoryLabel: catLabel,
+                        text: item.text,
+                        extraText: item.fadl || undefined,
+                        source: item.source || undefined,
+                        fileName: `azkar_${item.id}`,
+                      });
+                    }}
+                    className="min-h-[42px] px-3 rounded-xl border inline-flex items-center gap-1.5 text-xs font-extrabold transition-colors cursor-pointer rwr-focus shrink-0"
+                    style={{
+                      backgroundColor: 'var(--theme-surface-alt)',
+                      borderColor: 'var(--theme-border)',
+                      color: 'var(--theme-primary)',
+                    }}
+                    title="مشاركة الذكر"
+                    aria-label="مشاركة الذكر"
+                  >
+                    <Share2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>مشاركة</span>
+                  </button>
+
                   {done > 0 && (
                     <button
                       type="button"

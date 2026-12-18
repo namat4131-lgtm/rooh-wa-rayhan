@@ -302,7 +302,7 @@ export const PageActionModal: React.FC<PageActionModalProps> = ({
   const handleCopyLongPressedAyah = async () => {
     if (!longPressedAyah) return;
     try {
-      const ayahFormatted = `﴿ ${longPressedAyah.text} ﴾\n[سورة ${longPressedAyah.surahName} — الآية ${toArabicDigits(longPressedAyah.ayahNumber)} • صفحة ${toArabicDigits(longPressedAyah.page || currentPage)}]\nرَوْحٌ وَرَيْحَانٌ | مصحف المدينة المنورة`;
+      const ayahFormatted = `${longPressedAyah.text.trim()} ﴿${toArabicDigits(longPressedAyah.ayahNumber)}﴾\n[سورة ${longPressedAyah.surahName} — الآية ${toArabicDigits(longPressedAyah.ayahNumber)} • صفحة ${toArabicDigits(longPressedAyah.page || currentPage)}]\nرَوْحٌ وَرَيْحَانٌ | مصحف المدينة المنورة`;
       await navigator.clipboard.writeText(ayahFormatted);
       setShowAyahCopyToast(true);
       setTimeout(() => setShowAyahCopyToast(false), 2000);
@@ -312,7 +312,7 @@ export const PageActionModal: React.FC<PageActionModalProps> = ({
   const handleShareLongPressedAyah = async () => {
     if (!longPressedAyah) return;
     const shareOrigin = typeof window !== 'undefined' ? window.location.origin : '';
-    const text = `﴿ ${longPressedAyah.text} ﴾\n[سورة ${longPressedAyah.surahName} — الآية ${toArabicDigits(longPressedAyah.ayahNumber)} • صفحة ${toArabicDigits(longPressedAyah.page || currentPage)}]\nتطبيق رَوْحٌ وَرَيْحَانٌ:\n${shareOrigin}`;
+    const text = `${longPressedAyah.text.trim()} ﴿${toArabicDigits(longPressedAyah.ayahNumber)}﴾\n[سورة ${longPressedAyah.surahName} — الآية ${toArabicDigits(longPressedAyah.ayahNumber)} • صفحة ${toArabicDigits(longPressedAyah.page || currentPage)}]\nتطبيق رَوْحٌ وَرَيْحَانٌ:\n${shareOrigin}`;
     if (navigator.share) {
       try {
         await navigator.share({

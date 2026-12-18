@@ -29,13 +29,26 @@ import {
   precacheAdhanVoice,
 } from './utils/adhanManager';
 import { HadithBookId } from './data/canonicalHadiths';
+import {
+  AppNotificationPrefs,
+  AzkarReminderKey,
+  getNotificationPrefs,
+  saveNotificationPrefs,
+  buildUpcomingAzkarSchedule,
+} from './utils/notificationSettings';
 import { Dashboard } from './components/Dashboard';
-import { AzkarView } from './components/AzkarView';
+import { AzkarView, AzkarCategoryId } from './components/AzkarView';
 import { SeerahView } from './components/SeerahView';
 import { QiblaView } from './components/QiblaView';
 import { HadithBookView } from './components/HadithBookView';
 import { TasbihView } from './components/TasbihView';
 import { AdhanView } from './components/AdhanView';
+import { AsmaAllahView } from './components/AsmaAllahView';
+import { DuasView } from './components/DuasView';
+import { AboutAppView } from './components/AboutAppView';
+import { SplashScreen } from './components/SplashScreen';
+import { ShareCardModal } from './components/ShareCardModal';
+import { NotificationSettingsModal } from './components/NotificationSettingsModal';
 import { FullScreenAdhanOverlay } from './components/FullScreenAdhanOverlay';
 import { PrayerTimesModal } from './components/PrayerTimesModal';
 import { MushafView } from './views/MushafView';
@@ -48,11 +61,15 @@ type AppView =
   | 'qibla'
   | 'hadith'
   | 'tasbih'
-  | 'adhan';
+  | 'adhan'
+  | 'asma'
+  | 'duas'
+  | 'about';
 
-const APP_LOGO_SRC = '/assets/aistudio/file_0000000017648210b60467c829f100db_a14db709.png';
+const APP_LOGO_SRC = '/logo.png';
 
 const ADHAN_PRAYER_KEYS: PrayerKey[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+const AZKAR_REMINDER_KEYS: AzkarReminderKey[] = ['morning', 'evening', 'sleep'];
 
 const PRAYER_NAMES_AR: Record<PrayerKey, string> = {
   fajr: 'الفجر',
@@ -117,7 +134,11 @@ function buildPrayerDate(baseDate: Date, timeStr: string): number {
 
 export default function App() {
   const isOnline = useOnlineStatus();
-  const [currentView, setCurrentView] = useState<AppView>('dashboard');
+  // شاشة البداية لمدة ثانيتين عند فتح التطبيق
+  const [showSplash, setShowSplash] = useState<boolean>(true);
+  // بعد شاشة البداية يفتح المصحف مباشرة على أول صفحة (الفاتحة) أو آخر صفحة توقف عندها المستخدم
+  const [currentView, setCurrentView] = useState<AppView>('mushaf');
+  const [azkarInitialCategory, setAzkarInitialCategory] = useState<AzkarCategoryId>('morning');
   const [selectedHadithBookId, setSelectedHadithBookId] = useState<HadithBookId>('bukhari');
   const [selectedHadithNumber, setSelectedHadithNumber] = useState<number | null>(null);
   const [currentPage, setCurrentPage] = useState<number>(() => getLastViewedPage());
@@ -125,6 +146,10 @@ export default function App() {
   const [colorTheme, setColorTheme] = useState<ColorThemeId>(() => getSavedColorTheme());
   const [isThemeMenuOpen, setIsThemeMenuOpen] = useState<boolean>(false);
   const [isPrayerTimesOpen, setIsPrayerTimesOpen] = useState<boolean>(false);
+  const [isNotificationSettingsOpen, setIsNotificationSettingsOpen] = useState<boolean>(false);
+  const [notificationPrefs, setNotificationPrefs] = useState<AppNotificationPrefs>(() =>
+    getNotificationPrefs()
+  );
   const [prayerSettingsVersion, setPrayerSettingsVersion] = useState<number>(0);
   const [adhanConfigVersion, setAdhanConfigVersion] = useState<number>(0);
 
@@ -134,6 +159,16 @@ export default function App() {
   const [isAutoplayBlocked, setIsAutoplayBlocked] = useState<boolean>(false);
 
   const themeMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const handleUpdateNotificationPrefs = useCallback((next: AppNotificationPrefs) => {
+    setNotificationPrefs(next);
+    saveNotificationPrefs(next);
+    setAdhanConfigVersion((v) => v + 1);
+  }, []);
+
+  const handleFinishSplash = useCallback(() => {
+    setShowSplash(false);
+  }, []);
 
   // حفظ الصفحة الحالية في المصحف تلقائياً
   useEffect(() => {
@@ -247,7 +282,7 @@ export default function App() {
               return reg.showNotification(title, {
                 body,
                 icon: APP_LOGO_SRC,
-                badge: '/pwa-192x192.png',
+                badge: APP_LOGO_SRC,
                 dir: 'rtl',
                 lang: 'ar',
                 tag: `rooh-adhan-${prayerKey}`,
@@ -363,28 +398,120 @@ export default function App() {
       ],
     };
 
+    const azkarSchedulePayload = {
+      reminders: buildUpcomingAzkarSchedule(notificationPrefs),
+    };
+
     navigator.serviceWorker.ready
       .then((reg) => {
         reg.active?.postMessage({ type: 'SCHEDULE_ADHAN', payload });
-        // تسجيل Periodic Background Sync بهدوء إن دعمه المتصفح لمتابعة أوقات الصلاة والتطبيق مغلق
+        reg.active?.postMessage({
+          type: 'SCHEDULE_AZKAR_REMINDERS',
+          payload: azkarSchedulePayload,
+        });
+        // تسجيل Periodic Background Sync بهدوء إن دعمه المتصفح لمتابعة أوقات الصلاة والأذكار في الخلفية
         const regWithSync = reg as ServiceWorkerRegistration & {
           periodicSync?: { register: (tag: string, opts: { minInterval: number }) => Promise<void> };
         };
-        if (config.masterEnabled && regWithSync.periodicSync) {
+        const anyReminderEnabled =
+          config.masterEnabled ||
+          notificationPrefs.morningAzkar ||
+          notificationPrefs.eveningAzkar ||
+          notificationPrefs.sleepAzkar;
+        if (anyReminderEnabled && regWithSync.periodicSync) {
           regWithSync.periodicSync
             .register('rooh-adhan-check', { minInterval: 15 * 60 * 1000 })
             .catch(() => {});
         }
       })
       .catch(() => {});
-  }, []);
+  }, [notificationPrefs]);
 
-  // مزامنة الجدول عند التشغيل وتغير إعدادات المدينة أو الأذان
+  // مزامنة الجدول عند التشغيل وتغير إعدادات المدينة أو الأذان أو التنبيهات
   useEffect(() => {
     syncAdhanScheduleToServiceWorker();
-  }, [prayerSettingsVersion, adhanConfigVersion, syncAdhanScheduleToServiceWorker]);
+  }, [prayerSettingsVersion, adhanConfigVersion, notificationPrefs, syncAdhanScheduleToServiceWorker]);
 
-  // استقبال أوامر Service Worker (إيقاف الأذان من إشعار شاشة القفل، أو فتح شاشة الأذان)
+  // مراقبة مواعيد أذكار الصباح والمساء والنوم في الواجهة أيضاً وإرسال إشعار بشعار التطبيق
+  useEffect(() => {
+    const checkAzkarReminders = () => {
+      if (
+        typeof window === 'undefined' ||
+        !('Notification' in window) ||
+        Notification.permission !== 'granted'
+      ) {
+        return;
+      }
+
+      const now = new Date();
+      const nowMs = now.getTime();
+      const dateKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+      const reminders = buildUpcomingAzkarSchedule(notificationPrefs);
+
+      for (const reminder of reminders) {
+        if (!reminder.enabled) continue;
+        const diff = nowMs - reminder.timestamp;
+        if (diff < 0 || diff > 90 * 1000) continue;
+
+        const firedKey = `rwr_azkar_fired_${dateKey}_${reminder.key}`;
+        if (localStorage.getItem(firedKey)) continue;
+        localStorage.setItem(firedKey, '1');
+
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.ready
+            .then((reg) =>
+              reg.showNotification(reminder.title, {
+                body: reminder.body,
+                icon: APP_LOGO_SRC,
+                badge: APP_LOGO_SRC,
+                dir: 'rtl',
+                lang: 'ar',
+                tag: `rooh-azkar-${reminder.key}`,
+                data: {
+                  url: reminder.url,
+                  openAzkar: reminder.key,
+                },
+              } as NotificationOptions)
+            )
+            .catch(() => {
+              try {
+                const n = new Notification(reminder.title, {
+                  body: reminder.body,
+                  icon: APP_LOGO_SRC,
+                });
+                n.onclick = () => {
+                  window.focus();
+                  setAzkarInitialCategory(reminder.key);
+                  setCurrentView('azkar');
+                };
+              } catch {
+                // ignore
+              }
+            });
+        } else {
+          try {
+            const n = new Notification(reminder.title, {
+              body: reminder.body,
+              icon: APP_LOGO_SRC,
+            });
+            n.onclick = () => {
+              window.focus();
+              setAzkarInitialCategory(reminder.key);
+              setCurrentView('azkar');
+            };
+          } catch {
+            // ignore
+          }
+        }
+      }
+    };
+
+    checkAzkarReminders();
+    const timer = setInterval(checkAzkarReminders, 15000);
+    return () => clearInterval(timer);
+  }, [notificationPrefs]);
+
+  // استقبال أوامر Service Worker (إيقاف الأذان، فتح شاشة الأذان، أو فتح قسم الأذكار المناسب)
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
 
@@ -403,6 +530,13 @@ export default function App() {
           prayerTimeAr: typeof data.time12Ar === 'string' && data.time12Ar ? data.time12Ar : undefined,
           showOsNotification: false,
         });
+      } else if (
+        data.type === 'OPEN_AZKAR_CATEGORY' &&
+        AZKAR_REMINDER_KEYS.includes(data.category)
+      ) {
+        setShowSplash(false);
+        setAzkarInitialCategory(data.category as AzkarCategoryId);
+        setCurrentView('azkar');
       }
     };
 
@@ -412,20 +546,36 @@ export default function App() {
     };
   }, [handleDismissAdhanAlert, triggerFullScreenAdhan]);
 
-  // عند فتح التطبيق مباشرة من إشعار شاشة القفل (?adhan_prayer=...)
+  // عند فتح التطبيق مباشرة من إشعار الأذان (?adhan_prayer=...) أو الأذكار (?open_azkar=...)
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
       const params = new URLSearchParams(window.location.search);
       const prayerParam = params.get('adhan_prayer') as PrayerKey | null;
       const timeParam = params.get('adhan_time') || undefined;
+      const azkarParam = params.get('open_azkar') as AzkarReminderKey | null;
+      let changed = false;
+
       if (prayerParam && ADHAN_PRAYER_KEYS.includes(prayerParam)) {
+        setShowSplash(false);
         triggerFullScreenAdhan(prayerParam, {
           prayerTimeAr: timeParam,
           showOsNotification: false,
         });
         params.delete('adhan_prayer');
         params.delete('adhan_time');
+        changed = true;
+      }
+
+      if (azkarParam && AZKAR_REMINDER_KEYS.includes(azkarParam)) {
+        setShowSplash(false);
+        setAzkarInitialCategory(azkarParam);
+        setCurrentView('azkar');
+        params.delete('open_azkar');
+        changed = true;
+      }
+
+      if (changed) {
         const cleaned = params.toString();
         const nextUrl = `${window.location.pathname}${cleaned ? `?${cleaned}` : ''}${window.location.hash}`;
         window.history.replaceState({}, '', nextUrl);
@@ -662,6 +812,9 @@ export default function App() {
         </header>
       )}
 
+      {/* شاشة البداية لمدة ثانيتين */}
+      {showSplash && <SplashScreen onFinish={handleFinishSplash} />}
+
       {/* شاشة تنبيه الأذان الكاملة عند دخول وقت الصلاة */}
       {activeAdhanAlert && (
         <FullScreenAdhanOverlay
@@ -693,18 +846,30 @@ export default function App() {
             <Dashboard
               currentPage={currentPage}
               prayerSettingsVersion={prayerSettingsVersion}
+              notificationPrefs={notificationPrefs}
+              onUpdateNotificationPrefs={handleUpdateNotificationPrefs}
+              onOpenNotificationSettings={() => setIsNotificationSettingsOpen(true)}
               onOpenMushaf={() => setCurrentView('mushaf')}
-              onOpenAzkar={() => setCurrentView('azkar')}
+              onOpenAzkar={() => {
+                setAzkarInitialCategory('morning');
+                setCurrentView('azkar');
+              }}
               onOpenSeerah={() => setCurrentView('seerah')}
               onOpenQibla={() => setCurrentView('qibla')}
               onOpenTasbih={() => setCurrentView('tasbih')}
               onOpenAdhan={() => setCurrentView('adhan')}
+              onOpenAsmaAllah={() => setCurrentView('asma')}
+              onOpenDuas={() => setCurrentView('duas')}
+              onOpenAbout={() => setCurrentView('about')}
               onOpenHadithBook={handleOpenHadithBook}
               onOpenPrayerTimes={() => setIsPrayerTimesOpen(true)}
             />
           )}
           {currentView === 'azkar' && (
-            <AzkarView onBack={() => setCurrentView('dashboard')} />
+            <AzkarView
+              onBack={() => setCurrentView('dashboard')}
+              initialCategory={azkarInitialCategory}
+            />
           )}
           {currentView === 'seerah' && (
             <SeerahView onBack={() => setCurrentView('dashboard')} />
@@ -733,11 +898,28 @@ export default function App() {
             <AdhanView
               onBack={() => setCurrentView('dashboard')}
               prayerSettingsVersion={prayerSettingsVersion}
-              onConfigUpdated={() => setAdhanConfigVersion((v) => v + 1)}
+              onConfigUpdated={(cfg) => {
+                setAdhanConfigVersion((v) => v + 1);
+                setNotificationPrefs((prev) => {
+                  if (prev.prayerAdhan === cfg.masterEnabled) return prev;
+                  const updated = { ...prev, prayerAdhan: cfg.masterEnabled };
+                  saveNotificationPrefs(updated);
+                  return updated;
+                });
+              }}
               onPreviewFullScreenAdhan={(prayerKey) =>
                 triggerFullScreenAdhan(prayerKey, { showOsNotification: false })
               }
             />
+          )}
+          {currentView === 'asma' && (
+            <AsmaAllahView onBack={() => setCurrentView('dashboard')} />
+          )}
+          {currentView === 'duas' && (
+            <DuasView onBack={() => setCurrentView('dashboard')} />
+          )}
+          {currentView === 'about' && (
+            <AboutAppView onBack={() => setCurrentView('dashboard')} />
           )}
         </main>
       )}
@@ -750,6 +932,17 @@ export default function App() {
           isOnline={isOnline}
         />
       )}
+
+      {/* نافذة إعدادات تنبيهات الأذان والأذكار */}
+      <NotificationSettingsModal
+        isOpen={isNotificationSettingsOpen}
+        prefs={notificationPrefs}
+        onUpdatePrefs={handleUpdateNotificationPrefs}
+        onClose={() => setIsNotificationSettingsOpen(false)}
+      />
+
+      {/* نافذة مشاركة البطاقات المصممة والنصوص لجميع أقسام التطبيق */}
+      <ShareCardModal />
     </div>
   );
 }

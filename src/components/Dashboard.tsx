@@ -12,7 +12,6 @@ import {
   BookMarked,
   BookText,
   Book,
-  Heart,
   Compass,
   Volume2,
   Sunrise,
@@ -25,6 +24,10 @@ import {
   X,
   Loader2,
   AlertCircle,
+  TreePine,
+  BookHeart,
+  Info,
+  Bell,
 } from 'lucide-react';
 import {
   POPULAR_CITIES,
@@ -42,16 +45,24 @@ import {
   CrossBookSearchResult,
   searchAcrossAllHadithBooks,
 } from '../services/roohHadithService';
+import { AppNotificationPrefs } from '../utils/notificationSettings';
+import { NotificationPermissionBanner } from './NotificationSettingsModal';
 
 interface DashboardProps {
   currentPage: number;
   prayerSettingsVersion: number;
+  notificationPrefs: AppNotificationPrefs;
+  onUpdateNotificationPrefs: (next: AppNotificationPrefs) => void;
+  onOpenNotificationSettings: () => void;
   onOpenMushaf: () => void;
   onOpenAzkar: () => void;
   onOpenSeerah: () => void;
   onOpenQibla: () => void;
   onOpenTasbih: () => void;
   onOpenAdhan: () => void;
+  onOpenAsmaAllah: () => void;
+  onOpenDuas: () => void;
+  onOpenAbout: () => void;
   onOpenHadithBook: (bookId: HadithBookId, hadithNumber?: number | null) => void;
   onOpenPrayerTimes: () => void;
 }
@@ -121,12 +132,18 @@ function readSavedPrayerSettings(): {
 export const Dashboard: React.FC<DashboardProps> = ({
   currentPage,
   prayerSettingsVersion,
+  notificationPrefs,
+  onUpdateNotificationPrefs,
+  onOpenNotificationSettings,
   onOpenMushaf,
   onOpenAzkar,
   onOpenSeerah,
   onOpenQibla,
   onOpenTasbih,
   onOpenAdhan,
+  onOpenAsmaAllah,
+  onOpenDuas,
+  onOpenAbout,
   onOpenHadithBook,
   onOpenPrayerTimes,
 }) => {
@@ -377,6 +394,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </button>
           </div>
         </section>
+
+        {/* بطاقة طلب إذن التنبيهات مرة واحدة فقط برسالة واضحة */}
+        <NotificationPermissionBanner
+          prefs={notificationPrefs}
+          onUpdatePrefs={onUpdateNotificationPrefs}
+        />
 
         {/* ============================================================
             ٢. بطاقة الصلاة الحالية والقادمة ومواقيت الصلوات الست بأيقوناتها
@@ -921,6 +944,95 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </div>
             </button>
           </div>
+
+          {/* بطاقتا أسماء الله الحسنى والأدعية المأثورة */}
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              data-testid="open-asma-allah-btn"
+              onClick={onOpenAsmaAllah}
+              className="rounded-[24px] border p-4 sm:p-5 text-right flex flex-col justify-between gap-3.5 shadow-[0_8px_24px_-16px_rgba(20,30,22,0.12)] active:scale-[0.99] transition-all cursor-pointer rwr-focus group"
+              style={{
+                backgroundColor: 'var(--theme-surface)',
+                borderColor: 'var(--theme-border)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div
+                  className="w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: 'var(--theme-primary-soft)',
+                    borderColor: 'var(--theme-border)',
+                    color: 'var(--theme-primary)',
+                  }}
+                >
+                  <TreePine className="w-5 h-5" />
+                </div>
+                <ChevronLeft
+                  className="w-4 h-4 shrink-0 transition-transform group-hover:-translate-x-0.5"
+                  style={{ color: 'var(--theme-text-muted)' }}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <h2
+                  className="font-surah-title font-bold text-lg sm:text-xl leading-snug"
+                  style={{ color: 'var(--theme-text-heading)' }}
+                >
+                  أسماء الله الحسنى
+                </h2>
+                <p
+                  className="text-[11.5px] sm:text-xs leading-relaxed line-clamp-2"
+                  style={{ color: 'var(--theme-text-muted)' }}
+                >
+                  شجرة مثمرة · ٩٩ اسماً بالمعنى والدليل
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              data-testid="open-duas-btn"
+              onClick={onOpenDuas}
+              className="rounded-[24px] border p-4 sm:p-5 text-right flex flex-col justify-between gap-3.5 shadow-[0_8px_24px_-16px_rgba(20,30,22,0.12)] active:scale-[0.99] transition-all cursor-pointer rwr-focus group"
+              style={{
+                backgroundColor: 'var(--theme-surface)',
+                borderColor: 'var(--theme-border)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div
+                  className="w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: 'var(--theme-accent-soft)',
+                    borderColor: 'var(--theme-border)',
+                    color: 'var(--theme-accent-strong)',
+                  }}
+                >
+                  <BookHeart className="w-5 h-5" />
+                </div>
+                <ChevronLeft
+                  className="w-4 h-4 shrink-0 transition-transform group-hover:-translate-x-0.5"
+                  style={{ color: 'var(--theme-text-muted)' }}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <h2
+                  className="font-surah-title font-bold text-lg sm:text-xl leading-snug"
+                  style={{ color: 'var(--theme-text-heading)' }}
+                >
+                  الأدعية المأثورة
+                </h2>
+                <p
+                  className="text-[11.5px] sm:text-xs leading-relaxed line-clamp-2"
+                  style={{ color: 'var(--theme-text-muted)' }}
+                >
+                  ٩٧ دعاءً مصنفاً بالمصدر والعدد والفضل
+                </p>
+              </div>
+            </button>
+          </div>
         </section>
 
         {/* ============================================================
@@ -1213,33 +1325,39 @@ export const Dashboard: React.FC<DashboardProps> = ({
       </div>
 
       {/* ============================================================
-          ٦. بطاقة الصدقة الجارية الصغيرة الهادئة في أسفل الواجهة
+          ٦. خانة «عن التطبيق» وإعدادات التنبيهات أسفل الرئيسية
          ============================================================ */}
-      <footer className="mt-auto pt-8 pb-2 flex justify-center">
-        <div
-          data-testid="sadaqah-footer-card"
-          className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-2xl border text-center"
-          style={{
-            backgroundColor: 'var(--theme-surface)',
-            borderColor: 'var(--theme-border)',
-          }}
-        >
-          <span
-            className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0"
+      <footer className="mt-auto pt-6 pb-2 flex flex-col items-center">
+        <div className="w-full grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            data-testid="open-about-app-btn"
+            onClick={onOpenAbout}
+            className="min-h-[48px] px-4 py-2.5 rounded-2xl border flex items-center justify-center gap-2 text-xs sm:text-sm font-extrabold transition-colors active:scale-[0.98] cursor-pointer rwr-focus"
             style={{
-              backgroundColor: 'var(--theme-accent-soft)',
-              color: 'var(--theme-accent-strong)',
+              backgroundColor: 'var(--theme-surface)',
+              borderColor: 'var(--theme-border)',
+              color: 'var(--theme-text-heading)',
             }}
-            aria-hidden="true"
           >
-            <Heart className="w-3.5 h-3.5" />
-          </span>
-          <p
-            className="text-xs sm:text-[13px] font-semibold leading-relaxed"
-            style={{ color: 'var(--theme-text-muted)' }}
+            <Info className="w-4 h-4 shrink-0" style={{ color: 'var(--theme-primary)' }} />
+            <span>عن التطبيق</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="open-notification-settings-btn"
+            onClick={onOpenNotificationSettings}
+            className="min-h-[48px] px-4 py-2.5 rounded-2xl border flex items-center justify-center gap-2 text-xs sm:text-sm font-extrabold transition-colors active:scale-[0.98] cursor-pointer rwr-focus"
+            style={{
+              backgroundColor: 'var(--theme-surface)',
+              borderColor: 'var(--theme-border)',
+              color: 'var(--theme-text-heading)',
+            }}
           >
-            صدقة جارية عن رمضان أحمد الشداد وعن موتى المسلمين
-          </p>
+            <Bell className="w-4 h-4 shrink-0" style={{ color: 'var(--theme-accent-strong)' }} />
+            <span>التنبيهات</span>
+          </button>
         </div>
       </footer>
     </div>

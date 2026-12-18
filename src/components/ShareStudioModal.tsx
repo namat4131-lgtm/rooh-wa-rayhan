@@ -14,6 +14,10 @@ import {
 } from 'lucide-react';
 import { CANONICAL_HADITHS } from '../data/canonicalHadiths';
 import { RuhCardEmblem } from './RuhCardEmblem';
+import {
+  formatAyahWithMarker,
+  toEasternArabicDigits,
+} from '../utils/shareCardGenerator';
 
 export type ShareCardCategory = 'ayah' | 'hadith' | 'zikr' | 'dedication';
 export type ShareCardTheme = 'emerald' | 'ivory' | 'night';
@@ -32,14 +36,14 @@ const SHARE_PRESETS: SharePresetItem[] = [
     id: 'ayah_rayhan',
     category: 'ayah',
     header: 'آية كريمة من القرآن العظيم',
-    body: '﴿ فَأَمَّا إِن كَانَ مِنَ ٱلْمُقَرَّبِينَ ۝ فَرَوْحٌ وَرَيْحَانٌ وَجَنَّتُ نَعِيمٍ ﴾',
+    body: 'فَأَمَّا إِن كَانَ مِنَ ٱلْمُقَرَّبِينَ ﴿٨٨﴾ فَرَوْحٌ وَرَيْحَانٌ وَجَنَّتُ نَعِيمٍ ﴿٨٩﴾',
     source: 'سورة الواقعة — الآيتان ٨٨ - ٨٩'
   },
   {
     id: 'ayah_tuma_ninah',
     category: 'ayah',
     header: 'آية الطمأنينة والسكينة',
-    body: '﴿ ٱلَّذِينَ ءَامَنُوا۟ وَتَطْمَئِنُّ قُلُوبُهُم بِذِكْرِ ٱللَّهِ ۗ أَلَا بِذِكْرِ ٱللَّهِ تَطْمَئِنُّ ٱلْقُلُوبُ ﴾',
+    body: 'ٱلَّذِينَ ءَامَنُوا۟ وَتَطْمَئِنُّ قُلُوبُهُم بِذِكْرِ ٱللَّهِ ۗ أَلَا بِذِكْرِ ٱللَّهِ تَطْمَئِنُّ ٱلْقُلُوبُ ﴿٢٨﴾',
     source: 'سورة الرعد — الآية ٢٨'
   },
   {
@@ -107,8 +111,8 @@ export const ShareStudioModal: React.FC<ShareStudioModalProps> = ({
         id: 'custom_ayah',
         category: 'ayah',
         header: `سورة ${customAyah.surahName}`,
-        body: `﴿ ${customAyah.text} ﴾`,
-        source: `سورة ${customAyah.surahName} — الآية ${customAyah.ayahNumber}`
+        body: formatAyahWithMarker(customAyah.text, customAyah.ayahNumber),
+        source: `سورة ${customAyah.surahName} — الآية ${toEasternArabicDigits(customAyah.ayahNumber)}`
       };
     }
     return (

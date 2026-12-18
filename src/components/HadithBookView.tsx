@@ -14,6 +14,7 @@ import {
   ChevronLeft,
   ChevronDown,
   ChevronUp,
+  Share2,
 } from 'lucide-react';
 import { CANONICAL_BOOKS, HadithBookId } from '../data/canonicalHadiths';
 import {
@@ -23,6 +24,7 @@ import {
   normalizeArabicForSearch,
   cleanHadithDisplayText,
 } from '../services/roohHadithService';
+import { openShareCard } from '../utils/shareCardGenerator';
 
 interface HadithBookViewProps {
   bookId: HadithBookId;
@@ -619,25 +621,58 @@ export const HadithBookView: React.FC<HadithBookViewProps> = ({
                       </span>
                     )}
 
-                    <button
-                      type="button"
-                      onClick={() => handleCopyHadith(rec)}
-                      className="min-h-[34px] px-3 py-1 rounded-lg border inline-flex items-center gap-1.5 text-xs font-bold transition-colors cursor-pointer rwr-focus"
-                      style={{
-                        backgroundColor: isCopied
-                          ? 'var(--theme-primary)'
-                          : 'var(--theme-surface-alt)',
-                        borderColor: isCopied ? 'var(--theme-primary)' : 'var(--theme-border)',
-                        color: isCopied ? '#FFFFFF' : 'var(--theme-text)',
-                      }}
-                    >
-                      {isCopied ? (
-                        <Check className="w-3.5 h-3.5" />
-                      ) : (
-                        <Copy className="w-3.5 h-3.5" />
-                      )}
-                      <span>{isCopied ? 'تم النسخ' : 'نسخ الحديث'}</span>
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        data-testid={`share-hadith-${bookId}-${rec.idInBook}`}
+                        onClick={() => {
+                          const bookTitle = loadedBook?.bookTitleAr || activeBookMeta.nameAr;
+                          const sourceParts = [
+                            `${bookTitle} — حديث ${rec.idInBook}`,
+                            chapterTitle || '',
+                            gradeLabel ? `الحكم: ${gradeLabel}` : '',
+                          ].filter(Boolean);
+
+                          openShareCard({
+                            categoryLabel: 'حديث شريف',
+                            title: companionName ? `عن ${companionName}` : undefined,
+                            text: excerpt || '',
+                            source: sourceParts.join(' · '),
+                            fileName: `hadith_${bookId}_${rec.idInBook}`,
+                          });
+                        }}
+                        className="min-h-[34px] px-3 py-1 rounded-lg border inline-flex items-center gap-1.5 text-xs font-extrabold transition-colors cursor-pointer rwr-focus"
+                        style={{
+                          backgroundColor: 'var(--theme-primary-soft)',
+                          borderColor: 'var(--theme-primary)',
+                          color: 'var(--theme-primary)',
+                        }}
+                        aria-label={`مشاركة حديث ${rec.idInBook}`}
+                      >
+                        <Share2 className="w-3.5 h-3.5" />
+                        <span>مشاركة</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleCopyHadith(rec)}
+                        className="min-h-[34px] px-3 py-1 rounded-lg border inline-flex items-center gap-1.5 text-xs font-bold transition-colors cursor-pointer rwr-focus"
+                        style={{
+                          backgroundColor: isCopied
+                            ? 'var(--theme-primary)'
+                            : 'var(--theme-surface-alt)',
+                          borderColor: isCopied ? 'var(--theme-primary)' : 'var(--theme-border)',
+                          color: isCopied ? '#FFFFFF' : 'var(--theme-text)',
+                        }}
+                      >
+                        {isCopied ? (
+                          <Check className="w-3.5 h-3.5" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                        <span>{isCopied ? 'تم النسخ' : 'نسخ الحديث'}</span>
+                      </button>
+                    </div>
                   </div>
                 </article>
               );

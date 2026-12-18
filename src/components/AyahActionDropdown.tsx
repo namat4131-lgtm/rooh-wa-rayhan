@@ -259,21 +259,21 @@ export const AyahActionDropdown: React.FC<AyahActionDropdownProps> = ({
   };
 
   const handleCopy = () => {
-    const text = `﴿ ${ayah.text} ﴾ [سورة ${ayah.surahName}: ${toArabicDigits(ayah.ayahNumber)}]`;
+    const text = `${ayah.text.trim()} ﴿${toArabicDigits(ayah.ayahNumber)}﴾\n[سورة ${ayah.surahName}: ${toArabicDigits(ayah.ayahNumber)}]`;
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
   const handleCopyWithTafsir = (title: string) => {
-    const text = `﴿ ${ayah.text} ﴾\n[سورة ${ayah.surahName}: ${toArabicDigits(ayah.ayahNumber)}]\n\n${title}:\n${readingContent}`;
+    const text = `${ayah.text.trim()} ﴿${toArabicDigits(ayah.ayahNumber)}﴾\n[سورة ${ayah.surahName}: ${toArabicDigits(ayah.ayahNumber)}]\n\n${title}:\n${readingContent}`;
     navigator.clipboard.writeText(text);
     setCopiedTafsir(true);
     setTimeout(() => setCopiedTafsir(false), 2000);
   };
 
   const handleShareAyah = async () => {
-    const text = `﴿ ${ayah.text} ﴾ [سورة ${ayah.surahName}: ${toArabicDigits(ayah.ayahNumber)}]`;
+    const text = `${ayah.text.trim()} ﴿${toArabicDigits(ayah.ayahNumber)}﴾\n[سورة ${ayah.surahName}: ${toArabicDigits(ayah.ayahNumber)}]`;
     if (navigator.share) {
       try {
         await navigator.share({

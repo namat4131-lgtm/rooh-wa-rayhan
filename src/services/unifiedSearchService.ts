@@ -11,7 +11,8 @@
 
 import { SearchDomain, UnifiedSearchResultItem } from '../types/searchNavigation';
 import { getUnifiedQuranData } from '../utils/quranDataProvider';
-import { CANONICAL_HADITHS } from '../data/canonicalHadiths';
+import { getCachedMuyassarPagesSync } from './licensedTafsirService';
+import { searchDownloadedHadithBooks } from './licensedHadithService';
 import { QURAN_LEXICON_DATABASE } from '../utils/quranLexicon';
 import { AZKAR_DATA } from '../data/azkar';
 import { SEERAH_DATA } from '../data/seerah';
@@ -76,21 +77,9 @@ const MAX_CACHE_ENTRIES = 25;
 // معرّف تسلسلي تصاعدي للتحكم في إلغاء الاستعلامات المتأخرة
 let currentSequenceId = 0;
 
-// كاش التفسير الميسر في الذاكرة لمنع تكرار القراءة
-let tafsirPagesCache: Record<string, any[]> | null = null;
+// البحث في التفسير الميسر المحمّل في الذاكرة فقط (دون تحميل تلقائي أو ملف محلي مضمّن)
 async function getTafsirPages(): Promise<Record<string, any[]>> {
-  if (tafsirPagesCache) return tafsirPagesCache;
-  try {
-    const res = await fetch('/data/tafsir-by-page.json');
-    if (res.ok) {
-      const data = await res.json();
-      tafsirPagesCache = data;
-      return data;
-    }
-  } catch (err) {
-    console.error('[UnifiedSearch] فشل قراءة التفسير الميسر:', err);
-  }
-  return {};
+  return getCachedMuyassarPagesSync() || {};
 }
 
 export interface SearchOptions {
@@ -279,50 +268,30 @@ export async function searchUnifiedIslamicContent(
     }
   }
 
-  // 3. البحث في السنة النبوية (12 حديثاً تأسيسياً)
+  // 3. البحث في حزم متون الحديث المرخّصة المنزَّلة على جهاز المستخدم فقط
   if ((activeDomain === 'all' || activeDomain === 'hadith') && conservativeResults.length < maxResults) {
-    for (const h of CANONICAL_HADITHS) {
-      const searchTarget = `${h.bookNameAr} ${h.chapter} ${h.matn} ${h.narrator} ${h.explanation}`;
-      const normHadith = normalizeArabicConservative(searchTarget);
-
-      if (normHadith.includes(normConservativeQuery)) {
+    try {
+      const { results: hadithHits } = await searchDownloadedHadithBooks(trimmed, Math.max(10, maxResults - conservativeResults.length));
+      for (const h of hadithHits) {
         conservativeResults.push({
-          id: `hadith_${h.id}`,
+          id: `hadith_${h.bookId}_${h.hadithNumber}`,
           domain: 'hadith',
-          title: typeof h.hadithNumber === 'number' ? `${h.bookNameAr} • حديث رقم ${h.hadithNumber}` : `${h.bookNameAr} • ${h.chapter}`,
-          subtitle: `${h.narrator} • ${h.grading}`,
-          snippet: h.matn,
+          title: `${h.bookTitleAr} • حديث رقم ${h.hadithNumber} (ترقيم المصدر)`,
+          subtitle: `${h.licenseLabel} • متون مرخّصة بلا أبواب ولا درجات`,
+          snippet: h.matn || h.text,
           matchType: 'conservative',
-          badgeText: 'حديث نبوي',
+          badgeText: h.shortTitleAr,
           navigationPayload: {
             domain: 'hadith',
             querySnapshot: trimmed,
-            compoundId: `hadith:${h.bookId}:${h.hadithNumber ?? h.id}`,
-            bookNameAr: h.bookNameAr,
-            hadithNumber: h.hadithNumber ?? 0
+            compoundId: `hadith:${h.bookId}:${h.hadithNumber}`,
+            bookNameAr: h.bookTitleAr,
+            hadithNumber: h.hadithNumber
           }
         });
-      } else if (allowFlexible && normFlexibleQuery) {
-        const normHadithFlex = normalizeArabicFlexible(searchTarget);
-        if (normHadithFlex.includes(normFlexibleQuery)) {
-          flexibleResults.push({
-            id: `hadith_${h.id}_flex`,
-            domain: 'hadith',
-            title: typeof h.hadithNumber === 'number' ? `${h.bookNameAr} • حديث رقم ${h.hadithNumber}` : `${h.bookNameAr} • ${h.chapter}`,
-            subtitle: `${h.narrator} • مطابقة تقريبية`,
-            snippet: h.matn,
-            matchType: 'flexible',
-            badgeText: 'حديث • مرن',
-            navigationPayload: {
-              domain: 'hadith',
-              querySnapshot: trimmed,
-              compoundId: `hadith:${h.bookId}:${h.hadithNumber ?? h.id}`,
-              bookNameAr: h.bookNameAr,
-              hadithNumber: h.hadithNumber ?? 0
-            }
-          });
-        }
       }
+    } catch {
+      // ignore offline cache errors in unified search
     }
   }
 

@@ -147,7 +147,7 @@ export const HadithModal: React.FC<HadithModalProps> = ({ isOpen, onClose }) => 
                 مكتبة الأحاديث النبوية الشريفة
               </h2>
               <p className="text-[11px] text-[#B8B3A6] truncate">
-                الكتب السبعة المعتمدة • المتن والراوي والتخريج والشرح والفوائد
+                الكتب الثمانية المرخّصة — متون قابلة للتنزيل بموافقتك للقراءة دون إنترنت
               </p>
             </div>
           </div>
@@ -290,8 +290,8 @@ export const HadithModal: React.FC<HadithModalProps> = ({ isOpen, onClose }) => 
           </div>
         </section>
 
-        {/* بطاقة حديث اليوم الشريف */}
-        {!searchQuery && selectedBook === 'all' && selectedTopic === 'all' && !showFavoritesOnly && (
+        {/* بطاقة حديث اليوم الشريف (إن توفر نص محمّل) */}
+        {hadithOfTheDay && !searchQuery && selectedBook === 'all' && selectedTopic === 'all' && !showFavoritesOnly && (
           <section className="rounded-3xl border-2 border-[#C59B27]/65 bg-gradient-to-br from-[#0F2E26] via-[#0E3124] to-[#0A261C] text-[#F6F2E9] p-4 sm:p-6 shadow-md space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#C59B27]/20 text-[#C59B27] border border-[#C59B27]/55 text-xs font-bold">
@@ -352,19 +352,17 @@ export const HadithModal: React.FC<HadithModalProps> = ({ isOpen, onClose }) => 
           <div className="p-8 rounded-2xl bg-[#FAF7F0] dark:bg-[#0F2E26]/80 border border-[#D8D1C0] dark:border-[#243B34] text-center space-y-3">
             <BookOpen className="w-10 h-10 text-[#059669] dark:text-[#D4AF47] mx-auto" />
             <p className="text-sm font-bold text-[#0F2E26] dark:text-[#F6F2E9]">
-              لم يتم العثور على أحاديث تطابق بحثك
+              حزم الحديث المرخّصة لا تُضمَّن داخل التطبيق
+            </p>
+            <p className="text-xs leading-relaxed text-[#545149] dark:text-[#B8B3A6] max-w-md mx-auto">
+              للاطلاع على المتون المرخّصة (Sanadset 650K وOpen-Hadith-Data)، انتقل إلى قسم «كتب الحديث» في الشاشة الرئيسية واختر الكتاب الذي ترغب في تنزيله بموافقتك الصريحة بعد الاطلاع على حجمه وترخيصه.
             </p>
             <button
               type="button"
-              onClick={() => {
-                setSearchQuery('');
-                setSelectedBook('all');
-                setSelectedTopic('all');
-                setShowFavoritesOnly(false);
-              }}
+              onClick={onClose}
               className="px-4 py-2 rounded-xl bg-[#059669] text-[#F6F2E9] text-xs font-bold"
             >
-              إعادة ضبط عوامل التصفية
+              العودة إلى كتب الحديث
             </button>
           </div>
         ) : (

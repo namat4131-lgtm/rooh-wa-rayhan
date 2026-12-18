@@ -1,9 +1,22 @@
 import React from 'react';
-import { ArrowRight, Heart, ShieldCheck, MapPin, EyeOff, BookOpen, Headphones } from 'lucide-react';
+import { ArrowRight, Heart, ShieldCheck, MapPin, EyeOff, BookOpen, Headphones, FileCheck2 } from 'lucide-react';
 
 interface AboutAppViewProps {
   onBack: () => void;
 }
+
+const LinkText: React.FC<{ href: string; children: React.ReactNode }> = ({ href, children }) => (
+  <a
+    href={href}
+    target="_blank"
+    rel="noopener noreferrer"
+    dir="ltr"
+    className="font-bold underline underline-offset-4 hover:opacity-80 break-all inline"
+    style={{ color: 'var(--theme-primary)' }}
+  >
+    {children}
+  </a>
+);
 
 export const AboutAppView: React.FC<AboutAppViewProps> = ({ onBack }) => {
   return (
@@ -95,6 +108,251 @@ export const AboutAppView: React.FC<AboutAppViewProps> = ({ onBack }) => {
         </div>
       </section>
 
+      {/* قسم المصادر والتراخيص الموحد (النص الحرفي الكامل) */}
+      <section
+        aria-label="المصادر والتراخيص"
+        className="rounded-[26px] border p-5 sm:p-6 space-y-4 shadow-[0_8px_24px_-16px_rgba(20,30,22,0.12)]"
+        style={{
+          backgroundColor: 'var(--theme-surface)',
+          borderColor: 'var(--theme-border)',
+        }}
+      >
+        <div className="flex items-center gap-2.5">
+          <div
+            className="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0"
+            style={{
+              backgroundColor: 'var(--theme-primary-soft)',
+              borderColor: 'var(--theme-border)',
+              color: 'var(--theme-primary)',
+            }}
+          >
+            <FileCheck2 className="w-5 h-5" />
+          </div>
+          <div>
+            <h2
+              className="font-surah-title font-bold text-xl leading-snug"
+              style={{ color: 'var(--theme-text-heading)' }}
+            >
+              المصادر والتراخيص
+            </h2>
+          </div>
+        </div>
+
+        <p
+          className="text-xs sm:text-sm leading-relaxed"
+          style={{ color: 'var(--theme-text-muted)' }}
+        >
+          كل قسم في التطبيق موثّق هنا بمصدره وترخيصه وحالة تصديقه. «مصدّق جزئياً» تعني أن النص أو البنية موثقان وبقيت طبقة أو مقابلة أو ترخيص جزئي معلّقاً مصرّحاً به؛ لا يعني اكتمال الحقوق. وما لم يُحسم ترخيصه بعد موثق بصراحة بحالته، ولا يُدّعى له ترخيص غير مثبت.
+        </p>
+
+        <div className="space-y-3">
+          {/* ١) المصحف الشمرلي الأصلي (٥٢٢ صفحة) */}
+          <div
+            className="rounded-2xl border p-4 space-y-2 text-xs sm:text-sm leading-relaxed"
+            style={{
+              backgroundColor: 'var(--theme-reading-bg)',
+              borderColor: 'var(--theme-border)',
+            }}
+          >
+            <h3 className="font-extrabold text-sm sm:text-[15px]" style={{ color: 'var(--theme-text-heading)' }}>
+              ١) المصحف الشمرلي الأصلي (٥٢٢ صفحة)
+            </h3>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              المصحف الشمرلي الأصلي: خط محمد سعد إبراهيم (حداد)، إصدار V.4 بتاريخ 11-3-2023، بإذن غلافه للنسخ والتداول غير التجاري: «هذا المصحف مجاني ويجوز نسخه وتداوله على أن يعامل بكل احترام ولا يجوز استخدامه في الأغراض التجارية». الموقع الأصلي لمشروع الشمرلي الرقمي (كما هو مذكور في مصدر الإصدار):{' '}
+              <LinkText href="https://elgharibshamarly.site/">https://elgharibshamarly.site/</LinkText>{' '}
+              وتُحمّل صفحات الشمرلي في هذا التطبيق من مستودع روح وريحان المستقل (rooh-wa-rayhan-shamarli) لضمان عزل الملفات واستقلاليتها.
+            </p>
+          </div>
+
+          {/* ٢) المصحف العثماني (مصحف المدينة النبوية — ٦٠٤ صفحة) */}
+          <div
+            className="rounded-2xl border p-4 space-y-2 text-xs sm:text-sm leading-relaxed"
+            style={{
+              backgroundColor: 'var(--theme-reading-bg)',
+              borderColor: 'var(--theme-border)',
+            }}
+          >
+            <h3 className="font-extrabold text-sm sm:text-[15px]" style={{ color: 'var(--theme-text-heading)' }}>
+              ٢) المصحف العثماني (مصحف المدينة النبوية — ٦٠٤ صفحة)
+            </h3>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              المصحف العثماني: مصحف المدينة المنورة الصادر عن مجمع الملك فهد لطباعة المصحف الشريف:{' '}
+              <LinkText href="https://qurancomplex.gov.sa/">https://qurancomplex.gov.sa/</LinkText>{' '}
+              صور صفحات المصحف: Quran Foundation (حيث تُحمّل الصور الرقمية للصفحات وقت التشغيل من خوادم files.quran.app، ولا تُعاد استضافتها).
+            </p>
+          </div>
+
+          {/* ٣) نص القرآن وخط المصحف */}
+          <div
+            className="rounded-2xl border p-4 space-y-2 text-xs sm:text-sm leading-relaxed"
+            style={{
+              backgroundColor: 'var(--theme-reading-bg)',
+              borderColor: 'var(--theme-border)',
+            }}
+          >
+            <h3 className="font-extrabold text-sm sm:text-[15px]" style={{ color: 'var(--theme-text-heading)' }}>
+              ٣) نص القرآن وخط المصحف
+            </h3>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              نص القرآن: Tanzil Quran Text (Uthmani, Version 1.1) من مشروع Tanzil (
+              <LinkText href="https://tanzil.net/download/">https://tanzil.net/download/</LinkText>
+              )، بترخيص Creative Commons Attribution 3.0 (CC BY 3.0): نسخ حرفية فقط دون تغيير، مع ذكر المصدر (Tanzil Project) ورابط tanzil.net وإبقاء إشعار الحقوق. قوبل النص حرفاً حرفاً بتاريخ 2026-12-15. الحالة: مصدّق.
+            </p>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              خط المصحف: خط مجمع الملك فهد KFGQPC HAFS (
+              <LinkText href="https://qurancomplex.gov.sa/fonts/hafs">https://qurancomplex.gov.sa/fonts/hafs</LinkText>
+              )، بالترخيص المضمّن داخل ملف الخط نفسه: استخدام ونسخ وتوزيع مجاناً بشرط عدم البيع وعدم التعديل أو التحويل، والملف موزع كما هو حرفياً. الحالة: مصدّق.
+            </p>
+          </div>
+
+          {/* ٤) التفسير وعلوم الآية */}
+          <div
+            className="rounded-2xl border p-4 space-y-2 text-xs sm:text-sm leading-relaxed"
+            style={{
+              backgroundColor: 'var(--theme-reading-bg)',
+              borderColor: 'var(--theme-border)',
+            }}
+          >
+            <h3 className="font-extrabold text-sm sm:text-[15px]" style={{ color: 'var(--theme-text-heading)' }}>
+              ٤) التفسير وعلوم الآية
+            </h3>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              التفسير الميسر، وتفاسير السعدي وابن كثير والطبري والبغوي، وإعراب القرآن، ومعاني الكلمات، وأسباب النزول: من مركز تفسير للدراسات القرآنية (
+              <LinkText href="https://tafsir.net">https://tafsir.net</LinkText>
+              )، قاعدة البيانات المنشورة tafsircenter/tafsir-mcp-data، بترخيص CC BY 4.0 مع النسبة إلى مركز تفسير للدراسات القرآنية (
+              <LinkText href="https://tafsir.net">https://tafsir.net</LinkText>
+              ).
+            </p>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              التفسير الميسر كتاب مجمع الملك فهد لطباعة المصحف الشريف، والنص الرقمي من مركز تفسير بترخيصه أعلاه؛ لا ادعاء إذن مباشر من المجمع زيادة على ترخيص المركز.
+            </p>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              أسباب النزول تغطي 201 آية في 50 سورة؛ ما لا سبب موثقاً له يُقال صراحة ولا يُختلق.
+            </p>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              تفسير القرطبي معلّق حقوقياً حالياً: لا يُعرض نصه ولا يُجلب ولا يُخزَّن حتى يثبت إذن مكتوب.
+            </p>
+            <p className="font-bold" style={{ color: 'var(--theme-accent-strong)' }}>
+              الحالة: مصدّق جزئياً.
+            </p>
+          </div>
+
+          {/* ٥) كتب الحديث — حزم المتون المرخصة */}
+          <div
+            className="rounded-2xl border p-4 space-y-2 text-xs sm:text-sm leading-relaxed"
+            style={{
+              backgroundColor: 'var(--theme-reading-bg)',
+              borderColor: 'var(--theme-border)',
+            }}
+          >
+            <h3 className="font-extrabold text-sm sm:text-[15px]" style={{ color: 'var(--theme-text-heading)' }}>
+              ٥) كتب الحديث — حزم المتون المرخصة
+            </h3>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              حزم متون الحديث القابلة للتنزيل إلى جهاز المستخدم للقراءة دون إنترنت (صحيح البخاري، صحيح مسلم، سنن أبي داود، جامع الترمذي، سنن ابن ماجه، موطأ مالك، مسند أحمد): من Sanadset 650K (Mghari وBouras وEl Hibaoui، Mendeley Data، DOI: 10.17632/5xth87zwb5.5، الإصدار 5) بترخيص CC BY 4.0: نسخ وتوزيع وتعديل مع النسبة وذكر DOI والإصدار ورابط الترخيص وبيان التغييرات، مع تنبيه المصدر أن محتوى طرف ثالث قد يحتاج إذناً إضافياً.
+            </p>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              سنن النسائي الصغرى: من Open-Hadith-Data بترخيص ODbL 1.0 لقاعدة البيانات وDbCL 1.0 لمحتواها: نسبة ومشاركة بالمثل لقاعدة البيانات المشتقة، وحزمتها منفصلة لهذا.
+            </p>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              الحزم متون بترقيم مصدرها بلا أبواب ولا درجات؛ الدرجات والأبواب بانتظار إذن أصحابها أو مصدر مرخّص صراحة، وتضاف طبقة مستقلة مربوطة برقم المصدر دون تغيير المتون. ترقيم كل حزمة ترقيم مصدرها كما هو ولا يطابق ترقيم كتب التطبيق السابقة.
+            </p>
+            <p className="font-bold" style={{ color: 'var(--theme-accent-strong)' }}>
+              الحالة: مصدّق جزئياً.
+            </p>
+          </div>
+
+          {/* ٦) الأذكار والأدعية وأسماء الله الحسنى */}
+          <div
+            className="rounded-2xl border p-4 space-y-2 text-xs sm:text-sm leading-relaxed"
+            style={{
+              backgroundColor: 'var(--theme-reading-bg)',
+              borderColor: 'var(--theme-border)',
+            }}
+          >
+            <h3 className="font-extrabold text-sm sm:text-[15px]" style={{ color: 'var(--theme-text-heading)' }}>
+              ٦) الأذكار والأدعية وأسماء الله الحسنى
+            </h3>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              الأذكار: قوبلت بحصن المسلم وبكتب الحديث الأصلية بأرقامها ودرجاتها. إذن حصن المسلم المطبوع: الطبع والتوزيع مجاناً دون حذف أو إضافة أو تغيير؛ ولا ترخيص رقمي صريح مثبت لإدماج نص الكتاب أو ترتيبه في تطبيق، فلا يُدّعى. نصوص القرآن والحديث ملك عام، ومواضع الحصن مذكورة للتوثيق والمقابلة فقط.
+            </p>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              الأدعية المأثورة وأسماء الله الحسنى بمعانيها وشواهدها: نصوص القرآن والسنة ملك عام؛ صياغة الجمع والترتيب والمعاني المختصرة ترخيصها غير موثق بعد، وكتب شرح الأسماء مرجع مقابلة.
+            </p>
+            <p className="font-bold" style={{ color: 'var(--theme-accent-strong)' }}>
+              الحالة: مصدّق جزئياً.
+            </p>
+          </div>
+
+          {/* ٧) فضائل السور والتجويد والقراءات والسيرة */}
+          <div
+            className="rounded-2xl border p-4 space-y-2 text-xs sm:text-sm leading-relaxed"
+            style={{
+              backgroundColor: 'var(--theme-reading-bg)',
+              borderColor: 'var(--theme-border)',
+            }}
+          >
+            <h3 className="font-extrabold text-sm sm:text-[15px]" style={{ color: 'var(--theme-text-heading)' }}>
+              ٧) فضائل السور والتجويد والقراءات والسيرة
+            </h3>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              فضائل السور وأسباب النزول والتجويد والقراءات: ما يؤخذ من مركز تفسير للدراسات القرآنية بترخيص CC BY 4.0 مع النسبة.
+            </p>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              السيرة النبوية: نص تأليف داخلي مختصر موثق المصادر فقرة فقرة؛ كتب السيرة للمقابلة والتوثيق لا للنسخ.
+            </p>
+            <p className="font-bold" style={{ color: 'var(--theme-accent-strong)' }}>
+              الحالة: مصدّق جزئياً.
+            </p>
+          </div>
+
+          {/* ٨) التلاوات الصوتية والأذان */}
+          <div
+            className="rounded-2xl border p-4 space-y-2 text-xs sm:text-sm leading-relaxed"
+            style={{
+              backgroundColor: 'var(--theme-reading-bg)',
+              borderColor: 'var(--theme-border)',
+            }}
+          >
+            <h3 className="font-extrabold text-sm sm:text-[15px]" style={{ color: 'var(--theme-text-heading)' }}>
+              ٨) التلاوات الصوتية والأذان
+            </h3>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              التلاوات: MP3Quran.net ينص في سياسة الخصوصية: «جميع الحقوق متاحة للجميع ويحق لأي زائر أو مطور استخدام اي مادة أو رابط من الموقع» (
+              <LinkText href="https://www.mp3quran.net/ar/privacy">https://www.mp3quran.net/ar/privacy</LinkText>
+              )، والتلاوات منسوبة لقرّائها. EveryAyah (
+              <LinkText href="https://everyayah.com/">https://everyayah.com/</LinkText>
+              ) لا ينشر ترخيصاً عاماً للصوتيات؛ البث منسوب لقارئه ومصدره دون إعادة استضافة أو ادعاء ترخيص. حقوق تسجيل كل قارئ الأصلية لا يوثقها أي منهما.
+            </p>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              الأذان: حقوق التسجيلات المحلية غير موثقة بعد؛ ما تعذر إثباته يُستبدل من مصدر مرخص دون إلغاء الميزة.
+            </p>
+            <p className="font-bold" style={{ color: 'var(--theme-accent-strong)' }}>
+              الحالة: التلاوات مصدّقة جزئياً، والأذان غير موثق بعد.
+            </p>
+          </div>
+
+          {/* ٩) مواقيت الصلاة والقبلة والتسميع */}
+          <div
+            className="rounded-2xl border p-4 space-y-2 text-xs sm:text-sm leading-relaxed"
+            style={{
+              backgroundColor: 'var(--theme-reading-bg)',
+              borderColor: 'var(--theme-border)',
+            }}
+          >
+            <h3 className="font-extrabold text-sm sm:text-[15px]" style={{ color: 'var(--theme-text-heading)' }}>
+              ٩) مواقيت الصلاة والقبلة والتسميع
+            </h3>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              مواقيت الصلاة والقبلة: حساب محلي على جهاز المستخدم بطرق معلنة له، والموقع الجغرافي لا يغادر الجهاز.
+            </p>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              التسميع الصوتي والبحث: معالجة الصوت خاضعة لسياسة متصفح المستخدم وخدمة التعرف فيه، ولا محتوى خارجي جديد.
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* مصادر المصحف الشريف */}
       <section
         aria-label="مصادر المصحف الشريف"
@@ -145,16 +403,7 @@ export const AboutAppView: React.FC<AboutAppViewProps> = ({ onBack }) => {
             </p>
             <p style={{ color: 'var(--theme-text-muted)' }}>
               الموقع الأصلي لمشروع الشمرلي الرقمي (كما هو مذكور في مصدر الإصدار):{' '}
-              <a
-                href="https://elgharibshamarly.site/"
-                target="_blank"
-                rel="noopener noreferrer"
-                dir="ltr"
-                className="font-bold underline underline-offset-4 hover:opacity-80 break-all"
-                style={{ color: 'var(--theme-primary)' }}
-              >
-                https://elgharibshamarly.site/
-              </a>
+              <LinkText href="https://elgharibshamarly.site/">https://elgharibshamarly.site/</LinkText>
             </p>
             <p style={{ color: 'var(--theme-text-muted)' }}>
               وتُحمّل صفحات الشمرلي في هذا التطبيق من مستودع روح وريحان المستقل (rooh-wa-rayhan-shamarli) لضمان عزل الملفات واستقلاليتها.
@@ -174,17 +423,7 @@ export const AboutAppView: React.FC<AboutAppViewProps> = ({ onBack }) => {
             </p>
             <p style={{ color: 'var(--theme-text-muted)' }}>
               المصحف العثماني: مصحف المدينة المنورة الصادر عن مجمع الملك فهد لطباعة المصحف الشريف{' '}
-              <a
-                href="https://qurancomplex.gov.sa/"
-                target="_blank"
-                rel="noopener noreferrer"
-                dir="ltr"
-                className="font-bold underline underline-offset-4 hover:opacity-80 break-all"
-                style={{ color: 'var(--theme-primary)' }}
-              >
-                https://qurancomplex.gov.sa/
-              </a>
-              .
+              <LinkText href="https://qurancomplex.gov.sa/">https://qurancomplex.gov.sa/</LinkText>.
             </p>
             <p style={{ color: 'var(--theme-text-muted)' }}>
               صور صفحات المصحف: Quran Foundation (حيث تُحمّل الصور الرقمية للصفحات وقت التشغيل من خوادم files.quran.app).
@@ -240,16 +479,7 @@ export const AboutAppView: React.FC<AboutAppViewProps> = ({ onBack }) => {
             <p style={{ color: 'var(--theme-text-muted)' }}>
               مصدر تلاوات القراء والروايات القرآنية المتواترة وبيانات التوقيت الزمني للآيات:
             </p>
-            <a
-              href="https://mp3quran.net/"
-              target="_blank"
-              rel="noopener noreferrer"
-              dir="ltr"
-              className="font-bold underline underline-offset-4 hover:opacity-80 break-all inline-block"
-              style={{ color: 'var(--theme-primary)' }}
-            >
-              https://mp3quran.net/
-            </a>
+            <LinkText href="https://mp3quran.net/">https://mp3quran.net/</LinkText>
           </div>
 
           <div
@@ -265,16 +495,7 @@ export const AboutAppView: React.FC<AboutAppViewProps> = ({ onBack }) => {
             <p style={{ color: 'var(--theme-text-muted)' }}>
               مصدر المقاطع الصوتية المفردة للآيات والصفحات المستخدمة في التلاوة المتصلة ومشاركة التلاوة المسموعة:
             </p>
-            <a
-              href="https://everyayah.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-              dir="ltr"
-              className="font-bold underline underline-offset-4 hover:opacity-80 break-all inline-block"
-              style={{ color: 'var(--theme-primary)' }}
-            >
-              https://everyayah.com/
-            </a>
+            <LinkText href="https://everyayah.com/">https://everyayah.com/</LinkText>
           </div>
         </div>
       </section>

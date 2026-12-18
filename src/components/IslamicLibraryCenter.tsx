@@ -259,6 +259,24 @@ export const IslamicLibraryCenter: React.FC<IslamicLibraryCenterProps> = ({
 
         <div>
           {/* 1. تبويب السنة النبوية */}
+          {activeTab === 'hadith' && !currentHadith && (
+            <div className="bg-[#142621] border border-[#4F936C]/40 rounded-2xl p-6 sm:p-8 text-center space-y-3 shadow-lg">
+              <Compass className="w-10 h-10 text-[#C59B27] mx-auto" />
+              <h3 className="text-base font-bold text-[#F6F2E9]">
+                حزم متون الحديث المرخّصة تُنزَّل عند الطلب فقط
+              </h3>
+              <p className="text-xs sm:text-sm text-[#B8B3A6] leading-relaxed max-w-lg mx-auto">
+                لا تُضمَّن نصوص الحديث داخل حزمة التطبيق. لفتح الكتب الثمانية المرخّصة (Sanadset 650K وOpen-Hadith-Data) وتنزيل أي كتاب بموافقتك الصريحة مع التحقق من SHA-256، عد إلى الشاشة الرئيسية وافتح قسم «كتب الحديث».
+              </p>
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-5 py-2.5 bg-[#059669] hover:bg-[#047857] text-[#F6F2E9] rounded-xl text-xs font-bold transition-colors"
+              >
+                العودة إلى كتب الحديث
+              </button>
+            </div>
+          )}
           {activeTab === 'hadith' && currentHadith && (
             <div className="space-y-4">
               {/* شريط اختيار الكتاب */}

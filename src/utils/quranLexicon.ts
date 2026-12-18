@@ -568,32 +568,24 @@ export async function getWordMeaning(
     }
   }
 
-  // 3. محاولة جلب تعريف الكلمة من التفسير الميسر للصفحة إن وردت بين هلالين
+  // 3. الاستفادة من التفسير الميسر المحمّل في الذاكرة إن وُجد دون قراءة ملف محلي مضمّن
   try {
-    const res = await fetch('/data/tafsir-by-page.json');
-    if (res.ok) {
-      const allPages = await res.json();
-      for (const pageItems of Object.values(allPages) as any[]) {
-        const item = pageItems.find(
-          (i: any) => i.surahNumber === surahNumber && i.ayahNumber === ayahNumber
-        );
-        if (item && item.tafsir) {
-          // البحث عن نمط (الكلمة) معناها
-          const regex = new RegExp(`\\((${clean}|${rawWord}|[^)]+)\\)\\s*([^(]{10,120})`, 'i');
-          const m = item.tafsir.match(regex);
-          if (m) {
-            return {
-              word: rawWord,
-              cleanWord: clean,
-              root: extractArabicRoot(clean),
-              partOfSpeech: 'لفظ قرآني كريم',
-              meaning: m[2].trim(),
-              explanation: `من تفسير الآية الكريمة: ${item.tafsir.substring(0, 180)}...`,
-              surahNumber,
-              ayahNumber,
-            };
-          }
-        }
+    const { getCachedMuyassarAyahSync } = await import('../services/licensedTafsirService');
+    const cachedTafsir = getCachedMuyassarAyahSync(surahNumber, ayahNumber);
+    if (cachedTafsir) {
+      const regex = new RegExp(`\\((${clean}|${rawWord}|[^)]+)\\)\\s*([^(]{10,120})`, 'i');
+      const m = cachedTafsir.match(regex);
+      if (m) {
+        return {
+          word: rawWord,
+          cleanWord: clean,
+          root: extractArabicRoot(clean),
+          partOfSpeech: 'لفظ قرآني كريم',
+          meaning: m[2].trim(),
+          explanation: `من تفسير الآية الكريمة: ${cachedTafsir.substring(0, 180)}...`,
+          surahNumber,
+          ayahNumber,
+        };
       }
     }
   } catch {}

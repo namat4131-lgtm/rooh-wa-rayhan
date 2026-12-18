@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { X, BookOpen, Copy, Check, Plus, Minus, Loader2 } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { X, BookOpen, Copy, Check, Plus, Minus, Loader2, RotateCcw, AlertCircle } from 'lucide-react';
 import { PageTafsirItem, PageMeta } from '../types/quran';
-import { getPageTafsir } from '../utils/tafsirStorage';
+import { getPageTafsir, MUYASSAR_ATTRIBUTION } from '../utils/tafsirStorage';
 import { toArabicDigits } from '../utils/arabicNumbers';
+import { normalizeTafsirDisplayText } from '../services/licensedTafsirService';
 
 interface TafsirModalProps {
   isOpen: boolean;
@@ -19,30 +20,46 @@ export const TafsirModal: React.FC<TafsirModalProps> = ({
 }) => {
   const [tafsirItems, setTafsirItems] = useState<PageTafsirItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [fontSize, setFontSize] = useState<number>(18);
   const [copiedAyah, setCopiedAyah] = useState<number | null>(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    let isMounted = true;
+  const loadPage = useCallback(() => {
+    let cancelled = false;
     setIsLoading(true);
+    setErrorMsg(null);
 
-    getPageTafsir(currentPage).then((items) => {
-      if (!isMounted) return;
-      setTafsirItems(items);
-      setIsLoading(false);
-    });
+    getPageTafsir(currentPage)
+      .then((items) => {
+        if (cancelled) return;
+        setTafsirItems(items);
+        setIsLoading(false);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setTafsirItems([]);
+        setErrorMsg(
+          err instanceof Error && err.message
+            ? err.message
+            : 'تعذّر تحميل التفسير الميسر لهذه الصفحة ولا توجد نسخة محفوظة محلياً. تحقق من الاتصال ثم أعد المحاولة.'
+        );
+        setIsLoading(false);
+      });
 
     return () => {
-      isMounted = false;
+      cancelled = true;
     };
-  }, [isOpen, currentPage]);
+  }, [currentPage]);
 
-  // النسخ الشرعي الموثق: الحفاظ على نص الآية والتفسير حرفياً دون تطبيع مع ذكر المصدر
+  useEffect(() => {
+    if (!isOpen) return;
+    return loadPage();
+  }, [isOpen, loadPage]);
+
   const copyTafsir = (item: PageTafsirItem) => {
-    const text = `﴿ ${item.ayahText} ﴾\n[سورة ${item.surahName}: ${item.ayahNumber}]\n\nالتفسير الميسر:\n${item.tafsir}\n(المصدر: التفسير الميسر — مجمع الملك فهد لطباعة المصحف الشريف)\n\n---\nرَوْحٌ وَرَيْحَانٌ | تطبيق إسلامي مجاني، دون إعلانات أو اشتراكات أو مقابل مالي`;
-    navigator.clipboard.writeText(text);
+    const cleanTafsir = normalizeTafsirDisplayText(item.tafsir || '');
+    const text = `﴿ ${item.ayahText} ﴾\n[سورة ${item.surahName}: ${item.ayahNumber}]\n\nالتفسير الميسر:\n${cleanTafsir}\n(${MUYASSAR_ATTRIBUTION})\n\nبواسطة تطبيق روح وريحان`;
+    navigator.clipboard.writeText(text).catch(() => {});
     setCopiedAyah(item.ayahNumber);
     setTimeout(() => setCopiedAyah(null), 2500);
   };
@@ -50,14 +67,13 @@ export const TafsirModal: React.FC<TafsirModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div 
+    <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-2 sm:p-4 animate-fade-in overflow-x-hidden"
       role="dialog"
       aria-modal="true"
       aria-labelledby="tafsir-title"
     >
       <div className="bg-[#FFFDF8] dark:bg-[#142621] border-2 border-[#D8D1C0] dark:border-[#D4AF47]/40 rounded-2xl sm:rounded-3xl w-full max-w-2xl max-h-[92dvh] h-[92dvh] sm:h-[88vh] flex flex-col shadow-2xl overflow-hidden text-[#1C1B18] dark:text-[#F6F2E9] transition-colors">
-        
         {/* ترويسة نافذة التفسير */}
         <div className="p-3 sm:p-4 border-b border-[#D8D1C0] dark:border-[#243B34] flex items-center justify-between gap-2 bg-[#FAF7F0] dark:bg-[#10201C] shrink-0">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
@@ -75,7 +91,6 @@ export const TafsirModal: React.FC<TafsirModalProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {/* أدوات تكبير وتصغير خط التفسير */}
             <div className="flex items-center bg-[#FFFDF8] dark:bg-[#10201C] rounded-xl border border-[#D8D1C0] dark:border-[#D4AF47]/40 p-0.5 text-xs shadow-xs">
               <button
                 onClick={() => setFontSize((f) => Math.max(14, f - 2))}
@@ -115,8 +130,23 @@ export const TafsirModal: React.FC<TafsirModalProps> = ({
             <div className="flex flex-col items-center justify-center h-48 gap-3">
               <Loader2 className="w-8 h-8 text-[#059669] dark:text-[#D4AF47] animate-spin" />
               <p className="text-xs font-semibold text-[#059669] dark:text-[#D4AF47]">
-                جاري تحميل التفسير الميسر للصفحة...
+                جاري تحميل التفسير الميسر للصفحة عند الطلب...
               </p>
+            </div>
+          ) : errorMsg ? (
+            <div className="flex flex-col items-center justify-center h-56 gap-3 text-center px-4">
+              <AlertCircle className="w-8 h-8 text-amber-600 dark:text-amber-400" />
+              <p className="text-sm font-bold text-[#0F2E26] dark:text-[#F6F2E9] leading-relaxed">
+                {errorMsg}
+              </p>
+              <button
+                type="button"
+                onClick={loadPage}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold transition rwr-focus"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span>إعادة المحاولة</span>
+              </button>
             </div>
           ) : tafsirItems.length === 0 ? (
             <div className="text-center py-12 text-[#545149] dark:text-[#B8B3A6]">
@@ -128,7 +158,6 @@ export const TafsirModal: React.FC<TafsirModalProps> = ({
                 key={`${item.surahNumber}-${item.ayahNumber}`}
                 className="bg-white dark:bg-[#051E16] border border-[#D8D1C0] dark:border-[#243B34] rounded-2xl p-3.5 sm:p-5 shadow-xs text-right space-y-3 transition hover:border-[#059669]/45 dark:hover:border-[#D4AF47]/60"
               >
-                {/* شريط رأس الآية: رقم الآية وزر النسخ */}
                 <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#D8D1C0] dark:border-[#243B34]">
                   <div className="flex items-center gap-2">
                     <span className="w-8 h-8 rounded-xl bg-[#F6F2E9] dark:bg-[#0C1815] text-[#059669] dark:text-[#D4AF47] border border-[#D8D1C0] dark:border-[#D4AF47]/40 flex items-center justify-center font-bold text-xs font-mono shrink-0 shadow-xs">
@@ -146,7 +175,7 @@ export const TafsirModal: React.FC<TafsirModalProps> = ({
                         ? 'bg-[#059669]/15 text-[#0F2E26] dark:text-[#F6F2E9] border border-[#0A9363]/40'
                         : 'bg-[#F6F2E9]/70 dark:bg-[#142621] text-[#545149] dark:text-[#B8B3A6] hover:text-[#059669] dark:hover:text-[#C59B27] hover:bg-[#059669]/10 dark:hover:bg-[#059669]/20 border border-[#D8D1C0] dark:border-[#243B34]'
                     }`}
-                    title="نسخ الآية الكريمة وتفسيرها الميسر مع المصدر"
+                    title="نسخ الآية الكريمة وتفسيرها الميسر مع المصدر والترخيص"
                     aria-label={`نسخ تفسير الآية ${item.ayahNumber}`}
                   >
                     {copiedAyah === item.ayahNumber ? (
@@ -163,7 +192,6 @@ export const TafsirModal: React.FC<TafsirModalProps> = ({
                   </button>
                 </div>
 
-                {/* الآية الشريفة بالرسم العثماني بعرض البطاقة الكامل */}
                 <p
                   className="font-quran font-bold text-[#0F2E26] dark:text-[#F6F2E9] w-full leading-loose text-right select-text break-words pb-3 border-b border-[#D8D1C0] dark:border-[#243B34]"
                   style={{ fontSize: `${fontSize + 4}px` }}
@@ -171,18 +199,21 @@ export const TafsirModal: React.FC<TafsirModalProps> = ({
                   ﴿ {item.ayahText} ﴾
                 </p>
 
-                {/* نص التفسير الميسر بعرض البطاقة الكامل */}
                 <div className="space-y-1.5">
                   <span className="text-[11px] font-bold text-[#059669] dark:text-[#B8B3A6] block">
                     التفسير الميسر:
                   </span>
                   <p
-                    className="text-[#1C1B18] dark:text-[#B8B3A6] w-full leading-relaxed font-sans text-right select-text break-words"
+                    className="text-[#1C1B18] dark:text-[#EAE3CF] w-full leading-relaxed font-sans text-right select-text break-words whitespace-pre-line"
                     style={{ fontSize: `${fontSize}px` }}
                   >
-                    {item.tafsir}
+                    {normalizeTafsirDisplayText(item.tafsir || '')}
                   </p>
                 </div>
+
+                <p className="text-[11px] text-[#545149] dark:text-[#B8B3A6] pt-2 border-t border-dashed border-[#D8D1C0] dark:border-[#243B34] leading-relaxed">
+                  {MUYASSAR_ATTRIBUTION}
+                </p>
               </div>
             ))
           )}
@@ -190,8 +221,8 @@ export const TafsirModal: React.FC<TafsirModalProps> = ({
 
         {/* تذييل النافذة */}
         <div className="p-3 sm:p-4 border-t border-[#D8D1C0] dark:border-[#243B34] flex flex-wrap items-center justify-between gap-2 bg-[#FAF7F0] dark:bg-[#10201C] text-xs text-[#545149] dark:text-[#B8B3A6] shrink-0">
-          <span className="font-medium text-[11px] sm:text-xs">
-            التفسير الميسر • نصوص محققة صادرة عن مجمع الملك فهد لطباعة المصحف الشريف
+          <span className="font-medium text-[11px] leading-snug flex-1 min-w-[200px]">
+            {MUYASSAR_ATTRIBUTION}
           </span>
           <button
             onClick={onClose}
@@ -200,7 +231,6 @@ export const TafsirModal: React.FC<TafsirModalProps> = ({
             إغلاق
           </button>
         </div>
-
       </div>
     </div>
   );

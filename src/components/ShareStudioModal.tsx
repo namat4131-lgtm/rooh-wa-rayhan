@@ -12,7 +12,6 @@ import {
   Sun,
   ArrowRight
 } from 'lucide-react';
-import { CANONICAL_HADITHS } from '../data/canonicalHadiths';
 import { RuhCardEmblem } from './RuhCardEmblem';
 import {
   formatAyahWithMarker,
@@ -50,8 +49,7 @@ const SHARE_PRESETS: SharePresetItem[] = [
     id: 'hadith_charity',
     category: 'hadith',
     header: 'من جوامع الكلم النبوي الشريف',
-    body: CANONICAL_HADITHS.find((h) => h.id === 'h_muslim_02')?.matn ||
-      'قَالَ رَسُولُ اللَّهِ ﷺ: «إِذَا مَاتَ الْإِنْسَانُ انْقَطَعَ عَنْهُ عَمَلُهُ إِلَّا مِنْ ثَلَاثَةٍ: إِلَّا مِنْ صَدَقَةٍ جَارِيَةٍ، أَوْ عِلْمٍ يُنْتَفَعُ بِهِ، أَوْ وَلَدٍ صَالِحٍ يَدْعُو لَهُ»',
+    body: 'قَالَ رَسُولُ اللَّهِ ﷺ: «إِذَا مَاتَ الْإِنْسَانُ انْقَطَعَ عَنْهُ عَمَلُهُ إِلَّا مِنْ ثَلَاثَةٍ: إِلَّا مِنْ صَدَقَةٍ جَارِيَةٍ، أَوْ عِلْمٍ يُنْتَفَعُ بِهِ، أَوْ وَلَدٍ صَالِحٍ يَدْعُو لَهُ»',
     source: 'صحيح مسلم — عن أبي هريرة رضي الله عنه'
   },
   {

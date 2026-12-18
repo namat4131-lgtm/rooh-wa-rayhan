@@ -28,6 +28,7 @@ import {
   BookHeart,
   Info,
   Bell,
+  HardDrive,
 } from 'lucide-react';
 import {
   POPULAR_CITIES,
@@ -40,11 +41,17 @@ import {
   formatRemainingArabic,
   formatArabicDates,
 } from '../utils/prayerTimes';
-import { CANONICAL_BOOKS, HadithBookId } from '../data/canonicalHadiths';
+import { HadithBookId } from '../data/canonicalHadiths';
 import {
-  CrossBookSearchResult,
-  searchAcrossAllHadithBooks,
-} from '../services/roohHadithService';
+  DownloadedHadithSearchResult,
+  LICENSED_HADITH_SPECS,
+  HADITH_LICENSED_NOTICE,
+  TOTAL_LICENSED_BYTES,
+  TOTAL_LICENSED_HADITHS,
+  formatBytesArabic,
+  getAllDownloadedBookIds,
+  searchDownloadedHadithBooks,
+} from '../services/licensedHadithService';
 import { AppNotificationPrefs } from '../utils/notificationSettings';
 import { NotificationPermissionBanner } from './NotificationSettingsModal';
 
@@ -151,17 +158,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const [isNightExpanded, setIsNightExpanded] = useState<boolean>(false);
   const [isGregorianPrimary, setIsGregorianPrimary] = useState<boolean>(false);
 
-  // محرك البحث الخاص بكتب الحديث الثمانية فقط أعلى قسم كتب الحديث الصحيحة
+  // محرك البحث في حزم الحديث المرخّصة المنزَّلة على جهاز المستخدم فقط (دون تنزيل تلقائي)
   const [hadithQuery, setHadithQuery] = useState<string>('');
   const [isSearchingHadith, setIsSearchingHadith] = useState<boolean>(false);
-  const [searchProgress, setSearchProgress] = useState<{ loaded: number; total: number } | null>(
-    null
-  );
-  const [hadithResults, setHadithResults] = useState<CrossBookSearchResult[] | null>(null);
+  const [hadithResults, setHadithResults] = useState<DownloadedHadithSearchResult[] | null>(null);
   const [hadithTotalMatches, setHadithTotalMatches] = useState<number>(0);
   const [hadithVisibleCount, setHadithVisibleCount] = useState<number>(12);
   const [hadithSearchError, setHadithSearchError] = useState<string | null>(null);
-  const searchAbortRef = useRef<AbortController | null>(null);
+  const [downloadedHadithIds, setDownloadedHadithIds] = useState<HadithBookId[]>([]);
+  const [searchedBookCount, setSearchedBookCount] = useState<number>(0);
 
   // تحديث الوقت والعد التنازلي للصلاة القادمة كل 15 ثانية
   useEffect(() => {
@@ -169,9 +174,21 @@ export const Dashboard: React.FC<DashboardProps> = ({
     return () => clearInterval(timer);
   }, []);
 
+  // فحص محلي فقط لمعرفة أي كتب منزّلة على جهاز المستخدم (لا يجلب شيئاً من الشبكة)
   useEffect(() => {
+    let active = true;
+    const syncDownloaded = () => {
+      getAllDownloadedBookIds()
+        .then((ids) => {
+          if (active) setDownloadedHadithIds(ids);
+        })
+        .catch(() => {});
+    };
+    syncDownloaded();
+    window.addEventListener('rwr-licensed-hadith-changed', syncDownloaded);
     return () => {
-      searchAbortRef.current?.abort();
+      active = false;
+      window.removeEventListener('rwr-licensed-hadith-changed', syncDownloaded);
     };
   }, []);
 
@@ -179,59 +196,46 @@ export const Dashboard: React.FC<DashboardProps> = ({
     e.preventDefault();
     const trimmed = hadithQuery.trim();
     if (!trimmed) {
-      searchAbortRef.current?.abort();
       setHadithResults(null);
       setHadithTotalMatches(0);
       setHadithSearchError(null);
       setIsSearchingHadith(false);
-      setSearchProgress(null);
+      setSearchedBookCount(0);
       return;
     }
-
-    searchAbortRef.current?.abort();
-    const controller = new AbortController();
-    searchAbortRef.current = controller;
 
     setIsSearchingHadith(true);
     setHadithSearchError(null);
     setHadithVisibleCount(12);
-    setSearchProgress({ loaded: 0, total: CANONICAL_BOOKS.length });
 
     try {
-      const { results, totalMatches, failedBooks } = await searchAcrossAllHadithBooks(trimmed, {
-        signal: controller.signal,
-        maxResults: 150,
-        onProgress: (loaded, total) => setSearchProgress({ loaded, total }),
-      });
+      const { results, totalMatches, searchedBooks } = await searchDownloadedHadithBooks(trimmed, 150);
+      setSearchedBookCount(searchedBooks.length);
 
-      if (controller.signal.aborted) return;
-
-      setHadithResults(results);
-      setHadithTotalMatches(totalMatches);
-      if (failedBooks.length === CANONICAL_BOOKS.length) {
-        setHadithSearchError('تعذّر الوصول إلى فهارس الكتب حالياً. تحقق من الاتصال بالإنترنت ثم أعد المحاولة.');
-      } else if (failedBooks.length > 0) {
-        setHadithSearchError(`تعذّر فحص ${failedBooks.length} من الكتب؛ النتائج المعروضة من بقية الكتب.`);
+      if (searchedBooks.length === 0) {
+        setHadithResults([]);
+        setHadithTotalMatches(0);
+        setHadithSearchError(
+          'لا توجد حزم حديث منزَّلة على جهازك بعد. افتح أي كتاب أدناه ووافق على تنزيله لتتمكن من البحث فيه دون إنترنت.'
+        );
+      } else {
+        setHadithResults(results);
+        setHadithTotalMatches(totalMatches);
       }
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return;
-      setHadithSearchError('حدث خطأ أثناء البحث في كتب الحديث. يرجى إعادة المحاولة.');
+    } catch {
+      setHadithSearchError('حدث خطأ أثناء البحث في الحزم المحفوظة محلياً. يرجى إعادة المحاولة.');
     } finally {
-      if (!controller.signal.aborted) {
-        setIsSearchingHadith(false);
-        setSearchProgress(null);
-      }
+      setIsSearchingHadith(false);
     }
   };
 
   const handleClearHadithSearch = () => {
-    searchAbortRef.current?.abort();
     setHadithQuery('');
     setHadithResults(null);
     setHadithTotalMatches(0);
     setHadithSearchError(null);
     setIsSearchingHadith(false);
-    setSearchProgress(null);
+    setSearchedBookCount(0);
   };
 
   const prayerSettings = useMemo(
@@ -1063,13 +1067,28 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   className="font-surah-title font-bold text-lg sm:text-xl leading-snug"
                   style={{ color: 'var(--theme-text-heading)' }}
                 >
-                  كتب الحديث الصحيحة
+                  كتب الحديث المرخّصة
                 </h2>
-                <p className="text-[11px]" style={{ color: 'var(--theme-text-muted)' }}>
-                  تصفح وبحث داخل الكتب الثمانية المعتمدة
+                <p className="text-[11px] tabular-nums" style={{ color: 'var(--theme-text-muted)' }}>
+                  ٨ حزم متون اختيارية للتنزيل بموافقتك ({TOTAL_LICENSED_HADITHS.toLocaleString('en-US')} حديث · {formatBytesArabic(TOTAL_LICENSED_BYTES)})
                 </p>
               </div>
             </div>
+          </div>
+
+          <div
+            className="rounded-xl border px-3 py-2 text-[11px] leading-relaxed flex items-start gap-2"
+            style={{
+              backgroundColor: 'var(--theme-accent-soft)',
+              borderColor: 'var(--theme-accent)',
+              color: 'var(--theme-text-heading)',
+            }}
+          >
+            <Info
+              className="w-3.5 h-3.5 shrink-0 mt-0.5"
+              style={{ color: 'var(--theme-accent-strong)' }}
+            />
+            <span>{HADITH_LICENSED_NOTICE}</span>
           </div>
 
           {/* محرك بحث أعلى قسم كتب الحديث الصحيحة يخص الكتب الثمانية فقط */}
@@ -1085,7 +1104,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   data-testid="hadith-books-search-input"
                   value={hadithQuery}
                   onChange={(e) => setHadithQuery(e.target.value)}
-                  placeholder="ابحث في الكتب الثمانية (النص، الراوي، الرقم، الكتاب)..."
+                  placeholder="ابحث داخل الحزم المنزَّلة على جهازك (المتن أو رقم المصدر)..."
                   className="w-full min-h-[44px] rounded-2xl border pr-10 pl-9 py-2 text-xs sm:text-sm rwr-focus"
                   style={{
                     backgroundColor: 'var(--theme-reading-bg)',
@@ -1125,7 +1144,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </button>
             </div>
 
-            {isSearchingHadith && searchProgress && (
+            {isSearchingHadith && (
               <div
                 className="rounded-xl border px-3 py-2 flex items-center gap-2 text-xs font-semibold"
                 style={{
@@ -1135,9 +1154,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 }}
               >
                 <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" style={{ color: 'var(--theme-primary)' }} />
-                <span>
-                  جاري البحث في فهارس الكتب الثمانية ({searchProgress.loaded}/{searchProgress.total})...
-                </span>
+                <span>جاري البحث داخل الحزم المحفوظة على جهازك...</span>
               </div>
             )}
 
@@ -1159,8 +1176,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
             )}
           </form>
 
-          {/* نتائج البحث عبر الكتب الثمانية */}
-          {hadithResults !== null && !isSearchingHadith && (
+          {/* نتائج البحث عبر الحزم المنزَّلة محلياً فقط */}
+          {hadithResults !== null && !isSearchingHadith && searchedBookCount > 0 && (
             <div
               data-testid="hadith-books-search-results"
               className="rounded-2xl border p-3.5 space-y-2.5 animate-fade-in"
@@ -1172,8 +1189,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="font-extrabold tabular-nums" style={{ color: 'var(--theme-text-heading)' }}>
                   {hadithTotalMatches === 0
-                    ? 'لا توجد نتائج مطابقة في الكتب الثمانية'
-                    : `عُثر على ${hadithTotalMatches.toLocaleString('ar-EG')} حديث مطابق`}
+                    ? `لا توجد نتائج مطابقة في الحزم المنزَّلة (${searchedBookCount})`
+                    : `عُثر على ${hadithTotalMatches.toLocaleString('en-US')} حديث مطابق في ${searchedBookCount} حزم منزَّلة`}
                 </span>
                 <button
                   type="button"
@@ -1207,7 +1224,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                               color: 'var(--theme-primary)',
                             }}
                           >
-                            {res.shortNameAr}
+                            {res.shortTitleAr}
                           </span>
                           <span
                             className="text-[11px] font-extrabold px-2 py-0.5 rounded-lg border tabular-nums"
@@ -1217,19 +1234,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
                               color: 'var(--theme-text-heading)',
                             }}
                           >
-                            حديث {res.hadithNumber}
+                            حديث {res.hadithNumber} (ترقيم المصدر)
                           </span>
-                          {res.gradeLabelAr && (
-                            <span
-                              className="text-[10.5px] font-bold px-2 py-0.5 rounded-lg"
-                              style={{
-                                backgroundColor: 'var(--theme-accent-soft)',
-                                color: 'var(--theme-accent-strong)',
-                              }}
-                            >
-                              {res.gradeLabelAr}
-                            </span>
-                          )}
+                          <span
+                            className="text-[10px] font-semibold"
+                            style={{ color: 'var(--theme-text-muted)' }}
+                          >
+                            {res.licenseLabel}
+                          </span>
                         </div>
                         <ChevronLeft
                           className="w-4 h-4 shrink-0"
@@ -1237,28 +1249,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         />
                       </div>
 
-                      {(res.companionNameAr || res.chapterTitleAr) && (
-                        <p
-                          className="text-[11px] font-semibold truncate"
-                          style={{ color: 'var(--theme-text-muted)' }}
-                        >
-                          {[
-                            res.companionNameAr ? `الراوي: ${res.companionNameAr}` : null,
-                            res.chapterTitleAr || null,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </p>
-                      )}
-
-                      {res.excerpt && (
-                        <p
-                          className="font-surah-title text-[15px] leading-relaxed line-clamp-2"
-                          style={{ color: 'var(--theme-text-heading)' }}
-                        >
-                          {res.excerpt}
-                        </p>
-                      )}
+                      <p
+                        className="font-surah-title text-[15px] leading-relaxed line-clamp-2"
+                        style={{ color: 'var(--theme-text-heading)' }}
+                      >
+                        {res.matn || res.text}
+                      </p>
                     </button>
                   ))}
 
@@ -1281,20 +1277,21 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
           )}
 
-          {/* أيقونات الكتب الثمانية المستقلة */}
+          {/* أيقونات الكتب الثمانية المرخّصة المستقلة */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            {CANONICAL_BOOKS.map((book, idx) => {
+            {LICENSED_HADITH_SPECS.map((spec, idx) => {
               const useAccentTone = idx % 2 === 1;
+              const isDownloaded = downloadedHadithIds.includes(spec.id);
               return (
                 <button
-                  key={book.id}
+                  key={spec.id}
                   type="button"
-                  data-testid={`open-hadith-book-${book.id}`}
-                  onClick={() => onOpenHadithBook(book.id, null)}
-                  className="rounded-2xl border px-3 py-3.5 text-center flex flex-col items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer rwr-focus group"
+                  data-testid={`open-hadith-book-${spec.id}`}
+                  onClick={() => onOpenHadithBook(spec.id, null)}
+                  className="rounded-2xl border px-3 py-3 text-center flex flex-col items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer rwr-focus group relative"
                   style={{
                     backgroundColor: 'var(--theme-reading-bg)',
-                    borderColor: 'var(--theme-border)',
+                    borderColor: isDownloaded ? 'var(--theme-primary)' : 'var(--theme-border)',
                   }}
                 >
                   <div
@@ -1315,7 +1312,22 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     className="text-xs sm:text-[13px] font-extrabold leading-snug"
                     style={{ color: 'var(--theme-text-heading)' }}
                   >
-                    {book.shortNameAr}
+                    {spec.shortTitleAr}
+                  </span>
+                  <span
+                    className="text-[10px] font-bold inline-flex items-center gap-1 tabular-nums"
+                    style={{
+                      color: isDownloaded ? 'var(--theme-primary)' : 'var(--theme-text-muted)',
+                    }}
+                  >
+                    {isDownloaded ? (
+                      <>
+                        <HardDrive className="w-3 h-3 shrink-0" />
+                        <span>محفوظ</span>
+                      </>
+                    ) : (
+                      <span>{(spec.sizeBytes / (1024 * 1024)).toFixed(2)} MB</span>
+                    )}
                   </span>
                 </button>
               );

@@ -28,7 +28,10 @@ import { toArabicDigits } from '../utils/arabicNumbers';
 import { saveBookmark } from '../utils/bookmarkStorage';
 import {
   TafsirSource,
-  getAyahTafsirContent
+  TAFSIR_SOURCES,
+  getAyahTafsirContent,
+  getTafsirAttribution,
+  QURTUBI_SUSPENDED_NOTICE,
 } from '../utils/extendedTafsirStorage';
 
 interface AyahActionDropdownProps {
@@ -70,6 +73,8 @@ export const AyahActionDropdown: React.FC<AyahActionDropdownProps> = ({
   const [reciterSearch, setReciterSearch] = useState<string>('');
   const [readingContent, setReadingContent] = useState<string>('');
   const [loadingContent, setLoadingContent] = useState<boolean>(false);
+  const [contentError, setContentError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState<number>(0);
   const [copied, setCopied] = useState<boolean>(false);
   const [copiedTafsir, setCopiedTafsir] = useState<boolean>(false);
   const [bookmarked, setBookmarked] = useState<boolean>(false);
@@ -147,38 +152,14 @@ export const AyahActionDropdown: React.FC<AyahActionDropdownProps> = ({
     return 0;
   });
 
-  // قائمة الخيارات المعتمدة للتفاسير والإعراب وأسباب النزول ومعاني الكلمات (على غرار مصحف المدينة التفاعلي)
+  // قائمة المصادر المرخّصة للتفسير وعلوم الآية (القرطبي معلّق حقوقياً ولا يُعرض تبويب يوهم بوجوده)
   const tafsirOptions = [
     {
       id: 'muyassar' as TafsirSource,
-      title: 'التفسير الميسر (مجمع الملك فهد)',
-      subtitle: 'بيان المعنى الإجمالي للآية بعبارة واضحة ومختصرة',
+      title: 'التفسير الميسر',
+      subtitle: 'مجمع الملك فهد — النص من مركز تفسير CC BY 4.0',
       icon: BookOpen,
       badge: 'معتمد',
-      actionText: 'انسدال',
-    },
-    {
-      id: 'words' as TafsirSource,
-      title: 'معاني الكلمات والمفردات',
-      subtitle: 'معجم ألفاظ الآية وجذورها ودلالتها اللغوية بالضغط على الكلمة',
-      icon: Scroll,
-      badge: 'معجم',
-      actionText: 'انسدال',
-    },
-    {
-      id: 'asbab_nuzul' as TafsirSource,
-      title: 'أسباب النزول',
-      subtitle: 'مناسبة نزول الآية والوقائع النبوية المحققة للواحدي',
-      icon: HelpCircle,
-      badge: 'الواحدي',
-      actionText: 'انسدال',
-    },
-    {
-      id: 'irab' as TafsirSource,
-      title: 'إعراب الآية وبيانها',
-      subtitle: 'التفصيل النحوي والإعرابي لكلمات وتراكيب الآية الكريمة',
-      icon: Feather,
-      badge: 'نحو',
       actionText: 'انسدال',
     },
     {
@@ -206,41 +187,63 @@ export const AyahActionDropdown: React.FC<AyahActionDropdownProps> = ({
       actionText: 'انسدال',
     },
     {
-      id: 'qurtubi' as TafsirSource,
-      title: 'تفسير القرطبي',
-      subtitle: 'الجامع لأحكام القرآن وبيان الفقه واللغة',
-      icon: BookOpen,
-      badge: 'أحكام',
-      actionText: 'انسدال',
-    },
-    {
       id: 'baghawi' as TafsirSource,
       title: 'تفسير البغوي',
       subtitle: 'معالم التنزيل في التفسير والاعتقاد',
       icon: BookOpen,
-      badge: 'سلفي',
+      badge: 'تفسير',
+      actionText: 'انسدال',
+    },
+    {
+      id: 'irab' as TafsirSource,
+      title: 'إعراب القرآن',
+      subtitle: 'التفصيل النحوي والإعرابي لكلمات وتراكيب الآية الكريمة',
+      icon: Feather,
+      badge: 'نحو',
+      actionText: 'انسدال',
+    },
+    {
+      id: 'words' as TafsirSource,
+      title: 'معاني الكلمات',
+      subtitle: 'أزواج الكلمة ومعناها بترتيب الآية من المصدر المرخص',
+      icon: Scroll,
+      badge: 'معاني',
+      actionText: 'انسدال',
+    },
+    {
+      id: 'asbab_nuzul' as TafsirSource,
+      title: 'أسباب النزول',
+      subtitle: 'تغطي 201 آية في 50 سورة موثقة في المصدر',
+      icon: HelpCircle,
+      badge: 'موثق',
       actionText: 'انسدال',
     },
   ];
 
   // تحميل محتوى القسم المنسدل عند فتحه أو تغيير الآية
   useEffect(() => {
-    if (!expandedSource || expandedSource === 'words') {
+    if (!expandedSource) {
       return;
     }
 
     let isMounted = true;
     setLoadingContent(true);
-    getAyahTafsirContent(ayah.surahNumber, ayah.ayahNumber, expandedSource, ayah.text)
+    setContentError(null);
+    getAyahTafsirContent(ayah.surahNumber, ayah.ayahNumber, expandedSource, undefined, ayah.page)
       .then((content) => {
         if (isMounted) {
           setReadingContent(content);
           setLoadingContent(false);
         }
       })
-      .catch(() => {
+      .catch((err) => {
         if (isMounted) {
-          setReadingContent('تعذر جلب التفسير حالياً، يرجى المحاولة لاحقاً.');
+          setReadingContent('');
+          setContentError(
+            err instanceof Error && err.message
+              ? err.message
+              : 'تعذّر جلب النص من المصدر حالياً. تحقق من الاتصال ثم أعد المحاولة.'
+          );
           setLoadingContent(false);
         }
       });
@@ -248,7 +251,7 @@ export const AyahActionDropdown: React.FC<AyahActionDropdownProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [expandedSource, ayah]);
+  }, [expandedSource, ayah, reloadNonce]);
 
   const handleToggleExpand = (sourceId: TafsirSource) => {
     if (expandedSource === sourceId) {
@@ -265,9 +268,12 @@ export const AyahActionDropdown: React.FC<AyahActionDropdownProps> = ({
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleCopyWithTafsir = (title: string) => {
-    const text = `${ayah.text.trim()} ﴿${toArabicDigits(ayah.ayahNumber)}﴾\n[سورة ${ayah.surahName}: ${toArabicDigits(ayah.ayahNumber)}]\n\n${title}:\n${readingContent}`;
-    navigator.clipboard.writeText(text);
+  const handleCopyWithTafsir = (sourceId: TafsirSource, title: string) => {
+    const attribution =
+      TAFSIR_SOURCES.find((s) => s.id === sourceId)?.attribution ||
+      getTafsirAttribution(sourceId);
+    const text = `${ayah.text.trim()} ﴿${toArabicDigits(ayah.ayahNumber)}﴾\n[سورة ${ayah.surahName}: ${toArabicDigits(ayah.ayahNumber)}]\n\n${title}:\n${readingContent}\n(${attribution})\n\nبواسطة تطبيق روح وريحان`;
+    navigator.clipboard.writeText(text).catch(() => {});
     setCopiedTafsir(true);
     setTimeout(() => setCopiedTafsir(false), 2000);
   };
@@ -793,47 +799,62 @@ export const AyahActionDropdown: React.FC<AyahActionDropdownProps> = ({
                 {/* المحتوى المنسدل تحت العنصر مباشرة */}
                 {isExpanded && (
                   <div className="px-3.5 pb-3.5 pt-2 border-t border-[#D8D1C0] dark:border-[#243B34] bg-[#FAF7F0] dark:bg-[#10201C] animate-fade-in">
-                    {opt.id === 'words' ? (
-                      <div className="space-y-2.5">
-                        <p className="text-xs text-[#545149] dark:text-[#B8B3A6] font-sans">
-                          اضغط على أي كلمة من الآية الكريمة لفتح معجمها اللغوي وجذرها ووزنها الصرفي:
-                        </p>
-                        <div className="flex flex-wrap gap-2 justify-center py-1.5">
-                          {ayah.text
-                            .replace(/[۞۩]/g, '')
-                            .split(/\s+/)
-                            .filter(Boolean)
-                            .map((word, wIdx) => (
-                              <button
-                                key={wIdx}
-                                type="button"
-                                onClick={() => {
-                                  if (onOpenWordLexicon) {
-                                    onClose();
-                                    onOpenWordLexicon(word, ayah);
-                                  }
-                                }}
-                                className="px-3 py-1.5 rounded-xl bg-[#FFFDF8] hover:bg-[#F6F2E9] dark:bg-[#142621] dark:hover:bg-[#1B332C] text-[#0F2E26] dark:text-[#F6F2E9] border border-[#D8D1C0] dark:border-[#243B34] hover:border-[#C59B27] font-quran text-lg font-bold shadow-2xs active:scale-95 transition"
-                              >
-                                {word}
-                              </button>
-                            ))}
-                        </div>
-                      </div>
-                    ) : loadingContent ? (
+                    {loadingContent ? (
                       <div className="py-6 text-center text-[#545149] dark:text-[#B8B3A6] flex flex-col items-center gap-2">
                         <div className="w-5 h-5 border-2 border-[#059669] border-t-transparent rounded-full animate-spin" />
                         <span className="text-xs">جاري تحميل {opt.title}...</span>
                       </div>
+                    ) : contentError ? (
+                      <div className="py-4 text-center space-y-2.5">
+                        <p className="text-xs text-rose-700 dark:text-rose-300 font-semibold leading-relaxed">
+                          {contentError}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setReloadNonce((n) => n + 1)}
+                          className="px-3 py-1.5 rounded-xl bg-[#059669] text-white text-xs font-bold hover:bg-[#047857] transition"
+                        >
+                          إعادة المحاولة
+                        </button>
+                      </div>
                     ) : (
                       <div className="space-y-2.5">
-                        <div className="whitespace-pre-line font-sans text-xs sm:text-sm leading-loose text-[#1C1B18] dark:text-[#F6F2E9] text-justify">
+                        <div className="whitespace-pre-line font-sans text-xs sm:text-sm leading-loose text-[#1C1B18] dark:text-[#F6F2E9] text-right select-text">
                           {readingContent}
                         </div>
-                        <div className="flex items-center justify-end pt-1.5 border-t border-[#D8D1C0] dark:border-[#243B34]">
+                        {opt.id === 'words' && onOpenWordLexicon && (
+                          <div className="pt-2 border-t border-[#D8D1C0] dark:border-[#243B34] space-y-1.5">
+                            <p className="text-[11px] text-[#545149] dark:text-[#B8B3A6] font-sans">
+                              أو اضغط على أي كلمة من الآية لفتح معجمها الصرفي:
+                            </p>
+                            <div className="flex flex-wrap gap-1.5 py-0.5">
+                              {ayah.text
+                                .replace(/[۞۩]/g, '')
+                                .split(/\s+/)
+                                .filter(Boolean)
+                                .map((word, wIdx) => (
+                                  <button
+                                    key={wIdx}
+                                    type="button"
+                                    onClick={() => {
+                                      onClose();
+                                      onOpenWordLexicon(word, ayah);
+                                    }}
+                                    className="px-2.5 py-1 rounded-xl bg-[#FFFDF8] hover:bg-[#F6F2E9] dark:bg-[#142621] text-[#0F2E26] dark:text-[#F6F2E9] border border-[#D8D1C0] dark:border-[#243B34] font-quran text-base font-bold transition"
+                                  >
+                                    {word}
+                                  </button>
+                                ))}
+                            </div>
+                          </div>
+                        )}
+                        <p className="text-[10.5px] text-[#545149] dark:text-[#B8B3A6] pt-2 border-t border-dashed border-[#D8D1C0] dark:border-[#243B34] leading-relaxed">
+                          {getTafsirAttribution(opt.id)}
+                        </p>
+                        <div className="flex items-center justify-end pt-1">
                           <button
                             type="button"
-                            onClick={() => handleCopyWithTafsir(opt.title)}
+                            onClick={() => handleCopyWithTafsir(opt.id, opt.title)}
                             className="px-3 py-1 rounded-xl bg-[#FFFDF8] dark:bg-[#142621] border border-[#D8D1C0] dark:border-[#243B34] text-[11px] font-bold text-[#059669] dark:text-[#D4AF47] flex items-center gap-1 hover:bg-[#F6F2E9] dark:hover:bg-[#1B332C] transition"
                           >
                             {copiedTafsir ? (
@@ -856,6 +877,9 @@ export const AyahActionDropdown: React.FC<AyahActionDropdownProps> = ({
               </div>
             );
           })}
+          <div className="rounded-2xl border border-amber-500/35 bg-amber-50/70 dark:bg-amber-950/20 px-3.5 py-2.5 text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed">
+            {QURTUBI_SUSPENDED_NOTICE}
+          </div>
         </div>
 
         {/* أسفل النافذة */}

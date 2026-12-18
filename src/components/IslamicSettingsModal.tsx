@@ -781,18 +781,22 @@ export const IslamicSettingsModal: React.FC<IslamicSettingsModalProps> = ({
               </label>
               <select
                 id="default-tafsir-select"
-                value={defaultTafsir}
+                value={defaultTafsir === 'qurtubi' ? 'muyassar' : defaultTafsir}
                 onChange={(e) => handleDefaultTafsirChange(e.target.value)}
                 className="w-full px-3.5 py-2.5 bg-[#FFFDF8] dark:bg-[#142621] border border-[#D8D1C0] dark:border-[#D4AF47]/40 rounded-xl text-xs sm:text-sm font-bold text-[#0F2E26] dark:text-[#F6F2E9] focus:outline-none focus:border-[#C59B27]"
               >
-                <option value="saadi">تيسير الكريم الرحمن في تفسير كلام المنان (تفسير السعدي)</option>
-                <option value="ibnkathir">تفسير القرآن العظيم (تفسير ابن كثير)</option>
-                <option value="tabari">جامع البيان في تأويل آي القرآن (تفسير الطبري)</option>
-                <option value="qurtubi">الجامع لأحكام القرآن (تفسير القرطبي)</option>
-                <option value="baghawi">معالم التنزيل (تفسير البغوي)</option>
-                <option value="asbab">أسباب النزول للواحدي</option>
-                <option value="irab">الجدول في إعراب القرآن الكريم</option>
+                <option value="muyassar">التفسير الميسر (مجمع الملك فهد — عبر مركز تفسير CC BY 4.0)</option>
+                <option value="saadi">تفسير السعدي — تيسير الكريم الرحمن</option>
+                <option value="ibnkathir">تفسير ابن كثير — تفسير القرآن العظيم</option>
+                <option value="tabari">تفسير الطبري — جامع البيان</option>
+                <option value="baghawi">تفسير البغوي — معالم التنزيل</option>
+                <option value="irab">إعراب القرآن</option>
+                <option value="words">معاني الكلمات</option>
+                <option value="asbab">أسباب النزول</option>
               </select>
+              <p className="text-[11px] text-[#545149] dark:text-[#B8B3A6] leading-relaxed">
+                تنبيه: تفسير القرطبي معلّق حقوقياً حالياً ولا يُعرض نصه أو يُجلب حتى يثبت إذن مكتوب. جميع المصادر المتاحة منسوبة لمركز تفسير للدراسات القرآنية (https://tafsir.net) — CC BY 4.0.
+              </p>
             </div>
           </div>
         )}

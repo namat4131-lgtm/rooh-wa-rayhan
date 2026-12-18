@@ -42,11 +42,12 @@ import {
   ClassicalTafsirType,
   fetchClassicalTafsir,
   fetchWordMeanings,
+  fetchAsbabAlNuzul,
+  fetchAyahIrab,
   getCachedTafsirSync,
   getCachedWordMeaningsSync,
   preloadPageTafsir,
-  getAsbabAlNuzul,
-  getAyahIrab,
+  QURTUBI_SUSPENDED_NOTICE,
   stripArabicTashkeel
 } from '../data/quranLinguistics';
 import {
@@ -1816,6 +1817,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
     sentencesGrammar: string;
   } | null>(null);
   const [isLoadingLibrary, setIsLoadingLibrary] = useState<boolean>(false);
+  const [libraryError, setLibraryError] = useState<string | null>(null);
   const [readerFontSize, setReaderFontSize] = useState<number>(20);
 
   // Modals for Surahs / Ajzaa & Hizbs / Page Jump & Quran Search
@@ -2561,87 +2563,96 @@ export const MushafView: React.FC<MushafViewProps> = ({
   // ============================================================================
   const loadLibraryData = useCallback(
     async (ayah: PageAyah, option: LinguisticOption) => {
-      // 1. Check Synchronous Local Cache First (0ms — no spinner if already cached!)
-      if (option.id === 'asbab') {
-        const asbabText = getAsbabAlNuzul(
-          ayah.surah.number,
-          ayah.numberInSurah,
-          ayah.surah.name
-        );
-        setLibraryIrabData(null);
-        setLibraryContent(asbabText);
-        setIsLoadingLibrary(false);
-        return;
-      }
+      setLibraryError(null);
 
-      if (option.id === 'irab') {
-        const irabObj = getAyahIrab(
-          ayah.surah.number,
-          ayah.numberInSurah,
-          ayah.text,
-          ayah.surah.name
-        );
-        setLibraryContent('');
-        setLibraryIrabData(irabObj);
-        setIsLoadingLibrary(false);
-        return;
-      }
-
-      if (option.id === 'maani') {
-        const syncMaani = getCachedWordMeaningsSync(
-          ayah.surah.number,
-          ayah.numberInSurah,
-          ayah.text,
-          ayah.surah.name
-        );
-        if (syncMaani) {
+      try {
+        if (option.id === 'asbab') {
+          setIsLoadingLibrary(true);
           setLibraryIrabData(null);
-          setLibraryContent(syncMaani);
+          const asbabText = await fetchAsbabAlNuzul(
+            ayah.surah.number,
+            ayah.numberInSurah
+          );
+          setLibraryContent(asbabText);
           setIsLoadingLibrary(false);
           return;
         }
+
+        if (option.id === 'irab') {
+          setIsLoadingLibrary(true);
+          setLibraryIrabData(null);
+          const irabText = await fetchAyahIrab(
+            ayah.surah.number,
+            ayah.numberInSurah
+          );
+          setLibraryContent(irabText);
+          setIsLoadingLibrary(false);
+          return;
+        }
+
+        if (option.id === 'maani') {
+          const syncMaani = getCachedWordMeaningsSync(
+            ayah.surah.number,
+            ayah.numberInSurah,
+            ayah.text,
+            ayah.surah.name
+          );
+          if (syncMaani) {
+            setLibraryIrabData(null);
+            setLibraryContent(syncMaani);
+            setIsLoadingLibrary(false);
+            return;
+          }
+          setIsLoadingLibrary(true);
+          setLibraryIrabData(null);
+          const text = await fetchWordMeanings(
+            ayah.surah.number,
+            ayah.numberInSurah,
+            ayah.number,
+            ayah.text,
+            ayah.surah.name,
+            currentPage
+          );
+          setLibraryContent(text);
+          setIsLoadingLibrary(false);
+          return;
+        }
+
+        const tafsirType = option.id as ClassicalTafsirType;
+        const syncTafsir = getCachedTafsirSync(
+          tafsirType,
+          ayah.surah.number,
+          ayah.numberInSurah
+        );
+        if (syncTafsir) {
+          setLibraryIrabData(null);
+          setLibraryContent(syncTafsir);
+          setIsLoadingLibrary(false);
+          void preloadPageTafsir(tafsirType, currentPage);
+          return;
+        }
+
         setIsLoadingLibrary(true);
         setLibraryIrabData(null);
-        const text = await fetchWordMeanings(
+        const tafsirText = await fetchClassicalTafsir(
+          tafsirType,
           ayah.surah.number,
           ayah.numberInSurah,
           ayah.number,
-          ayah.text,
-          ayah.surah.name,
           currentPage
         );
-        setLibraryContent(text);
+        setLibraryContent(tafsirText);
         setIsLoadingLibrary(false);
-        return;
-      }
-
-      const tafsirType = option.id as ClassicalTafsirType;
-      const syncTafsir = getCachedTafsirSync(
-        tafsirType,
-        ayah.surah.number,
-        ayah.numberInSurah
-      );
-      if (syncTafsir) {
+      } catch (err) {
         setLibraryIrabData(null);
-        setLibraryContent(syncTafsir);
+        setLibraryContent('');
+        setLibraryError(
+          err instanceof Error && err.message
+            ? err.message
+            : 'تعذّر تحميل النص من المصدر ولا توجد نسخة محفوظة محلياً. تحقق من الاتصال ثم أعد المحاولة.'
+        );
         setIsLoadingLibrary(false);
-        // Ensure rest of currentPage is preloaded in background for this Tafsir
-        void preloadPageTafsir(tafsirType, currentPage);
-        return;
       }
-
-      // 2. Not in local cache yet -> fetch on-demand & cache page batch
-      setIsLoadingLibrary(true);
-      setLibraryIrabData(null);
-      const tafsirText = await fetchClassicalTafsir(
-        tafsirType,
-        ayah.surah.number,
-        ayah.numberInSurah,
-        ayah.number,
-        currentPage
-      );
-      setLibraryContent(tafsirText);
-      setIsLoadingLibrary(false);
     },
     [currentPage]
   );
@@ -4618,6 +4629,25 @@ export const MushafView: React.FC<MushafViewProps> = ({
                     جاري تحضير {activeLibraryTab.title}...
                   </p>
                 </div>
+              ) : libraryError ? (
+                <div
+                  className={`py-10 px-6 text-center space-y-4 rounded-2xl border ${
+                    isDark ? 'bg-[#1e1c18] border-white/10' : 'bg-white border-[#e6dfd0]'
+                  }`}
+                >
+                  <p className={`text-sm font-bold leading-relaxed ${isDark ? 'text-amber-300' : 'text-amber-900'}`}>
+                    {libraryError}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (selectedAyah) void loadLibraryData(selectedAyah, activeLibraryTab);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-[#1b8a4e] hover:bg-[#15703f] text-white text-xs font-bold transition cursor-pointer"
+                  >
+                    إعادة المحاولة
+                  </button>
+                </div>
               ) : (
                 <div
                   className={`rounded-2xl border p-5 sm:p-6 shadow-2xs space-y-6 ${
@@ -4715,17 +4745,15 @@ export const MushafView: React.FC<MushafViewProps> = ({
                           isDark ? 'text-neutral-300' : 'text-[#6e6658]'
                         }`}
                       >
-                        المصدر: {activeLibraryTab.sourceBook}
+                        المصدر والترخيص: {activeLibraryTab.attribution}
                       </div>
-                      {activeLibraryTab.description && (
-                        <div
-                          className={`text-[11px] leading-relaxed pt-0.5 ${
-                            isDark ? 'text-neutral-400' : 'text-[#7c7365]'
-                          }`}
-                        >
-                          نبذة: {activeLibraryTab.description}
-                        </div>
-                      )}
+                      <div
+                        className={`text-[11px] leading-relaxed pt-1.5 mt-1.5 border-t border-dashed ${
+                          isDark ? 'border-white/10 text-amber-300/90' : 'border-[#dfd2b5] text-[#6e5624]'
+                        }`}
+                      >
+                        {QURTUBI_SUSPENDED_NOTICE}
+                      </div>
                     </div>
                   </div>
                 </div>

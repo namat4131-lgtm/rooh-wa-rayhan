@@ -51,8 +51,11 @@ const QUICK_TAFSIR_SOURCES: { id: TafsirSource; label: string }[] = [
   { id: 'muyassar', label: 'الميسر' },
   { id: 'saadi', label: 'السعدي' },
   { id: 'ibnkathir', label: 'ابن كثير' },
-  { id: 'asbab_nuzul', label: 'أسباب النزول' },
+  { id: 'tabari', label: 'الطبري' },
+  { id: 'baghawi', label: 'البغوي' },
   { id: 'irab', label: 'الإعراب' },
+  { id: 'words', label: 'معاني الكلمات' },
+  { id: 'asbab_nuzul', label: 'أسباب النزول' },
 ];
 
 export const PageActionModal: React.FC<PageActionModalProps> = ({
@@ -194,7 +197,8 @@ export const PageActionModal: React.FC<PageActionModalProps> = ({
             ayah.surahNumber,
             ayah.ayahNumber,
             source,
-            ayah.text
+            undefined,
+            ayah.page || currentPage
           );
         }
 
@@ -206,9 +210,13 @@ export const PageActionModal: React.FC<PageActionModalProps> = ({
           setAyahTafsirText('');
           setTafsirError('لم يتم العثور على نص تفسير مسجل لهذه الآية الكريمة حالياً.');
         }
-      } catch {
+      } catch (err) {
         if (reqId !== tafsirRequestIdRef.current) return;
-        setTafsirError('تعذر جلب التفسير في الوقت الحالي. يمكنك المحاولة مجدداً.');
+        setTafsirError(
+          err instanceof Error && err.message
+            ? err.message
+            : 'تعذر جلب التفسير في الوقت الحالي. يمكنك المحاولة مجدداً.'
+        );
       } finally {
         if (reqId === tafsirRequestIdRef.current) {
           setIsLoadingTafsir(false);
@@ -270,8 +278,8 @@ export const PageActionModal: React.FC<PageActionModalProps> = ({
   const handleCopySelectedAyahTafsir = async () => {
     if (!targetTafsirAyah || !ayahTafsirText) return;
     const sourceLabel = activeSourceMeta?.title || 'التفسير الميسر';
-    const sourceAuthor = activeSourceMeta?.author || 'مجمع الملك فهد لطباعة المصحف الشريف';
-    const formatted = `﴿ ${targetTafsirAyah.text} ﴾\n[سورة ${targetTafsirAyah.surahName}: ${targetTafsirAyah.ayahNumber}]\n\n${sourceLabel}:\n${ayahTafsirText}\n(المصدر: ${sourceLabel} — ${sourceAuthor})\n\n---\nرَوْحٌ وَرَيْحَانٌ | تطبيق إسلامي مجاني، دون إعلانات أو اشتراكات أو مقابل مالي`;
+    const attribution = activeSourceMeta?.attribution || 'مركز تفسير للدراسات القرآنية (https://tafsir.net) — CC BY 4.0';
+    const formatted = `﴿ ${targetTafsirAyah.text} ﴾\n[سورة ${targetTafsirAyah.surahName}: ${targetTafsirAyah.ayahNumber}]\n\n${sourceLabel}:\n${ayahTafsirText}\n(${attribution})\n\nبواسطة تطبيق روح وريحان`;
     try {
       await navigator.clipboard.writeText(formatted);
       setShowTafsirCopyToast(true);
@@ -772,6 +780,9 @@ export const PageActionModal: React.FC<PageActionModalProps> = ({
                       className={`text-[#1C1B18] dark:text-[#EAE3CF] leading-relaxed whitespace-pre-line select-text font-sans ${TAFSIR_FONT_SIZE_CLASSES[tafsirFontStep]}`}
                     >
                       {ayahTafsirText}
+                    </p>
+                    <p className="text-[10.5px] text-[#545149] dark:text-[#B8B3A6] pt-2 border-t border-dashed border-[#D8D1C0] dark:border-[#243B34] leading-relaxed">
+                      {activeSourceMeta?.attribution}
                     </p>
                   </div>
                 )}

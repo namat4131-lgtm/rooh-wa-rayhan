@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Heart, ShieldCheck, MapPin, EyeOff } from 'lucide-react';
+import { ArrowRight, Heart, ShieldCheck, MapPin, EyeOff, BookOpen } from 'lucide-react';
 
 interface AboutAppViewProps {
   onBack: () => void;
@@ -92,6 +92,104 @@ export const AboutAppView: React.FC<AboutAppViewProps> = ({ onBack }) => {
           >
             تطبيق روح وريحان صدقة جارية عن رمضان أحمد الشداد رحمه الله، وعن موتى المسلمين. تطبيق مجاني بالكامل، بلا إعلانات، وغير ربحي، وُضع ابتغاء وجه الله تعالى. لا تنسوه من دعائكم.
           </p>
+        </div>
+      </section>
+
+      {/* مصادر المصحف الشريف */}
+      <section
+        aria-label="مصادر المصحف الشريف"
+        className="rounded-[26px] border p-5 sm:p-6 space-y-4 shadow-[0_8px_24px_-16px_rgba(20,30,22,0.12)]"
+        style={{
+          backgroundColor: 'var(--theme-surface)',
+          borderColor: 'var(--theme-border)',
+        }}
+      >
+        <div className="flex items-center gap-2.5">
+          <div
+            className="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0"
+            style={{
+              backgroundColor: 'var(--theme-primary-soft)',
+              borderColor: 'var(--theme-border)',
+              color: 'var(--theme-primary)',
+            }}
+          >
+            <BookOpen className="w-5 h-5" />
+          </div>
+          <div>
+            <h2
+              className="font-surah-title font-bold text-xl leading-snug"
+              style={{ color: 'var(--theme-text-heading)' }}
+            >
+              مصادر المصحف الشريف
+            </h2>
+            <p className="text-xs" style={{ color: 'var(--theme-text-muted)' }}>
+              النسخ المعتمدة داخل قسم القرآن في روح وريحان
+            </p>
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          {/* 1) المصحف الشمرلي الأصلي */}
+          <div
+            className="rounded-2xl border p-4 space-y-2 text-xs sm:text-sm leading-relaxed"
+            style={{
+              backgroundColor: 'var(--theme-reading-bg)',
+              borderColor: 'var(--theme-border)',
+            }}
+          >
+            <p className="font-extrabold text-sm sm:text-[15px]" style={{ color: 'var(--theme-text-heading)' }}>
+              ١) المصحف الشمرلي الأصلي (٥٢٢ صفحة)
+            </p>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              المصحف الشمرلي الأصلي: خط محمد سعد إبراهيم (حداد)، إصدار V.4 بتاريخ 11-3-2023، بإذن غلافه للنسخ والتداول غير التجاري.
+            </p>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              الموقع الأصلي لمشروع الشمرلي الرقمي (كما هو مذكور في مصدر الإصدار):{' '}
+              <a
+                href="https://elgharibshamarly.site/"
+                target="_blank"
+                rel="noopener noreferrer"
+                dir="ltr"
+                className="font-bold underline underline-offset-4 hover:opacity-80 break-all"
+                style={{ color: 'var(--theme-primary)' }}
+              >
+                https://elgharibshamarly.site/
+              </a>
+            </p>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              وتُحمّل صفحات الشمرلي في هذا التطبيق من مستودع روح وريحان المستقل (rooh-wa-rayhan-shamarli) لضمان عزل الملفات واستقلاليتها.
+            </p>
+          </div>
+
+          {/* 2) المصحف العثماني */}
+          <div
+            className="rounded-2xl border p-4 space-y-2 text-xs sm:text-sm leading-relaxed"
+            style={{
+              backgroundColor: 'var(--theme-reading-bg)',
+              borderColor: 'var(--theme-border)',
+            }}
+          >
+            <p className="font-extrabold text-sm sm:text-[15px]" style={{ color: 'var(--theme-text-heading)' }}>
+              ٢) المصحف العثماني (مصحف المدينة النبوية — ٦٠٤ صفحة)
+            </p>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              المصحف العثماني: مصحف المدينة المنورة الصادر عن مجمع الملك فهد لطباعة المصحف الشريف{' '}
+              <a
+                href="https://qurancomplex.gov.sa/"
+                target="_blank"
+                rel="noopener noreferrer"
+                dir="ltr"
+                className="font-bold underline underline-offset-4 hover:opacity-80 break-all"
+                style={{ color: 'var(--theme-primary)' }}
+              >
+                https://qurancomplex.gov.sa/
+              </a>
+              .
+            </p>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              صور صفحات المصحف: Quran Foundation (حيث تُحمّل الصور الرقمية للصفحات وقت التشغيل من خوادم files.quran.app).
+            </p>
+          </div>
         </div>
       </section>
 

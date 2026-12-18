@@ -66,3 +66,93 @@ export async function getAyahsForPage(pageNumber: number): Promise<PageAyah[]> {
   const map = buildPageIndex(quran);
   return map.get(pageNumber) || [];
 }
+
+export interface LocalSurahAyahItem {
+  globalNumber: number;
+  surahNumber: number;
+  surahName: string;
+  englishName: string;
+  ayahNumber: number;
+  text: string;
+  juz: number;
+  page: number;
+  hizbQuarter?: number;
+}
+
+let surahAyahsIndex: Map<number, LocalSurahAyahItem[]> | null = null;
+let richPageAyahsIndex: Map<number, LocalSurahAyahItem[]> | null = null;
+
+function buildExtendedIndexes(quran: any[]): {
+  sMap: Map<number, LocalSurahAyahItem[]>;
+  pMap: Map<number, LocalSurahAyahItem[]>;
+} {
+  if (surahAyahsIndex && richPageAyahsIndex) {
+    return { sMap: surahAyahsIndex, pMap: richPageAyahsIndex };
+  }
+  const sMap = new Map<number, LocalSurahAyahItem[]>();
+  const pMap = new Map<number, LocalSurahAyahItem[]>();
+  let globalIdx = 0;
+
+  for (const surah of quran) {
+    if (!surah.ayahs) continue;
+    const sNum = Number(surah.number);
+    const sName = String(surah.name || '');
+    const sEn = String(surah.englishName || '');
+    const sList: LocalSurahAyahItem[] = [];
+
+    for (const a of surah.ayahs) {
+      globalIdx += 1;
+      const p = Number(a.page) || 1;
+      const item: LocalSurahAyahItem = {
+        globalNumber: globalIdx,
+        surahNumber: sNum,
+        surahName: sName,
+        englishName: sEn,
+        ayahNumber: Number(a.numberInSurah ?? a.number) || sList.length + 1,
+        text: String(a.text || ''),
+        juz: Number(a.juz) || 1,
+        page: p,
+        hizbQuarter: typeof a.hizbQuarter === 'number' ? a.hizbQuarter : undefined,
+      };
+      sList.push(item);
+
+      let pList = pMap.get(p);
+      if (!pList) {
+        pList = [];
+        pMap.set(p, pList);
+      }
+      pList.push(item);
+    }
+
+    sMap.set(sNum, sList);
+  }
+
+  surahAyahsIndex = sMap;
+  richPageAyahsIndex = pMap;
+  return { sMap, pMap };
+}
+
+/**
+ * جلب جميع آيات سورة محددة محلياً من /public/data/quran.json
+ */
+export async function getSurahAyahsLocal(surahNumber: number): Promise<LocalSurahAyahItem[]> {
+  if (surahAyahsIndex) {
+    return surahAyahsIndex.get(surahNumber) || [];
+  }
+  const quran = await getQuranData();
+  const { sMap } = buildExtendedIndexes(quran);
+  return sMap.get(surahNumber) || [];
+}
+
+/**
+ * جلب آيات صفحة معينة بكامل بياناتها المحلية من /public/data/quran.json
+ */
+export async function getLocalMushafPageAyahs(pageNumber: number): Promise<LocalSurahAyahItem[]> {
+  if (richPageAyahsIndex) {
+    return richPageAyahsIndex.get(pageNumber) || [];
+  }
+  const quran = await getQuranData();
+  const { pMap } = buildExtendedIndexes(quran);
+  return pMap.get(pageNumber) || [];
+}
+

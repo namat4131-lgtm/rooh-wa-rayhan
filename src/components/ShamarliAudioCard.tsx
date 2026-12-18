@@ -381,7 +381,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
             {isLoadingGlyphs ? (
               <div className="py-8 flex flex-col items-center gap-2 text-[#DFBA63]">
                 <Loader2 className="w-6 h-6 animate-spin" />
-                <span className="text-xs text-[#F7EEDB]/75">جاري تحميل خط الشمرلي...</span>
+                <span className="text-xs text-[#F7EEDB]/75">جاري تحميل الآية بالشمرلي...</span>
               </div>
             ) : glyphResult?.status === 'ready' ? (
               <div
@@ -390,7 +390,6 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
                 style={{
                   color: '#F7EEDB',
                   fontSize: 'clamp(1.75rem, 6.2vw, 2.35rem)',
-                  textShadow: '0 2px 14px rgba(0,0,0,0.45)',
                 }}
               >
                 {glyphResult.segments.map((seg, sIdx) => (
@@ -402,24 +401,40 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
                   </span>
                 ))}
               </div>
+            ) : glyphResult?.status === 'crop' ? (
+              <div className="w-full flex items-center justify-center px-1 py-1">
+                <img
+                  src={glyphResult.crop.dataUrl}
+                  alt={`${surahDisplay} — الآية ${toArabicDigits(ayahNum)}`}
+                  draggable={false}
+                  className="max-w-full w-auto object-contain select-none"
+                  style={{
+                    maxHeight:
+                      glyphResult.crop.strips.length <= 1
+                        ? '92px'
+                        : glyphResult.crop.strips.length <= 3
+                          ? '200px'
+                          : '265px',
+                  }}
+                />
+              </div>
             ) : (
               <div
                 dir="rtl"
-                className="w-full rounded-2xl border border-dashed px-3.5 py-4 text-center space-y-1.5"
+                className="w-full rounded-2xl border px-3.5 py-4 text-center space-y-1.5"
                 style={{
-                  borderColor: 'rgba(201,162,75,0.5)',
+                  borderColor: 'rgba(201,162,75,0.42)',
                   backgroundColor: 'rgba(201,162,75,0.08)',
                 }}
               >
                 <div className="flex items-center justify-center gap-1.5 text-[#DFBA63]">
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   <span className="text-xs sm:text-[13px] font-bold">
-                    خط الشمرلي غير متوفر بعد لهذه الآية
+                    تعذّر تحميل الآية حالياً
                   </span>
                 </div>
                 <p className="text-[11px] leading-relaxed text-[#F7EEDB]/80">
-                  {glyphResult?.reason ||
-                    'لم يُرفع ملف خط هذه الصفحة بعد. لا يُستبدل خط الشمرلي بخط عربي عادي.'}
+                  {glyphResult?.reason || 'تحقّق من الاتصال بالإنترنت وحاول مرة أخرى.'}
                 </p>
               </div>
             )}

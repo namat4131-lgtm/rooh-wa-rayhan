@@ -1,24 +1,22 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   LocateFixed,
   MapPin,
   ShieldCheck,
   Loader2,
   AlertCircle,
-  Check,
   RefreshCw,
   X,
 } from 'lucide-react';
 import { backStack } from '../utils/backStack';
-import { ARAB_COUNTRIES } from '../data/arabLocations';
 import {
   SavedLocationChoice,
   LocationErrorGuidance,
   getLocationErrorGuidance,
   requestLocalBrowserGeolocation,
   saveGpsLocationLocally,
-  saveManualArabLocationLocally,
 } from '../utils/locationManager';
+import { GlobalLocationPicker } from './GlobalLocationPicker';
 
 interface LocationPermissionPromptProps {
   onLocationResolved: (choice: SavedLocationChoice) => void;
@@ -62,26 +60,6 @@ export const LocationPermissionPrompt: React.FC<LocationPermissionPromptProps> =
     return () => window.removeEventListener('keydown', handleKey);
   }, [onClose]);
 
-  const [countryId, setCountryId] = useState<string>(ARAB_COUNTRIES[0].id);
-  const [governorateId, setGovernorateId] = useState<string>(
-    ARAB_COUNTRIES[0].governorates[0].id
-  );
-  const [cityId, setCityId] = useState<string>(
-    ARAB_COUNTRIES[0].governorates[0].cities[0].id
-  );
-
-  const selectedCountry = useMemo(
-    () => ARAB_COUNTRIES.find((c) => c.id === countryId) || ARAB_COUNTRIES[0],
-    [countryId]
-  );
-
-  const selectedGovernorate = useMemo(
-    () =>
-      selectedCountry.governorates.find((g) => g.id === governorateId) ||
-      selectedCountry.governorates[0],
-    [selectedCountry, governorateId]
-  );
-
   const handleAllowGps = async () => {
     setIsLoadingGps(true);
     setErrorGuidance(null);
@@ -90,7 +68,7 @@ export const LocationPermissionPrompt: React.FC<LocationPermissionPromptProps> =
     setIsLoadingGps(false);
 
     if (res.ok) {
-      const saved = saveGpsLocationLocally(res.lat, res.lng);
+      const saved = saveGpsLocationLocally(res.lat, res.lng, res.accuracyMeters);
       onLocationResolved(saved);
       return;
     }
@@ -102,26 +80,6 @@ export const LocationPermissionPrompt: React.FC<LocationPermissionPromptProps> =
   const handleDeclineToManual = () => {
     setErrorGuidance(null);
     setStep('manual');
-  };
-
-  const handleCountryChange = (nextCountryId: string) => {
-    const c = ARAB_COUNTRIES.find((item) => item.id === nextCountryId);
-    if (!c) return;
-    setCountryId(c.id);
-    setGovernorateId(c.governorates[0].id);
-    setCityId(c.governorates[0].cities[0].id);
-  };
-
-  const handleGovernorateChange = (nextGovId: string) => {
-    const g = selectedCountry.governorates.find((item) => item.id === nextGovId);
-    if (!g) return;
-    setGovernorateId(g.id);
-    setCityId(g.cities[0].id);
-  };
-
-  const handleSaveManual = () => {
-    const saved = saveManualArabLocationLocally(countryId, governorateId, cityId);
-    onLocationResolved(saved);
   };
 
   return (
@@ -308,104 +266,33 @@ export const LocationPermissionPrompt: React.FC<LocationPermissionPromptProps> =
         )}
 
         {step === 'manual' && (
-          <div className="space-y-3 pt-1">
-            <label className="block space-y-1">
-              <span className="block text-xs font-bold" style={{ color: 'var(--theme-text-muted)' }}>
-                ١. الدولة العربية
-              </span>
-              <select
-                value={countryId}
-                onChange={(e) => handleCountryChange(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border px-3 py-2 text-sm font-semibold rwr-focus cursor-pointer"
-                style={{
-                  backgroundColor: 'var(--theme-reading-bg)',
-                  borderColor: 'var(--theme-border)',
-                  color: 'var(--theme-text-heading)',
-                }}
-              >
-                {ARAB_COUNTRIES.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+          <div className="space-y-3 pt-1 max-h-[60dvh] overflow-y-auto px-0.5">
+            <GlobalLocationPicker
+              initialCountryCode="SA"
+              compact
+              showGpsButton={false}
+              saveButtonLabel="حفظ هذا الموقع"
+              onResolved={onLocationResolved}
+            />
 
-            <label className="block space-y-1">
-              <span className="block text-xs font-bold" style={{ color: 'var(--theme-text-muted)' }}>
-                ٢. المحافظة / المنطقة
-              </span>
-              <select
-                value={governorateId}
-                onChange={(e) => handleGovernorateChange(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border px-3 py-2 text-sm font-semibold rwr-focus cursor-pointer"
-                style={{
-                  backgroundColor: 'var(--theme-reading-bg)',
-                  borderColor: 'var(--theme-border)',
-                  color: 'var(--theme-text-heading)',
-                }}
-              >
-                {selectedCountry.governorates.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="block space-y-1">
-              <span className="block text-xs font-bold" style={{ color: 'var(--theme-text-muted)' }}>
-                ٣. المدينة
-              </span>
-              <select
-                value={cityId}
-                onChange={(e) => setCityId(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border px-3 py-2 text-sm font-semibold rwr-focus cursor-pointer"
-                style={{
-                  backgroundColor: 'var(--theme-reading-bg)',
-                  borderColor: 'var(--theme-border)',
-                  color: 'var(--theme-text-heading)',
-                }}
-              >
-                {selectedGovernorate.cities.map((ct) => (
-                  <option key={ct.id} value={ct.id}>
-                    {ct.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <div className="flex items-center gap-2.5 pt-1">
-              <button
-                type="button"
-                data-testid="location-prompt-save-manual"
-                onClick={handleSaveManual}
-                className="flex-1 min-h-[44px] px-4 py-2 rounded-2xl inline-flex items-center justify-center gap-2 text-sm font-extrabold transition-all active:scale-[0.98] cursor-pointer rwr-focus"
-                style={{
-                  backgroundColor: 'var(--theme-primary)',
-                  color: '#FFFFFF',
-                }}
-              >
-                <Check className="w-4 h-4" />
-                <span>حفظ الاختيار</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleAllowGps}
-                disabled={isLoadingGps}
-                className="min-h-[44px] px-3.5 py-2 rounded-2xl border inline-flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer rwr-focus"
-                style={{
-                  backgroundColor: 'var(--theme-surface-alt)',
-                  borderColor: 'var(--theme-border)',
-                  color: 'var(--theme-text-heading)',
-                }}
-                title="إعادة طلب الموقع عبر GPS"
-              >
+            <button
+              type="button"
+              onClick={handleAllowGps}
+              disabled={isLoadingGps}
+              className="w-full min-h-[42px] px-3.5 py-2 rounded-2xl border inline-flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer rwr-focus disabled:opacity-60"
+              style={{
+                backgroundColor: 'var(--theme-surface-alt)',
+                borderColor: 'var(--theme-border)',
+                color: 'var(--theme-text-heading)',
+              }}
+            >
+              {isLoadingGps ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
                 <RefreshCw className="w-4 h-4" />
-                <span>إعادة طلب الموقع</span>
-              </button>
-            </div>
+              )}
+              <span>إعادة طلب الموقع التلقائي (GPS)</span>
+            </button>
           </div>
         )}
       </div>

@@ -1,3 +1,12 @@
+import {
+  CalculationMethod,
+  CalculationParameters,
+  Coordinates,
+  Madhab,
+  PrayerTimes as AdhanPrayerTimes,
+  Qibla as AdhanQibla,
+  SunnahTimes,
+} from 'adhan';
 import { PrayerTimeItem } from '../types/quran';
 
 export interface LocationCity {
@@ -7,9 +16,24 @@ export interface LocationCity {
   region: string;
   lat: number;
   lng: number;
+  countryCode?: string;
+  timezone?: string;
 }
 
-export type CalculationMethodId = 'umm_al_qura' | 'mwl' | 'egyptian' | 'karachi' | 'isna';
+export type CalculationMethodId =
+  | 'umm_al_qura'
+  | 'egyptian'
+  | 'jordan_awqaf'
+  | 'mwl'
+  | 'isna'
+  | 'karachi'
+  | 'dubai'
+  | 'kuwait'
+  | 'qatar'
+  | 'singapore'
+  | 'turkey'
+  | 'tehran';
+
 export type AsrMethodId = 'standard' | 'hanafi';
 
 export interface CalculationMethodMeta {
@@ -27,80 +51,299 @@ export const CALCULATION_METHODS: CalculationMethodMeta[] = [
     nameAr: 'تقويم أم القرى (مكة المكرمة)',
     subnameAr: 'الفجر ١٨.٥° • العشاء بعد المغرب بـ ٩٠ دقيقة',
     fajrAngle: 18.5,
-    ishaIntervalMinutes: 90
+    ishaIntervalMinutes: 90,
   },
   {
-    id: 'mwl',
-    nameAr: 'رابطة العالم الإسلامي (MWL)',
-    subnameAr: 'الفجر ١٨.٠° • العشاء ١٧.٠°',
+    id: 'jordan_awqaf',
+    nameAr: 'وزارة الأوقاف الأردنية',
+    subnameAr: 'الفجر ١٨.٠° • العشاء ١٨.٠° (وفق إعدادات الأوقاف)',
     fajrAngle: 18.0,
-    ishaAngle: 17.0
+    ishaAngle: 18.0,
   },
   {
     id: 'egyptian',
     nameAr: 'الهيئة المصرية العامة للمساحة',
     subnameAr: 'الفجر ١٩.٥° • العشاء ١٧.٥°',
     fajrAngle: 19.5,
-    ishaAngle: 17.5
+    ishaAngle: 17.5,
   },
   {
-    id: 'karachi',
-    nameAr: 'جامعة العلوم الإسلامية بكراتشي',
-    subnameAr: 'الفجر ١٨.٠° • العشاء ١٨.٠°',
+    id: 'mwl',
+    nameAr: 'رابطة العالم الإسلامي (MWL)',
+    subnameAr: 'الفجر ١٨.٠° • العشاء ١٧.٠°',
     fajrAngle: 18.0,
-    ishaAngle: 18.0
+    ishaAngle: 17.0,
   },
   {
     id: 'isna',
     nameAr: 'الجمعية الإسلامية لأمريكا الشمالية (ISNA)',
     subnameAr: 'الفجر ١٥.٠° • العشاء ١٥.٠°',
     fajrAngle: 15.0,
-    ishaAngle: 15.0
-  }
+    ishaAngle: 15.0,
+  },
+  {
+    id: 'karachi',
+    nameAr: 'جامعة العلوم الإسلامية بكراتشي',
+    subnameAr: 'الفجر ١٨.٠° • العشاء ١٨.٠°',
+    fajrAngle: 18.0,
+    ishaAngle: 18.0,
+  },
+  {
+    id: 'dubai',
+    nameAr: 'الهيئة العامة للشؤون الإسلامية (دبي / الإمارات)',
+    subnameAr: 'الفجر ١٨.٢° • العشاء ١٨.٢°',
+    fajrAngle: 18.2,
+    ishaAngle: 18.2,
+  },
+  {
+    id: 'kuwait',
+    nameAr: 'وزارة الأوقاف والشؤون الإسلامية (الكويت)',
+    subnameAr: 'الفجر ١٨.٠° • العشاء ١٧.٥°',
+    fajrAngle: 18.0,
+    ishaAngle: 17.5,
+  },
+  {
+    id: 'qatar',
+    nameAr: 'تقويم قطر',
+    subnameAr: 'الفجر ١٨.٠° • العشاء بعد المغرب بـ ٩٠ دقيقة',
+    fajrAngle: 18.0,
+    ishaIntervalMinutes: 90,
+  },
+  {
+    id: 'turkey',
+    nameAr: 'رئاسة الشؤون الدينية التركية (ديانت)',
+    subnameAr: 'الفجر ١٨.٠° • العشاء ١٧.٠°',
+    fajrAngle: 18.0,
+    ishaAngle: 17.0,
+  },
+  {
+    id: 'singapore',
+    nameAr: 'مجلس الشؤون الدينية في سنغافورة (وجنوب شرق آسيا)',
+    subnameAr: 'الفجر ٢٠.٠° • العشاء ١٨.٠°',
+    fajrAngle: 20.0,
+    ishaAngle: 18.0,
+  },
+  {
+    id: 'tehran',
+    nameAr: 'معهد الجيوفيزياء بجامعة طهران',
+    subnameAr: 'الفجر ١٧.٧° • العشاء ١٤.٠° • المغرب ٤.٥°',
+    fajrAngle: 17.7,
+    ishaAngle: 14.0,
+  },
 ];
+
+const EUROPE_CODES = new Set([
+  'GB', 'IE', 'FR', 'DE', 'ES', 'PT', 'IT', 'NL', 'BE', 'LU', 'CH', 'AT',
+  'SE', 'NO', 'DK', 'FI', 'IS', 'PL', 'CZ', 'SK', 'HU', 'RO', 'BG', 'GR',
+  'HR', 'SI', 'RS', 'BA', 'ME', 'MK', 'AL', 'XK', 'UA', 'BY', 'MD', 'EE',
+  'LV', 'LT', 'MT', 'CY', 'MC', 'AD', 'LI', 'SM', 'VA', 'RU',
+]);
+
+const NORTH_AMERICA_CODES = new Set(['US', 'CA', 'MX', 'GL', 'BM']);
+
+const COUNTRY_METHOD_MAP: Record<string, CalculationMethodId> = {
+  // الخليج والجزيرة
+  SA: 'umm_al_qura',
+  YE: 'umm_al_qura',
+  BH: 'umm_al_qura',
+  OM: 'umm_al_qura',
+  AE: 'dubai',
+  KW: 'kuwait',
+  QA: 'qatar',
+
+  // بلاد الشام
+  JO: 'jordan_awqaf',
+  PS: 'jordan_awqaf',
+  SY: 'egyptian',
+  LB: 'egyptian',
+  IQ: 'egyptian',
+
+  // شمال وشرق أفريقيا
+  EG: 'egyptian',
+  SD: 'egyptian',
+  SS: 'egyptian',
+  LY: 'egyptian',
+  TN: 'mwl',
+  DZ: 'egyptian',
+  MA: 'mwl',
+  MR: 'mwl',
+  SO: 'mwl',
+  DJ: 'mwl',
+  KM: 'mwl',
+
+  // جنوب ووسط آسيا
+  PK: 'karachi',
+  IN: 'karachi',
+  BD: 'karachi',
+  AF: 'karachi',
+  NP: 'karachi',
+  LK: 'karachi',
+
+  // جنوب شرق آسيا
+  SG: 'singapore',
+  MY: 'singapore',
+  BN: 'singapore',
+  ID: 'singapore',
+  TH: 'singapore',
+  PH: 'singapore',
+
+  // تركيا وإيران
+  TR: 'turkey',
+  IR: 'tehran',
+};
+
+/**
+ * اختيار طريقة حساب مواقيت الصلاة الافتراضية الأنسب حسب رمز الدولة ISO-3166 alpha-2
+ */
+export function getDefaultCalculationMethodForCountry(
+  countryCode?: string
+): CalculationMethodId {
+  const cc = (countryCode || '').trim().toUpperCase();
+  if (!cc) return 'mwl';
+  if (COUNTRY_METHOD_MAP[cc]) return COUNTRY_METHOD_MAP[cc];
+  if (NORTH_AMERICA_CODES.has(cc)) return 'isna';
+  if (EUROPE_CODES.has(cc)) return 'mwl';
+  return 'mwl';
+}
+
+function buildAdhanParams(
+  methodId: CalculationMethodId,
+  asrMethod: AsrMethodId
+): CalculationParameters {
+  let params: CalculationParameters;
+  switch (methodId) {
+    case 'umm_al_qura':
+      params = CalculationMethod.UmmAlQura();
+      break;
+    case 'jordan_awqaf':
+      params = new CalculationParameters('Other', 18.0, 18.0);
+      break;
+    case 'egyptian':
+      params = CalculationMethod.Egyptian();
+      break;
+    case 'karachi':
+      params = CalculationMethod.Karachi();
+      break;
+    case 'isna':
+      params = CalculationMethod.NorthAmerica();
+      break;
+    case 'dubai':
+      params = CalculationMethod.Dubai();
+      break;
+    case 'kuwait':
+      params = CalculationMethod.Kuwait();
+      break;
+    case 'qatar':
+      params = CalculationMethod.Qatar();
+      break;
+    case 'turkey':
+      params = CalculationMethod.Turkey();
+      break;
+    case 'singapore':
+      params = CalculationMethod.Singapore();
+      break;
+    case 'tehran':
+      params = CalculationMethod.Tehran();
+      break;
+    case 'mwl':
+    default:
+      params = CalculationMethod.MuslimWorldLeague();
+      break;
+  }
+  params.madhab = asrMethod === 'hanafi' ? Madhab.Hanafi : Madhab.Shafi;
+  return params;
+}
+
+function formatDate24InTimeZone(date: Date, timeZone?: string): string {
+  try {
+    if (timeZone) {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone,
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).formatToParts(date);
+      const hh = parts.find((p) => p.type === 'hour')?.value || '00';
+      const mm = parts.find((p) => p.type === 'minute')?.value || '00';
+      return `${hh.padStart(2, '0')}:${mm.padStart(2, '0')}`;
+    }
+  } catch {
+    // fallback to device timezone if invalid IANA id
+  }
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+function getDatePartsInTimeZone(
+  date: Date,
+  timeZone?: string
+): { year: number; month: number; day: number } {
+  try {
+    if (timeZone) {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).formatToParts(date);
+      const year = Number(parts.find((p) => p.type === 'year')?.value);
+      const month = Number(parts.find((p) => p.type === 'month')?.value);
+      const day = Number(parts.find((p) => p.type === 'day')?.value);
+      if (Number.isFinite(year) && Number.isFinite(month) && Number.isFinite(day)) {
+        return { year, month, day };
+      }
+    }
+  } catch {
+    // fallback to local calendar date
+  }
+  return {
+    year: date.getFullYear(),
+    month: date.getMonth() + 1,
+    day: date.getDate(),
+  };
+}
 
 export const POPULAR_CITIES: LocationCity[] = [
   // الخليج والجزيرة
-  { id: 'makkah', name: 'مكة المكرمة', country: 'السعودية', region: 'الشرق الأوسط', lat: 21.4225, lng: 39.8262 },
-  { id: 'madinah', name: 'المدينة المنورة', country: 'السعودية', region: 'الشرق الأوسط', lat: 24.4672, lng: 39.6111 },
-  { id: 'riyadh', name: 'الرياض', country: 'السعودية', region: 'الشرق الأوسط', lat: 24.7136, lng: 46.6753 },
-  { id: 'jeddah', name: 'جدة', country: 'السعودية', region: 'الشرق الأوسط', lat: 21.5433, lng: 39.1728 },
-  { id: 'dubai', name: 'دبي', country: 'الإمارات', region: 'الخليج', lat: 25.2048, lng: 55.2708 },
-  { id: 'abudhabi', name: 'أبو ظبي', country: 'الإمارات', region: 'الخليج', lat: 24.4539, lng: 54.3773 },
-  { id: 'kuwait', name: 'الكويت', country: 'الكويت', region: 'الخليج', lat: 29.3759, lng: 47.9774 },
-  { id: 'doha', name: 'الدوحة', country: 'قطر', region: 'الخليج', lat: 25.2854, lng: 51.5310 },
-  { id: 'manama', name: 'المنامة', country: 'البحرين', region: 'الخليج', lat: 26.2285, lng: 50.5860 },
-  { id: 'muscat', name: 'مسقط', country: 'سلطنة عمان', region: 'الخليج', lat: 23.5880, lng: 58.3829 },
-  { id: 'sanaa', name: 'صنعاء', country: 'اليمن', region: 'الشرق الأوسط', lat: 15.3694, lng: 44.1910 },
+  { id: 'makkah', name: 'مكة المكرمة', country: 'السعودية', region: 'الشرق الأوسط', lat: 21.4225, lng: 39.8262, countryCode: 'SA', timezone: 'Asia/Riyadh' },
+  { id: 'madinah', name: 'المدينة المنورة', country: 'السعودية', region: 'الشرق الأوسط', lat: 24.4672, lng: 39.6111, countryCode: 'SA', timezone: 'Asia/Riyadh' },
+  { id: 'riyadh', name: 'الرياض', country: 'السعودية', region: 'الشرق الأوسط', lat: 24.7136, lng: 46.6753, countryCode: 'SA', timezone: 'Asia/Riyadh' },
+  { id: 'jeddah', name: 'جدة', country: 'السعودية', region: 'الشرق الأوسط', lat: 21.5433, lng: 39.1728, countryCode: 'SA', timezone: 'Asia/Riyadh' },
+  { id: 'dubai', name: 'دبي', country: 'الإمارات', region: 'الخليج', lat: 25.2048, lng: 55.2708, countryCode: 'AE', timezone: 'Asia/Dubai' },
+  { id: 'abudhabi', name: 'أبو ظبي', country: 'الإمارات', region: 'الخليج', lat: 24.4539, lng: 54.3773, countryCode: 'AE', timezone: 'Asia/Dubai' },
+  { id: 'kuwait', name: 'الكويت', country: 'الكويت', region: 'الخليج', lat: 29.3759, lng: 47.9774, countryCode: 'KW', timezone: 'Asia/Kuwait' },
+  { id: 'doha', name: 'الدوحة', country: 'قطر', region: 'الخليج', lat: 25.2854, lng: 51.531, countryCode: 'QA', timezone: 'Asia/Qatar' },
+  { id: 'manama', name: 'المنامة', country: 'البحرين', region: 'الخليج', lat: 26.2285, lng: 50.586, countryCode: 'BH', timezone: 'Asia/Bahrain' },
+  { id: 'muscat', name: 'مسقط', country: 'سلطنة عمان', region: 'الخليج', lat: 23.588, lng: 58.3829, countryCode: 'OM', timezone: 'Asia/Muscat' },
+  { id: 'sanaa', name: 'صنعاء', country: 'اليمن', region: 'الشرق الأوسط', lat: 15.3694, lng: 44.191, countryCode: 'YE', timezone: 'Asia/Aden' },
 
   // الشام والعراق
-  { id: 'jerusalem', name: 'القدس الشريف', country: 'فلسطين', region: 'بلاد الشام', lat: 31.7683, lng: 35.2137 },
-  { id: 'gaza', name: 'غزة العزة', country: 'فلسطين', region: 'بلاد الشام', lat: 31.5017, lng: 34.4668 },
-  { id: 'amman', name: 'عمّان', country: 'الأردن', region: 'بلاد الشام', lat: 31.9454, lng: 35.9284 },
-  { id: 'damascus', name: 'دمشق', country: 'سوريا', region: 'بلاد الشام', lat: 33.5138, lng: 36.2765 },
-  { id: 'beirut', name: 'بيروت', country: 'لبنان', region: 'بلاد الشام', lat: 33.8938, lng: 35.5018 },
-  { id: 'baghdad', name: 'بغداد', country: 'العراق', region: 'الشرق الأوسط', lat: 33.3152, lng: 44.3661 },
-  { id: 'erbil', name: 'أربيل', country: 'العراق', region: 'الشرق الأوسط', lat: 36.1901, lng: 43.9930 },
+  { id: 'jerusalem', name: 'القدس الشريف', country: 'فلسطين', region: 'بلاد الشام', lat: 31.7683, lng: 35.2137, countryCode: 'PS', timezone: 'Asia/Jerusalem' },
+  { id: 'gaza', name: 'غزة العزة', country: 'فلسطين', region: 'بلاد الشام', lat: 31.5017, lng: 34.4668, countryCode: 'PS', timezone: 'Asia/Gaza' },
+  { id: 'amman', name: 'عمّان', country: 'الأردن', region: 'بلاد الشام', lat: 31.9454, lng: 35.9284, countryCode: 'JO', timezone: 'Asia/Amman' },
+  { id: 'damascus', name: 'دمشق', country: 'سوريا', region: 'بلاد الشام', lat: 33.5138, lng: 36.2765, countryCode: 'SY', timezone: 'Asia/Damascus' },
+  { id: 'beirut', name: 'بيروت', country: 'لبنان', region: 'بلاد الشام', lat: 33.8938, lng: 35.5018, countryCode: 'LB', timezone: 'Asia/Beirut' },
+  { id: 'baghdad', name: 'بغداد', country: 'العراق', region: 'الشرق الأوسط', lat: 33.3152, lng: 44.3661, countryCode: 'IQ', timezone: 'Asia/Baghdad' },
+  { id: 'erbil', name: 'أربيل', country: 'العراق', region: 'الشرق الأوسط', lat: 36.1901, lng: 43.993, countryCode: 'IQ', timezone: 'Asia/Baghdad' },
 
   // شمال أفريقيا
-  { id: 'cairo', name: 'القاهرة', country: 'مصر', region: 'شمال أفريقيا', lat: 30.0444, lng: 31.2357 },
-  { id: 'alexandria', name: 'الإسكندرية', country: 'مصر', region: 'شمال أفريقيا', lat: 31.2001, lng: 29.9187 },
-  { id: 'tripoli', name: 'طرابلس', country: 'ليبيا', region: 'شمال أفريقيا', lat: 32.8872, lng: 13.1913 },
-  { id: 'tunis', name: 'تونس', country: 'تونس', region: 'المغرب العربي', lat: 36.8065, lng: 10.1815 },
-  { id: 'algiers', name: 'الجزائر', country: 'الجزائر', region: 'المغرب العربي', lat: 36.7538, lng: 3.0588 },
-  { id: 'rabat', name: 'الرباط', country: 'المغرب', region: 'المغرب العربي', lat: 34.0209, lng: -6.8416 },
-  { id: 'casablanca', name: 'الدار البيضاء', country: 'المغرب', region: 'المغرب العربي', lat: 33.5731, lng: -7.5898 },
-  { id: 'khartoum', name: 'الخرطوم', country: 'السودان', region: 'أفريقيا', lat: 15.5007, lng: 32.5599 },
+  { id: 'cairo', name: 'القاهرة', country: 'مصر', region: 'شمال أفريقيا', lat: 30.0444, lng: 31.2357, countryCode: 'EG', timezone: 'Africa/Cairo' },
+  { id: 'alexandria', name: 'الإسكندرية', country: 'مصر', region: 'شمال أفريقيا', lat: 31.2001, lng: 29.9187, countryCode: 'EG', timezone: 'Africa/Cairo' },
+  { id: 'tripoli', name: 'طرابلس', country: 'ليبيا', region: 'شمال أفريقيا', lat: 32.8872, lng: 13.1913, countryCode: 'LY', timezone: 'Africa/Tripoli' },
+  { id: 'tunis', name: 'تونس', country: 'تونس', region: 'المغرب العربي', lat: 36.8065, lng: 10.1815, countryCode: 'TN', timezone: 'Africa/Tunis' },
+  { id: 'algiers', name: 'الجزائر', country: 'الجزائر', region: 'المغرب العربي', lat: 36.7538, lng: 3.0588, countryCode: 'DZ', timezone: 'Africa/Algiers' },
+  { id: 'rabat', name: 'الرباط', country: 'المغرب', region: 'المغرب العربي', lat: 34.0209, lng: -6.8416, countryCode: 'MA', timezone: 'Africa/Casablanca' },
+  { id: 'casablanca', name: 'الدار البيضاء', country: 'المغرب', region: 'المغرب العربي', lat: 33.5731, lng: -7.5898, countryCode: 'MA', timezone: 'Africa/Casablanca' },
+  { id: 'khartoum', name: 'الخرطوم', country: 'السودان', region: 'أفريقيا', lat: 15.5007, lng: 32.5599, countryCode: 'SD', timezone: 'Africa/Khartoum' },
 
   // تركيا وأوروبا وأمريكا وآسيا
-  { id: 'istanbul', name: 'إسطنبول', country: 'تركيا', region: 'أوروبا/آسيا', lat: 41.0082, lng: 28.9784 },
-  { id: 'london', name: 'لندن', country: 'بريطانيا', region: 'أوروبا', lat: 51.5074, lng: -0.1278 },
-  { id: 'paris', name: 'باريس', country: 'فرنسا', region: 'أوروبا', lat: 48.8566, lng: 2.3522 },
-  { id: 'berlin', name: 'برلين', country: 'ألمانيا', region: 'أوروبا', lat: 52.5200, lng: 13.4050 },
-  { id: 'newyork', name: 'نيويورك', country: 'أمريكا', region: 'أمريكا الشمالية', lat: 40.7128, lng: -74.0060 },
-  { id: 'toronto', name: 'تورونتو', country: 'كندا', region: 'أمريكا الشمالية', lat: 43.6532, lng: -79.3832 },
-  { id: 'kualalumpur', name: 'كوالالمبور', country: 'ماليزيا', region: 'جنوب شرق آسيا', lat: 3.1390, lng: 101.6869 },
-  { id: 'jakarta', name: 'جاكرتا', country: 'إندونيسيا', region: 'جنوب شرق آسيا', lat: -6.2088, lng: 106.8456 }
+  { id: 'istanbul', name: 'إسطنبول', country: 'تركيا', region: 'أوروبا/آسيا', lat: 41.0082, lng: 28.9784, countryCode: 'TR', timezone: 'Europe/Istanbul' },
+  { id: 'london', name: 'لندن', country: 'بريطانيا', region: 'أوروبا', lat: 51.5074, lng: -0.1278, countryCode: 'GB', timezone: 'Europe/London' },
+  { id: 'paris', name: 'باريس', country: 'فرنسا', region: 'أوروبا', lat: 48.8566, lng: 2.3522, countryCode: 'FR', timezone: 'Europe/Paris' },
+  { id: 'berlin', name: 'برلين', country: 'ألمانيا', region: 'أوروبا', lat: 52.52, lng: 13.405, countryCode: 'DE', timezone: 'Europe/Berlin' },
+  { id: 'newyork', name: 'نيويورك', country: 'أمريكا', region: 'أمريكا الشمالية', lat: 40.7128, lng: -74.006, countryCode: 'US', timezone: 'America/New_York' },
+  { id: 'toronto', name: 'تورونتو', country: 'كندا', region: 'أمريكا الشمالية', lat: 43.6532, lng: -79.3832, countryCode: 'CA', timezone: 'America/Toronto' },
+  { id: 'kualalumpur', name: 'كوالالمبور', country: 'ماليزيا', region: 'جنوب شرق آسيا', lat: 3.139, lng: 101.6869, countryCode: 'MY', timezone: 'Asia/Kuala_Lumpur' },
+  { id: 'jakarta', name: 'جاكرتا', country: 'إندونيسيا', region: 'جنوب شرق آسيا', lat: -6.2088, lng: 106.8456, countryCode: 'ID', timezone: 'Asia/Jakarta' },
 ];
 
 export interface AdhanVoice {
@@ -115,24 +358,27 @@ export const ADHAN_VOICES: AdhanVoice[] = [
     id: 'ali-mulla',
     name: 'الشيخ علي بن أحمد ملا',
     subname: 'أذان الحرم المكي الشريف',
-    audioUrl: 'https://cdn.islamic.network/audio/adhan/regular/ali-mulla.mp3'
+    audioUrl: 'https://cdn.islamic.network/audio/adhan/regular/ali-mulla.mp3',
   },
   {
     id: 'mustafa-ismail',
     name: 'الشيخ مصطفى إسماعيل',
     subname: 'أذان مصر التاريخي الخاشع',
-    audioUrl: 'https://cdn.islamic.network/audio/adhan/regular/mustafa-ismail.mp3'
-  }
+    audioUrl: 'https://cdn.islamic.network/audio/adhan/regular/mustafa-ismail.mp3',
+  },
 ];
 
 export interface PrayerCalculationOptions {
   methodId?: CalculationMethodId;
+  countryCode?: string;
   asrMethodId?: AsrMethodId;
+  timeZone?: string;
   hijriOffsetDays?: number;
 }
 
 /**
- * حساب مواقيت الصلاة فلكياً بدقة عالية مع دعم المذاهب وطرق الحساب الخمس المعتمدة
+ * حساب مواقيت الصلاة فلكياً محلياً باستخدام مكتبة Adhan JS المفتوحة
+ * مع احترام المنطقة الزمنية IANA للمدينة المختارة أو الأقرب
  */
 export function calculatePrayerTimes(
   lat: number,
@@ -143,147 +389,69 @@ export function calculatePrayerTimes(
   prayers: PrayerTimeItem[];
   nextPrayer: PrayerTimeItem;
   remainingSeconds: number;
+  methodIdUsed: CalculationMethodId;
 } {
-  const methodId = options?.methodId || 'umm_al_qura';
+  const methodId =
+    options?.methodId || getDefaultCalculationMethodForCountry(options?.countryCode);
   const asrMethod = options?.asrMethodId || 'standard';
-  const method = CALCULATION_METHODS.find(m => m.id === methodId) || CALCULATION_METHODS[0];
+  const timeZone = options?.timeZone;
 
-  const d = new Date(date);
-  const year = d.getFullYear();
-  const month = d.getMonth() + 1;
-  const day = d.getDate();
+  const coords = new Coordinates(lat, lng);
+  const params = buildAdhanParams(methodId, asrMethod);
+  const { year, month, day } = getDatePartsInTimeZone(date, timeZone);
 
-  // Julian Date calculation
-  const a = Math.floor((14 - month) / 12);
-  const y = year + 4800 - a;
-  const m = month + 12 * a - 3;
-  const jd =
-    day +
-    Math.floor((153 * m + 2) / 5) +
-    365 * y +
-    Math.floor(y / 4) -
-    Math.floor(y / 100) +
-    Math.floor(y / 400) -
-    32045;
-
-  const D = jd - 2451545.0; // days since J2000.0
-  const g = (357.529 + 0.98560028 * D) % 360;
-  const q = (280.459 + 0.98564736 * D) % 360;
-  const L = (q + 1.915 * Math.sin((g * Math.PI) / 180) + 0.02 * Math.sin((2 * g * Math.PI) / 180)) % 360;
-
-  const e = 23.439 - 0.00000036 * D;
-  const decRad = Math.asin(Math.sin((e * Math.PI) / 180) * Math.sin((L * Math.PI) / 180));
-  const RA = (Math.atan2(Math.cos((e * Math.PI) / 180) * Math.sin((L * Math.PI) / 180), Math.cos((L * Math.PI) / 180)) * 180) / Math.PI;
-
-  const eqt = (q / 15 - (RA < 0 ? RA + 360 : RA) / 15) * 60; // Equation of time in minutes
-  const timezone = -date.getTimezoneOffset() / 60;
-  const noonMinutes = 12 * 60 + timezone * 60 - (lng * 4) - eqt;
-
-  const latRad = (lat * Math.PI) / 180;
-
-  const hourAngle = (angle: number): number => {
-    const angleRad = (angle * Math.PI) / 180;
-    const cosHA = (Math.sin(angleRad) - Math.sin(latRad) * Math.sin(decRad)) / (Math.cos(latRad) * Math.cos(decRad));
-    if (cosHA > 1) return 0; // Midnight sun or polarity
-    if (cosHA < -1) return 180;
-    return (Math.acos(cosHA) * 180) / Math.PI / 15 * 60; // in minutes
-  };
-
-  // Fajr based on selected calculation method angle
-  const fajrHA = hourAngle(-method.fajrAngle);
-  // Sunrise: sun at -0.833 deg
-  const sunriseHA = hourAngle(-0.833);
-  const sunsetHA = sunriseHA;
-
-  // Asr: standard = 1 shadow, hanafi = 2 shadow
-  const shadowMultiplier = asrMethod === 'hanafi' ? 2 : 1;
-  const asrAlt = (Math.atan(1 / (shadowMultiplier + Math.tan(Math.abs(latRad - decRad)))) * 180) / Math.PI;
-  const asrHA = hourAngle(asrAlt);
-
-  // Isha
-  let ishaHA: number;
-  if (method.ishaIntervalMinutes !== undefined) {
-    ishaHA = sunsetHA + method.ishaIntervalMinutes;
-  } else {
-    ishaHA = hourAngle(-(method.ishaAngle || 17.5));
-  }
-
-  const fajrMin = noonMinutes - fajrHA;
-  const sunriseMin = noonMinutes - sunriseHA;
-  const dhuhrMin = noonMinutes;
-  const asrMin = noonMinutes + asrHA;
-  const maghribMin = noonMinutes + sunsetHA;
-  const ishaMin = method.ishaIntervalMinutes ? noonMinutes + sunsetHA + method.ishaIntervalMinutes : noonMinutes + ishaHA;
-
-  const toTimeString = (totalMinutes: number): string => {
-    let mins = Math.round(totalMinutes);
-    if (mins < 0) mins += 1440;
-    mins = mins % 1440;
-    const h = Math.floor(mins / 60);
-    const min = mins % 60;
-    return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
-  };
-
-  const toTimestamp = (totalMinutes: number): number => {
-    const target = new Date(d);
-    let mins = Math.round(totalMinutes);
-    if (mins < 0) mins += 1440;
-    mins = mins % 1440;
-    target.setHours(Math.floor(mins / 60), mins % 60, 0, 0);
-    return target.getTime();
-  };
+  // نمرّر منتصف اليوم UTC للمطابقة الدقيقة لتاريخ المدينة المختارة مع Adhan JS
+  const calcDate = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+  const pt = new AdhanPrayerTimes(coords, calcDate, params);
 
   const rawPrayers = [
-    { id: 'fajr', nameAr: 'الفجر', nameEn: 'Fajr', min: fajrMin },
-    { id: 'sunrise', nameAr: 'الشروق', nameEn: 'Sunrise', min: sunriseMin },
-    { id: 'dhuhr', nameAr: 'الظهر', nameEn: 'Dhuhr', min: dhuhrMin },
-    { id: 'asr', nameAr: 'العصر', nameEn: 'Asr', min: asrMin },
-    { id: 'maghrib', nameAr: 'المغرب', nameEn: 'Maghrib', min: maghribMin },
-    { id: 'isha', nameAr: 'العشاء', nameEn: 'Isha', min: ishaMin }
+    { id: 'fajr', nameAr: 'الفجر', nameEn: 'Fajr', time: pt.fajr },
+    { id: 'sunrise', nameAr: 'الشروق', nameEn: 'Sunrise', time: pt.sunrise },
+    { id: 'dhuhr', nameAr: 'الظهر', nameEn: 'Dhuhr', time: pt.dhuhr },
+    { id: 'asr', nameAr: 'العصر', nameEn: 'Asr', time: pt.asr },
+    { id: 'maghrib', nameAr: 'المغرب', nameEn: 'Maghrib', time: pt.maghrib },
+    { id: 'isha', nameAr: 'العشاء', nameEn: 'Isha', time: pt.isha },
   ];
 
-  const now = date.getTime();
-  let nextIndex = 0;
+  const nowMs = date.getTime();
+  let nextIndex = -1;
   let minDiff = Infinity;
 
   for (let i = 0; i < rawPrayers.length; i++) {
-    const ts = toTimestamp(rawPrayers[i].min);
-    const diff = ts - now;
+    const diff = rawPrayers[i].time.getTime() - nowMs;
     if (diff > 0 && diff < minDiff) {
       minDiff = diff;
       nextIndex = i;
     }
   }
 
-  if (minDiff === Infinity) {
-    const tomorrowFajrTS = toTimestamp(rawPrayers[0].min) + 24 * 3600 * 1000;
-    minDiff = tomorrowFajrTS - now;
+  if (nextIndex === -1) {
+    const tomorrowCalcDate = new Date(Date.UTC(year, month - 1, day + 1, 12, 0, 0));
+    const ptTomorrow = new AdhanPrayerTimes(coords, tomorrowCalcDate, params);
+    minDiff = Math.max(0, ptTomorrow.fajr.getTime() - nowMs);
     nextIndex = 0;
   }
 
-  const prayers: PrayerTimeItem[] = rawPrayers.map((p, idx) => {
-    const ts = toTimestamp(p.min);
-    return {
-      id: p.id,
-      nameAr: p.nameAr,
-      nameEn: p.nameEn,
-      timeStr: toTimeString(p.min),
-      timestamp: ts,
-      isNext: idx === nextIndex,
-      isPast: ts < now
-    };
-  });
+  const prayers: PrayerTimeItem[] = rawPrayers.map((p, idx) => ({
+    id: p.id,
+    nameAr: p.nameAr,
+    nameEn: p.nameEn,
+    timeStr: formatDate24InTimeZone(p.time, timeZone),
+    timestamp: p.time.getTime(),
+    isNext: idx === nextIndex,
+    isPast: p.time.getTime() < nowMs,
+  }));
 
   return {
     prayers,
     nextPrayer: prayers[nextIndex],
-    remainingSeconds: Math.max(0, Math.floor(minDiff / 1000))
+    remainingSeconds: Math.max(0, Math.floor(minDiff / 1000)),
+    methodIdUsed: methodId,
   };
 }
 
 /**
- * حساب زاوية القبلة الدقيقة من أي موقع على الكرة الأرضية نحو الكعبة المشرفة في مكة
- * الكعبة المشرفة: 21.422487° N, 39.826206° E
+ * حساب زاوية القبلة الدقيقة محلياً بمكتبة Adhan JS ومسافة الكعبة المشرفة بمعادلة Haversine
  */
 export function calculateQibla(
   lat: number,
@@ -296,20 +464,14 @@ export function calculateQibla(
   const kaabaLat = 21.422487;
   const kaabaLng = 39.826206;
 
-  const lat1 = (lat * Math.PI) / 180;
-  const lat2 = (kaabaLat * Math.PI) / 180;
-  const deltaLng = ((kaabaLng - lng) * Math.PI) / 180;
-
-  const y = Math.sin(deltaLng);
-  const x = Math.cos(lat1) * Math.tan(lat2) - Math.sin(lat1) * Math.cos(deltaLng);
-
-  let qiblaRad = Math.atan2(y, x);
-  let qiblaDeg = (qiblaRad * 180) / Math.PI;
-  qiblaDeg = (qiblaDeg + 360) % 360;
+  const qiblaDeg = ((AdhanQibla(new Coordinates(lat, lng)) % 360) + 360) % 360;
 
   // Haversine distance
-  const R = 6371; // Earth radius in km
+  const R = 6371;
+  const lat1 = (lat * Math.PI) / 180;
+  const lat2 = (kaabaLat * Math.PI) / 180;
   const deltaLat = lat2 - lat1;
+  const deltaLng = ((kaabaLng - lng) * Math.PI) / 180;
   const a =
     Math.sin(deltaLat / 2) * Math.sin(deltaLat / 2) +
     Math.cos(lat1) * Math.cos(lat2) * Math.sin(deltaLng / 2) * Math.sin(deltaLng / 2);
@@ -328,7 +490,7 @@ export function calculateQibla(
   return {
     bearingDegrees: Math.round(qiblaDeg),
     distanceKm,
-    directionLabel
+    directionLabel,
   };
 }
 
@@ -339,9 +501,6 @@ export function formatRemainingTime(seconds: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-/**
- * تحويل وقت 24 ساعة (مثل "05:21" أو "14:38") إلى صيغة 12 ساعة عربية واضحة ("05:21 ص" / "02:38 م")
- */
 export function formatTime12HourAr(time24: string): string {
   const parts = time24.split(':');
   if (parts.length < 2) return time24;
@@ -354,9 +513,6 @@ export function formatTime12HourAr(time24: string): string {
   return `${String(hour12).padStart(2, '0')}:${String(rawMin).padStart(2, '0')} ${period}`;
 }
 
-/**
- * تنسيق الوقت المتبقي للأذان بعبارة عربية واضحة (مثل: "6 ساعة و 41 دقيقة")
- */
 export function formatRemainingArabic(seconds: number): string {
   const safeSeconds = Math.max(0, Math.floor(seconds));
   const hours = Math.floor(safeSeconds / 3600);
@@ -376,22 +532,16 @@ export function formatRemainingArabic(seconds: number): string {
 }
 
 export interface IslamicNightTimes {
-  nightStartStr: string;      // بداية الليل (المغرب)
-  firstThirdEndStr: string;   // نهاية الثلث الأول
-  midnightStr: string;        // منتصف الليل الشرعي
-  lastThirdStartStr: string;  // بداية الثلث الأخير
-  nightEndStr: string;        // نهاية الليل (الفجر)
-  nightDurationLabel: string; // مدة الليل الكلية
-}
-
-function formatDateTo12HourAr(d: Date): string {
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mm = String(d.getMinutes()).padStart(2, '0');
-  return formatTime12HourAr(`${hh}:${mm}`);
+  nightStartStr: string;
+  firstThirdEndStr: string;
+  midnightStr: string;
+  lastThirdStartStr: string;
+  nightEndStr: string;
+  nightDurationLabel: string;
 }
 
 /**
- * حساب أقسام الليل الشرعي (بداية الليل من المغرب إلى الفجر التالي: الثلث الأول، منتصف الليل الشرعي، الثلث الأخير)
+ * حساب أقسام الليل الشرعي باستخدام SunnahTimes من مكتبة Adhan JS وبمنطقة المدينة الزمنية IANA
  */
 export function calculateNightTimes(
   lat: number,
@@ -399,38 +549,40 @@ export function calculateNightTimes(
   date: Date = new Date(),
   options?: PrayerCalculationOptions
 ): IslamicNightTimes {
-  const todayCalc = calculatePrayerTimes(lat, lng, date, options);
-  const tomorrowDate = new Date(date);
-  tomorrowDate.setDate(tomorrowDate.getDate() + 1);
-  const tomorrowCalc = calculatePrayerTimes(lat, lng, tomorrowDate, options);
+  const methodId =
+    options?.methodId || getDefaultCalculationMethodForCountry(options?.countryCode);
+  const asrMethod = options?.asrMethodId || 'standard';
+  const timeZone = options?.timeZone;
 
-  const maghribItem = todayCalc.prayers.find((p) => p.id === 'maghrib');
-  const fajrTomorrowItem = tomorrowCalc.prayers.find((p) => p.id === 'fajr');
+  const coords = new Coordinates(lat, lng);
+  const params = buildAdhanParams(methodId, asrMethod);
+  const { year, month, day } = getDatePartsInTimeZone(date, timeZone);
 
-  const maghribTs = maghribItem ? maghribItem.timestamp : date.getTime();
-  let fajrTs = fajrTomorrowItem
-    ? fajrTomorrowItem.timestamp
-    : maghribTs + 11 * 3600 * 1000;
+  const calcDate = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+  const ptToday = new AdhanPrayerTimes(coords, calcDate, params);
+  const sunnah = new SunnahTimes(ptToday);
 
-  if (fajrTs <= maghribTs) {
-    fajrTs += 24 * 3600 * 1000;
-  }
+  const tomorrowCalcDate = new Date(Date.UTC(year, month - 1, day + 1, 12, 0, 0));
+  const ptTomorrow = new AdhanPrayerTimes(coords, tomorrowCalcDate, params);
+
+  const maghribTs = ptToday.maghrib.getTime();
+  let fajrTs = ptTomorrow.fajr.getTime();
+  if (fajrTs <= maghribTs) fajrTs += 24 * 3600 * 1000;
 
   const nightDurationMs = fajrTs - maghribTs;
   const firstThirdEnd = new Date(maghribTs + nightDurationMs / 3);
-  const midnight = new Date(maghribTs + nightDurationMs / 2);
-  const lastThirdStart = new Date(maghribTs + (nightDurationMs * 2) / 3);
-
   const totalMins = Math.round(nightDurationMs / 60000);
   const durHours = Math.floor(totalMins / 60);
   const durMins = totalMins % 60;
 
   return {
-    nightStartStr: formatDateTo12HourAr(new Date(maghribTs)),
-    firstThirdEndStr: formatDateTo12HourAr(firstThirdEnd),
-    midnightStr: formatDateTo12HourAr(midnight),
-    lastThirdStartStr: formatDateTo12HourAr(lastThirdStart),
-    nightEndStr: formatDateTo12HourAr(new Date(fajrTs)),
+    nightStartStr: formatTime12HourAr(formatDate24InTimeZone(ptToday.maghrib, timeZone)),
+    firstThirdEndStr: formatTime12HourAr(formatDate24InTimeZone(firstThirdEnd, timeZone)),
+    midnightStr: formatTime12HourAr(formatDate24InTimeZone(sunnah.middleOfTheNight, timeZone)),
+    lastThirdStartStr: formatTime12HourAr(
+      formatDate24InTimeZone(sunnah.lastThirdOfTheNight, timeZone)
+    ),
+    nightEndStr: formatTime12HourAr(formatDate24InTimeZone(new Date(fajrTs), timeZone)),
     nightDurationLabel: `${durHours} ساعة و ${durMins} دقيقة`,
   };
 }
@@ -472,18 +624,15 @@ export interface ArabicFormattedDates {
   gregorianDate: string;
 }
 
-/**
- * تنسيق اليوم والتاريخ الهجري والميلادي بصيغة عربية واضحة
- * مثال: يوم الجمعة | 2 رجب 1448هـ | 11 ديسمبر 2026م
- */
 export function formatArabicDates(
   date: Date = new Date(),
-  hijriOffsetDays: number = 0
+  hijriOffsetDays: number = 0,
+  timeZone?: string
 ): ArabicFormattedDates {
-  const dayName = ARABIC_WEEKDAYS[date.getDay()] || 'اليوم';
-  const gDay = date.getDate();
-  const gMonth = ARABIC_GREGORIAN_MONTHS[date.getMonth()] || '';
-  const gYear = date.getFullYear();
+  const { year: gYear, month: gMonthNum, day: gDay } = getDatePartsInTimeZone(date, timeZone);
+  const weekdayDate = new Date(Date.UTC(gYear, gMonthNum - 1, gDay, 12, 0, 0));
+  const dayName = ARABIC_WEEKDAYS[weekdayDate.getUTCDay()] || 'اليوم';
+  const gMonth = ARABIC_GREGORIAN_MONTHS[gMonthNum - 1] || '';
   const gregorianDate = `${gDay} ${gMonth} ${gYear}م`;
 
   const hijriAdjusted = new Date(date);
@@ -501,6 +650,7 @@ export function formatArabicDates(
   for (const locale of calendarLocales) {
     try {
       const parts = new Intl.DateTimeFormat(locale, {
+        ...(timeZone ? { timeZone } : {}),
         day: 'numeric',
         month: 'long',
         year: 'numeric',
@@ -508,7 +658,10 @@ export function formatArabicDates(
 
       const hDay = toLatinDigits(parts.find((p) => p.type === 'day')?.value || '').trim();
       const hMonth = (parts.find((p) => p.type === 'month')?.value || '').trim();
-      const hYear = toLatinDigits(parts.find((p) => p.type === 'year')?.value || '').replace(/[^\d]/g, '');
+      const hYear = toLatinDigits(parts.find((p) => p.type === 'year')?.value || '').replace(
+        /[^\d]/g,
+        ''
+      );
 
       if (hDay && hMonth && hYear) {
         hijriDate = `${hDay} ${hMonth} ${hYear}هـ`;
@@ -529,4 +682,3 @@ export function formatArabicDates(
     gregorianDate,
   };
 }
-

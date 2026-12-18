@@ -38,6 +38,7 @@ import {
   saveManualArabLocationLocally,
 } from '../utils/locationManager';
 import { LocationPermissionPrompt } from './LocationPermissionPrompt';
+import { GlobalLocationPicker } from './GlobalLocationPicker';
 
 interface PrayerTimesModalProps {
   isOpen: boolean;
@@ -110,6 +111,7 @@ export const PrayerTimesModal: React.FC<PrayerTimesModalProps> = ({
   });
   const [gpsStatusMessage, setGpsStatusMessage] = useState<{ type: 'info' | 'warning'; text: string } | null>(null);
   const [gpsGuidance, setGpsGuidance] = useState<LocationErrorGuidance | null>(null);
+  const [showGlobalPicker, setShowGlobalPicker] = useState(false);
   const [activeTab, setActiveTab] = useState<'schedule' | 'qibla' | 'settings'>('schedule');
 
   const [now, setNow] = useState<Date>(new Date());
@@ -203,12 +205,13 @@ export const PrayerTimesModal: React.FC<PrayerTimesModalProps> = ({
 
     const res = await requestLocalBrowserGeolocation();
     if (res.ok) {
-      const saved = saveGpsLocationLocally(res.lat, res.lng);
+      const saved = saveGpsLocationLocally(res.lat, res.lng, res.accuracyMeters);
       setCustomCoords({ lat: saved.lat, lng: saved.lng });
       setIsUsingGPS(true);
+      setShowGlobalPicker(false);
       setGpsStatusMessage({
         type: 'info',
-        text: 'تم تحديث المواقيت واتجاه القبلة وفق موقعك الجغرافي الحالي (GPS).'
+        text: `تم تحديث المواقيت واتجاه القبلة وفق موقعك الجغرافي الحالي${saved.accuracyMeters ? ` (دقة ~${Math.round(saved.accuracyMeters)} م)` : ''}.`
       });
     } else {
       setGpsStatusMessage(null);
@@ -356,58 +359,34 @@ export const PrayerTimesModal: React.FC<PrayerTimesModalProps> = ({
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <select
-                aria-label="اختيار الدولة العربية"
-                value={arabCountryId}
-                onChange={(e) => {
-                  const nextCountry = ARAB_COUNTRIES.find((c) => c.id === e.target.value);
-                  if (!nextCountry) return;
-                  const firstGov = nextCountry.governorates[0];
-                  const firstCity = firstGov.cities[0];
-                  handleSelectArabManual(nextCountry.id, firstGov.id, firstCity.id);
-                }}
-                className="bg-[#F6F2E9] dark:bg-[#0C1815] text-[#0F2E26] dark:text-[#F6F2E9] border border-[#D8D1C0] dark:border-[#D4AF47]/40 rounded-xl px-2.5 py-2 text-xs font-bold focus:outline-none cursor-pointer rwr-focus"
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setShowGlobalPicker((prev) => !prev)}
+                className="flex-1 min-w-[180px] py-2 px-3 rounded-xl border border-[#D8D1C0] dark:border-[#D4AF47]/40 bg-[#F6F2E9] dark:bg-[#0C1815] text-[#0F2E26] dark:text-[#F6F2E9] text-xs font-bold text-center cursor-pointer rwr-focus"
               >
-                {ARAB_COUNTRIES.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                aria-label="اختيار المحافظة أو المنطقة"
-                value={activeArabGov.id}
-                onChange={(e) => {
-                  const nextGov = activeArabCountry.governorates.find((g) => g.id === e.target.value);
-                  if (!nextGov) return;
-                  handleSelectArabManual(activeArabCountry.id, nextGov.id, nextGov.cities[0].id);
-                }}
-                className="bg-[#F6F2E9] dark:bg-[#0C1815] text-[#0F2E26] dark:text-[#F6F2E9] border border-[#D8D1C0] dark:border-[#D4AF47]/40 rounded-xl px-2.5 py-2 text-xs font-bold focus:outline-none cursor-pointer rwr-focus"
-              >
-                {activeArabCountry.governorates.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                aria-label="اختيار المدينة"
-                value={arabCityId}
-                onChange={(e) => {
-                  handleSelectArabManual(activeArabCountry.id, activeArabGov.id, e.target.value);
-                }}
-                className="bg-[#F6F2E9] dark:bg-[#0C1815] text-[#0F2E26] dark:text-[#F6F2E9] border border-[#D8D1C0] dark:border-[#D4AF47]/40 rounded-xl px-2.5 py-2 text-xs font-bold focus:outline-none cursor-pointer rwr-focus"
-              >
-                {activeArabGov.cities.map((ct) => (
-                  <option key={ct.id} value={ct.id}>
-                    {ct.name}
-                  </option>
-                ))}
-              </select>
+                {showGlobalPicker
+                  ? 'إخفاء اختيار الموقع اليدوي'
+                  : 'تغيير الدولة / الولاية / المدينة (جميع دول العالم)'}
+              </button>
             </div>
+
+            {showGlobalPicker && (
+              <div className="pt-1 border-t border-[#D8D1C0]/70 dark:border-[#243B34]">
+                <GlobalLocationPicker
+                  initialCountryCode={
+                    getSavedLocationChoice()?.countryCode || arabCountryId.toUpperCase()
+                  }
+                  compact
+                  showGpsButton={false}
+                  saveButtonLabel="حفظ هذا الموقع لمواقيت الصلاة والقبلة"
+                  onResolved={(choice) => {
+                    handlePromptResolved(choice);
+                    setShowGlobalPicker(false);
+                  }}
+                />
+              </div>
+            )}
 
             {gpsGuidance && (
               <div className="rounded-xl border border-[#C59B27]/50 bg-[#C59B27]/12 p-3 space-y-2 text-xs text-[#0F2E26] dark:text-[#F6F2E9]">

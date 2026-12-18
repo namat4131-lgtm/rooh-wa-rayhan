@@ -309,6 +309,7 @@ export async function renderShamarliCardBlob(
 
   const translation = options.translationText?.trim() || '';
   const isShamarliReady = options.glyphResult.status === 'ready';
+  const isShamarliCrop = options.glyphResult.status === 'crop';
 
   let ayahBlockHeight = 0;
   let glyphFontSize = 104 * s;
@@ -316,6 +317,9 @@ export async function renderShamarliCardBlob(
   let glyphLines: { tokens: { glyph: string; fontFamily: string; width: number }[]; width: number }[] =
     [];
   let glyphGap = 10 * s;
+
+  let cropScale = 1;
+  let cropLineGap = 14;
 
   let translationFontSize = 31 * s;
   let translationLineHeight = 46 * s;
@@ -344,8 +348,19 @@ export async function renderShamarliCardBlob(
       ayahBlockHeight = h;
       if (h <= maxAyahHeight) break;
     }
+  } else if (options.glyphResult.status === 'crop') {
+    const { strips, lineGap } = options.glyphResult.crop;
+    const maxStripW = Math.max(1, ...strips.map((st) => st.width));
+    const totalRawH =
+      strips.reduce((acc, st) => acc + st.height, 0) +
+      lineGap * Math.max(0, strips.length - 1);
+    const maxAyahHeight = translation ? availableCenterH * 0.66 : availableCenterH * 0.86;
+    const maxUpscale = (strips.length === 1 ? 2.15 : 1.38) * s;
+    cropScale = Math.min(maxUpscale, contentWidth / maxStripW, maxAyahHeight / Math.max(1, totalRawH));
+    cropLineGap = lineGap * cropScale;
+    ayahBlockHeight = Math.max(96 * s, totalRawH * cropScale);
   } else {
-    ayahBlockHeight = 250 * s;
+    ayahBlockHeight = 200 * s;
   }
 
   if (translation) {
@@ -391,9 +406,29 @@ export async function renderShamarliCardBlob(
     }
     ctx.restore();
     cursorY += ayahBlockHeight;
+  } else if (isShamarliCrop && options.glyphResult.status === 'crop') {
+    // رسم سطور الآية المقتصة من المصحف الشمرلي الأصلي 522 بالحبر العاجي الفاتح (#F7EEDB)
+    const { strips } = options.glyphResult.crop;
+    const totalDrawH =
+      strips.reduce((acc, st) => acc + st.height * cropScale, 0) +
+      cropLineGap * Math.max(0, strips.length - 1);
+    let drawY = cursorY + Math.max(0, (ayahBlockHeight - totalDrawH) / 2);
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    for (const strip of strips) {
+      const dw = strip.width * cropScale;
+      const dh = strip.height * cropScale;
+      const drawX = (width - dw) / 2;
+      ctx.drawImage(strip.canvas, drawX, drawY, dw, dh);
+      drawY += dh + cropLineGap;
+    }
+    ctx.restore();
+    cursorY += ayahBlockHeight;
   } else {
-    // تنبيه صريح عند عدم توفر ملف الخط (دون أي استبدال بخط عربي عادي!)
-    const boxW = contentWidth * 0.92;
+    // حالة تعذّر الشبكة فقط
+    const boxW = contentWidth * 0.9;
     const boxH = ayahBlockHeight;
     const boxX = (width - boxW) / 2;
     const boxY = cursorY;
@@ -402,30 +437,26 @@ export async function renderShamarliCardBlob(
     drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 24 * s);
     ctx.fillStyle = 'rgba(201, 162, 75, 0.08)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(201, 162, 75, 0.48)';
-    ctx.lineWidth = 1.8 * s;
-    ctx.setLineDash([8 * s, 6 * s]);
+    ctx.strokeStyle = 'rgba(201, 162, 75, 0.42)';
+    ctx.lineWidth = 1.6 * s;
     ctx.stroke();
-    ctx.setLineDash([]);
 
     ctx.direction = 'rtl';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#DFBA63';
-    ctx.font = `700 ${30 * s}px "Tajawal", "Noto Sans Arabic", sans-serif`;
-    ctx.fillText('خط الشمرلي غير متوفر بعد لهذه الآية', width / 2, boxY + 68 * s);
+    ctx.font = `700 ${28 * s}px "Tajawal", "Noto Sans Arabic", sans-serif`;
+    ctx.fillText('تعذّر التحميل حالياً', width / 2, boxY + 62 * s);
 
     ctx.fillStyle = 'rgba(247, 238, 219, 0.85)';
     ctx.font = `400 ${22 * s}px "Tajawal", "Noto Sans Arabic", sans-serif`;
     const noticeMsg =
-      options.glyphResult.status === 'outside-range'
-        ? 'نطاق خريطة الخطوط الحالية A001–A076 يغطي الفاتحة والبقرة وآل عمران فقط عند اكتمال ملفاتها.'
-        : options.glyphResult.status === 'ready'
-          ? ''
-          : options.glyphResult.reason;
+      options.glyphResult.status === 'error'
+        ? options.glyphResult.reason
+        : 'تحقّق من الاتصال بالإنترنت وحاول مرة أخرى.';
     const noticeLines = wrapArabicNoticeLines(ctx, noticeMsg, boxW - 70 * s);
     noticeLines.slice(0, 3).forEach((nLine, idx) => {
-      ctx.fillText(nLine, width / 2, boxY + 124 * s + idx * 36 * s);
+      ctx.fillText(nLine, width / 2, boxY + 114 * s + idx * 34 * s);
     });
     ctx.restore();
     cursorY += ayahBlockHeight;

@@ -22,6 +22,7 @@ import {
   saveManualArabLocationLocally,
 } from '../utils/locationManager';
 import { LocationPermissionPrompt } from './LocationPermissionPrompt';
+import { GlobalLocationPicker } from './GlobalLocationPicker';
 
 interface QiblaViewProps {
   onBack: () => void;
@@ -101,6 +102,12 @@ export const QiblaView: React.FC<QiblaViewProps> = ({ onBack, onCitySynced }) =>
     }
     return null;
   });
+  const [globalManualLocation, setGlobalManualLocation] = useState<SavedLocationChoice | null>(
+    () => {
+      const savedChoice = getSavedLocationChoice();
+      return savedChoice?.mode === 'manual' ? savedChoice : null;
+    }
+  );
   const [gpsLoading, setGpsLoading] = useState(false);
   const [gpsGuidance, setGpsGuidance] = useState<LocationErrorGuidance | null>(null);
   const [syncedMessage, setSyncedMessage] = useState(false);
@@ -141,6 +148,7 @@ export const QiblaView: React.FC<QiblaViewProps> = ({ onBack, onCitySynced }) =>
     setShowLocationPrompt(false);
     setGpsGuidance(null);
     if (choice.mode === 'gps') {
+      setGlobalManualLocation(null);
       setGpsLocation({
         lat: choice.lat,
         lng: choice.lng,
@@ -148,6 +156,7 @@ export const QiblaView: React.FC<QiblaViewProps> = ({ onBack, onCitySynced }) =>
       });
     } else {
       setGpsLocation(null);
+      setGlobalManualLocation(choice);
       if (choice.countryId && choice.governorateId && choice.cityId) {
         setSelection({
           countryId: choice.countryId,
@@ -168,13 +177,21 @@ export const QiblaView: React.FC<QiblaViewProps> = ({ onBack, onCitySynced }) =>
         isGps: true,
       };
     }
+    if (globalManualLocation) {
+      return {
+        lat: globalManualLocation.lat,
+        lng: globalManualLocation.lng,
+        displayName: globalManualLocation.label,
+        isGps: false,
+      };
+    }
     return {
       lat: selectedCity.lat,
       lng: selectedCity.lng,
       displayName: `${selectedCity.name} — ${selectedGovernorate.name}، ${selectedCountry.name}`,
       isGps: false,
     };
-  }, [gpsLocation, selectedCity, selectedGovernorate, selectedCountry]);
+  }, [gpsLocation, globalManualLocation, selectedCity, selectedGovernorate, selectedCountry]);
 
   const qibla = useMemo(
     () => calculateQibla(activeCoords.lat, activeCoords.lng),
@@ -237,7 +254,8 @@ export const QiblaView: React.FC<QiblaViewProps> = ({ onBack, onCitySynced }) =>
     setGpsLoading(false);
 
     if (res.ok) {
-      const saved = saveGpsLocationLocally(res.lat, res.lng);
+      const saved = saveGpsLocationLocally(res.lat, res.lng, res.accuracyMeters);
+      setGlobalManualLocation(null);
       setGpsLocation({
         lat: saved.lat,
         lng: saved.lng,
@@ -485,83 +503,14 @@ export const QiblaView: React.FC<QiblaViewProps> = ({ onBack, onCitySynced }) =>
           </div>
         )}
 
-        {/* قوائم الاختيار المرتبة: الدولة العربية ← المحافظة ← المدينة */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <label className="block space-y-1.5">
-            <span
-              className="block text-xs font-bold"
-              style={{ color: 'var(--theme-text-muted)' }}
-            >
-              ١. الدولة العربية
-            </span>
-            <select
-              value={selectedCountry.id}
-              onChange={(e) => handleCountryChange(e.target.value)}
-              className="w-full min-h-[44px] rounded-xl border px-3 py-2 text-sm font-semibold rwr-focus cursor-pointer"
-              style={{
-                backgroundColor: 'var(--theme-reading-bg)',
-                borderColor: 'var(--theme-border)',
-                color: 'var(--theme-text-heading)',
-              }}
-            >
-              {ARAB_COUNTRIES.map((country) => (
-                <option key={country.id} value={country.id}>
-                  {country.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="block space-y-1.5">
-            <span
-              className="block text-xs font-bold"
-              style={{ color: 'var(--theme-text-muted)' }}
-            >
-              ٢. المحافظة / المنطقة
-            </span>
-            <select
-              value={selectedGovernorate.id}
-              onChange={(e) => handleGovernorateChange(e.target.value)}
-              className="w-full min-h-[44px] rounded-xl border px-3 py-2 text-sm font-semibold rwr-focus cursor-pointer"
-              style={{
-                backgroundColor: 'var(--theme-reading-bg)',
-                borderColor: 'var(--theme-border)',
-                color: 'var(--theme-text-heading)',
-              }}
-            >
-              {selectedCountry.governorates.map((gov) => (
-                <option key={gov.id} value={gov.id}>
-                  {gov.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="block space-y-1.5">
-            <span
-              className="block text-xs font-bold"
-              style={{ color: 'var(--theme-text-muted)' }}
-            >
-              ٣. المدينة
-            </span>
-            <select
-              value={selectedCity.id}
-              onChange={(e) => handleCityChange(e.target.value)}
-              className="w-full min-h-[44px] rounded-xl border px-3 py-2 text-sm font-semibold rwr-focus cursor-pointer"
-              style={{
-                backgroundColor: 'var(--theme-reading-bg)',
-                borderColor: 'var(--theme-border)',
-                color: 'var(--theme-text-heading)',
-              }}
-            >
-              {selectedGovernorate.cities.map((city) => (
-                <option key={city.id} value={city.id}>
-                  {city.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+        {/* اختيار عالمي مرتب عند الطلب: الدولة ← الولاية/المحافظة ← المقاطعة (إن وُجدت) ← المدينة */}
+        <GlobalLocationPicker
+          initialCountryCode={globalManualLocation?.countryCode || selectedCountry.id.toUpperCase()}
+          compact
+          showGpsButton={false}
+          saveButtonLabel="تحديث اتجاه القبلة لهذا الموقع"
+          onResolved={handlePromptResolved}
+        />
 
         {/* الموقع النشط وزر مزامنة المواقيت */}
         <div

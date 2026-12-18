@@ -292,6 +292,7 @@ interface LocalQuranIndex {
   byKey: Map<string, PageAyah>;
   byPage: Map<number, PageAyah[]>;
   bySurah: Map<number, PageAyah[]>;
+  pageByKey: Map<string, number>;
 }
 
 let localIndexCache: LocalQuranIndex | null = null;
@@ -305,6 +306,7 @@ async function getLocalQuranIndex(): Promise<LocalQuranIndex> {
         const byKey = new Map<string, PageAyah>();
         const byPage = new Map<number, PageAyah[]>();
         const bySurah = new Map<number, PageAyah[]>();
+        const pageByKey = new Map<string, number>();
         let globalOrder = 0;
 
         for (const surah of surahs) {
@@ -329,7 +331,9 @@ async function getLocalQuranIndex(): Promise<LocalQuranIndex> {
                 englishName,
               },
             };
-            byKey.set(`${surah.number}:${numInSurah}`, item);
+            const key = `${surah.number}:${numInSurah}`;
+            byKey.set(key, item);
+            pageByKey.set(key, pageNum);
             surahList.push(item);
             if (!byPage.has(pageNum)) byPage.set(pageNum, []);
             byPage.get(pageNum)!.push(item);
@@ -337,7 +341,7 @@ async function getLocalQuranIndex(): Promise<LocalQuranIndex> {
           bySurah.set(surah.number, surahList);
         }
 
-        localIndexCache = { byKey, byPage, bySurah };
+        localIndexCache = { byKey, byPage, bySurah, pageByKey };
         return localIndexCache;
       })
       .catch((err) => {
@@ -387,5 +391,20 @@ export async function getLocalSurahAyahs(surahNumber: number): Promise<PageAyah[
     return idx.bySurah.get(surahNumber) || [];
   } catch {
     return [];
+  }
+}
+
+/**
+ * إرجاع رقم صفحة مصحف المدينة (1..604) لآية محددة من البيانات المحلية
+ */
+export async function getLocalAyahPage(
+  surahNumber: number,
+  ayahNumberInSurah: number
+): Promise<number | null> {
+  try {
+    const idx = await getLocalQuranIndex();
+    return idx.pageByKey.get(`${surahNumber}:${ayahNumberInSurah}`) ?? null;
+  } catch {
+    return null;
   }
 }

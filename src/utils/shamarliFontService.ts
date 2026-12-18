@@ -1,11 +1,12 @@
+import { ShamarliAyahCropData, loadShamarliAyahCrop } from './shamarliPageCropper';
+
 /**
- * خدمة تحميل خطوط مصحف الشمرلي (أحمد الغريب — A001–A076) عند الطلب فقط
- * مع خريطة الكلمات والرموز (Glyph Map) وترجمة Sahih International الموثوقة.
+ * خدمة تحميل خطوط مصحف الشمرلي (أحمد الغريب — A001–A076، مكتملة 76/76 ملفاً: الفاتحة والبقرة وآل عمران 493 آية)
+ * عند الطلب، مع اقتصاص دقيق لباقي الآيات (النساء 4:1 إلى الناس 114:6) من صور صفحات المصحف الشمرلي الأصلي 522.
  *
  * قواعد صارمة:
  * - لا تعديل على ملفات الخطوط ولا إعادة كتابة لنص الآية.
- * - لا استبدال بخط عربي عادي يدّعي أنه الشمرلي عند عدم توفر الملف.
- * - أي ملف خط يُرفع مستقبلاً إلى المستودع يعمل تلقائياً دون أي تعديل في الكود.
+ * - لا استبدال بخط عربي عادي يدّعي أنه الشمرلي لأي آية من المصحف.
  */
 
 export const SHAMARLI_FONT_MAP_URL =
@@ -49,16 +50,10 @@ export type ShamarliAyahLoadResult =
       segments: LoadedShamarliSegment[];
     }
   | {
-      status: 'font-missing';
+      status: 'crop';
       key: string;
-      missingFonts: string[];
       pages: number[];
-      reason: string;
-    }
-  | {
-      status: 'outside-range';
-      key: string;
-      reason: string;
+      crop: ShamarliAyahCropData;
     }
   | {
       status: 'error';
@@ -72,7 +67,7 @@ let cachedGlyphMap: ShamarliGlyphMapData | null = null;
 const loadedFontFamilies = new Map<string, string>();
 const inFlightFonts = new Map<string, Promise<string>>();
 const failedFonts = new Map<string, { at: number; reason: string }>();
-const FAILED_FONT_RETRY_MS = 60_000;
+const FAILED_FONT_RETRY_MS = 5_000;
 
 const sahihTranslationCache = new Map<string, string>();
 const sahihInFlight = new Map<string, Promise<string | null>>();
@@ -164,35 +159,50 @@ async function ensureShamarliFontLoaded(fontFile: string): Promise<string> {
   return promise;
 }
 
+async function loadCropResult(surah: number, ayah: number, key: string): Promise<ShamarliAyahLoadResult> {
+  try {
+    const crop = await loadShamarliAyahCrop(surah, ayah);
+    return {
+      status: 'crop',
+      key,
+      pages: crop.pages,
+      crop,
+    };
+  } catch {
+    return {
+      status: 'error',
+      key,
+      reason: 'تعذّر تحميل صفحة المصحف الشمرلي حالياً. تحقّق من الاتصال بالإنترنت وحاول مرة أخرى.',
+    };
+  }
+}
+
 /**
- * تحميل رموز خط الشمرلي لآية محددة عند الطلب.
- * في حال كان ملف الخط غير مرفوع بعد (404) أو الآية خارج نطاق A001–A076،
- * تُعاد حالة صريحة دون أي استبدال بخط عربي عادي.
+ * تحميل تمثيل الشمرلي لآية محددة:
+ * - السور ١–٣ (الفاتحة والبقرة وآل عمران — 493 آية): خطوط Elgharib A001–A076 الأصلية عند الطلب.
+ * - السور ٤–١١٤ (النساء إلى الناس): اقتصاص دقيق من صفحات المصحف الشمرلي الأصلي 522.
  */
 export async function loadShamarliAyahGlyphs(
   surah: number,
   ayah: number
 ): Promise<ShamarliAyahLoadResult> {
   const key = `${surah}:${ayah}`;
+
+  // السور من النساء (4) إلى الناس (114) تُقتص مباشرة من صور صفحات المصحف الشمرلي الأصلي 522
+  if (surah >= 4) {
+    return loadCropResult(surah, ayah, key);
+  }
+
   let map: ShamarliGlyphMapData;
   try {
     map = await fetchShamarliGlyphMap();
   } catch {
-    return {
-      status: 'error',
-      key,
-      reason: 'تعذّر الاتصال بخريطة خطوط الشمرلي حالياً. تحقّق من الاتصال بالإنترنت.',
-    };
+    return loadCropResult(surah, ayah, key);
   }
 
   const rawSegments = map.ayahs[key];
   if (!rawSegments || rawSegments.length === 0) {
-    return {
-      status: 'outside-range',
-      key,
-      reason:
-        'خط الشمرلي لهذه الآية غير متوفر حالياً (نطاق الخريطة الحالية A001–A076 يغطي الفاتحة والبقرة وآل عمران فقط عند اكتمال ملفاتها).',
-    };
+    return loadCropResult(surah, ayah, key);
   }
 
   const uniqueFonts = Array.from(new Set(rawSegments.map((s) => s.font)));
@@ -200,22 +210,9 @@ export async function loadShamarliAyahGlyphs(
     uniqueFonts.map((fontFile) => ensureShamarliFontLoaded(fontFile))
   );
 
-  const missingFonts: string[] = [];
-  uniqueFonts.forEach((fontFile, idx) => {
-    if (fontLoadResults[idx].status === 'rejected') {
-      missingFonts.push(fontFile);
-    }
-  });
-
-  if (missingFonts.length > 0) {
-    const pages = Array.from(new Set(rawSegments.map((s) => s.page)));
-    return {
-      status: 'font-missing',
-      key,
-      missingFonts,
-      pages,
-      reason: `خط الشمرلي غير متوفر بعد لهذه الآية (ملف الخط ${missingFonts.join('، ')} غير مرفوع في المستودع حتى الآن).`,
-    };
+  const hasRejected = fontLoadResults.some((r) => r.status === 'rejected');
+  if (hasRejected) {
+    return loadCropResult(surah, ayah, key);
   }
 
   const segments: LoadedShamarliSegment[] = rawSegments.map((seg) => {

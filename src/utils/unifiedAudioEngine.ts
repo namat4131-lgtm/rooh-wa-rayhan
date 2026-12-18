@@ -753,6 +753,28 @@ class UnifiedAudioEngine {
     return this.activeTrack;
   }
 
+  public getPlaybackSnapshot(): {
+    currentTime: number;
+    duration: number;
+    isPlaying: boolean;
+    section: AudioSectionId | null;
+    reciterName: string | null;
+    trackId: string | null;
+  } {
+    const audio = this.primaryAudio;
+    const currentTime = audio && Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+    const duration = audio && Number.isFinite(audio.duration) ? audio.duration : 0;
+    const isPlaying = Boolean(audio && !audio.paused && !audio.ended);
+    return {
+      currentTime,
+      duration,
+      isPlaying,
+      section: this.activeSection,
+      reciterName: this.activeTrack?.reciterName || null,
+      trackId: this.activeTrack?.id || null,
+    };
+  }
+
   public getPerformanceMetrics(): AudioPerformanceMetrics {
     const last =
       this.latencySamples.length > 0 ? this.latencySamples[this.latencySamples.length - 1] : 115;

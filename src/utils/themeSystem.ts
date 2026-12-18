@@ -56,9 +56,28 @@ export function saveNightMode(isNight: boolean): void {
   }
 }
 
+const HEADER_META_COLORS: Record<ColorThemeId, { light: string; dark: string }> = {
+  green: { light: '#E9F1E2', dark: '#0E1612' },
+  rose: { light: '#F6EEF0', dark: '#171013' },
+  blue: { light: '#ECF2F7', dark: '#0E151C' },
+  purple: { light: '#F2EFF8', dark: '#14101C' },
+  gold: { light: '#F4EFE2', dark: '#16130E' },
+};
+
 export function applyThemeToDocument(colorTheme: ColorThemeId, isNight: boolean): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   root.setAttribute('data-color-theme', colorTheme);
   root.classList.toggle('dark', isNight);
+
+  const metaColor = isNight
+    ? HEADER_META_COLORS[colorTheme].dark
+    : HEADER_META_COLORS[colorTheme].light;
+  let metaTheme = document.querySelector('meta[name="theme-color"]') as HTMLMetaElement | null;
+  if (!metaTheme) {
+    metaTheme = document.createElement('meta');
+    metaTheme.name = 'theme-color';
+    document.head.appendChild(metaTheme);
+  }
+  metaTheme.content = metaColor;
 }

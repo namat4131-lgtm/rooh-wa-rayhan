@@ -206,22 +206,34 @@ export const DedicationPage: React.FC<DedicationPageProps> = ({
       <RuhSvgDefs />
 
       {/* 1. الشريط العلوي المتناغم للصفحة المستقلة (سطر واحد فقط بدون تكديس) */}
-      <header className="sticky top-0 z-30 pt-[env(safe-area-inset-top,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] bg-[#0F2E26]/95 dark:bg-[#071D15]/95 backdrop-blur-md border-b border-[#D8D1C0] text-[#F6F2E9] shadow-sm">
-        <div className="max-w-4xl mx-auto px-3.5 sm:px-6 min-h-[60px] py-2 flex items-center justify-between gap-3">
+      <header
+        className="sticky top-0 z-30 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] backdrop-blur-md border-b shadow-xs"
+        style={{
+          backgroundColor: 'var(--theme-header)',
+          borderColor: 'var(--theme-border)',
+          color: 'var(--theme-header-text)',
+        }}
+      >
+        <div className="max-w-4xl mx-auto px-2 sm:px-4 min-h-[56px] py-2 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={onBackToMain}
-              className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#059669] hover:bg-[#047857] text-[#F6F2E9] border border-[#C59B27]/55 text-xs sm:text-sm font-bold flex items-center gap-2 transition active:scale-95 rwr-focus shrink-0 whitespace-nowrap"
+              className="min-h-[40px] px-3.5 py-1.5 rounded-xl border text-xs sm:text-sm font-bold flex items-center gap-2 transition active:scale-95 rwr-focus shrink-0 whitespace-nowrap cursor-pointer"
+              style={{
+                backgroundColor: 'var(--theme-surface)',
+                borderColor: 'var(--theme-border)',
+                color: 'var(--theme-text-heading)',
+              }}
               aria-label="العودة إلى الشاشة الرئيسية"
             >
-              <ArrowRight className="w-4 h-4 shrink-0" />
+              <ArrowRight className="w-4 h-4 shrink-0" style={{ color: 'var(--theme-primary)' }} />
               <span>العودة إلى الشاشة الرئيسية</span>
             </button>
 
             <div className="hidden sm:flex items-center gap-2 min-w-0">
               <RuhCardEmblem variant="waqf-dedication" size="sm" />
-              <span className="font-surah-title font-bold text-sm text-[#B8B3A6] truncate">
+              <span className="font-surah-title font-bold text-sm truncate" style={{ color: 'var(--theme-text-muted)' }}>
                 صفحة الإهداء والوقف الخيري المستقلة
               </span>
             </div>
@@ -232,7 +244,12 @@ export const DedicationPage: React.FC<DedicationPageProps> = ({
               <button
                 type="button"
                 onClick={onToggleNightMode}
-                className="min-h-[40px] min-w-[40px] p-2 rounded-xl bg-white/10 hover:bg-white/20 text-[#C59B27] border border-[#D8D1C0] flex items-center justify-center transition rwr-focus"
+                className="min-h-[40px] min-w-[40px] p-2 rounded-xl border flex items-center justify-center transition rwr-focus cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--theme-surface)',
+                  borderColor: 'var(--theme-border)',
+                  color: 'var(--theme-accent-strong)',
+                }}
                 title={isNightMode ? 'تفعيل الوضع الفاتح' : 'تفعيل الوضع الليلي'}
                 aria-label="تبديل المظهر الفاتح والداكن"
               >
@@ -243,10 +260,15 @@ export const DedicationPage: React.FC<DedicationPageProps> = ({
             <button
               type="button"
               onClick={handleCopyDirectLink}
-              className="min-h-[40px] px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[#F6F2E9] border border-[#D8D1C0] text-xs font-bold flex items-center gap-1.5 transition active:scale-95 rwr-focus whitespace-nowrap"
+              className="min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition active:scale-95 rwr-focus whitespace-nowrap cursor-pointer"
+              style={{
+                backgroundColor: 'var(--theme-surface)',
+                borderColor: 'var(--theme-border)',
+                color: 'var(--theme-text-heading)',
+              }}
               title="نسخ الرابط المباشر لصفحة الإهداء"
             >
-              <Link2 className="w-4 h-4 text-[#C59B27]" />
+              <Link2 className="w-4 h-4" style={{ color: 'var(--theme-primary)' }} />
               <span className="hidden sm:inline">نسخ الرابط</span>
             </button>
           </div>

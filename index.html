@@ -25,11 +25,11 @@
     <meta name="twitter:image" content="/assets/aistudio/file_0000000017648210b60467c829f100db_a14db709.png" />
 
     <!-- PWA & Mobile Web App settings -->
-    <meta name="theme-color" content="#0F2E26" />
+    <meta name="theme-color" content="#E9F1E2" />
     <meta name="color-scheme" content="light dark" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="روح وريحان" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/png" href="/assets/aistudio/file_0000000017648210b60467c829f100db_a14db709.png" />
@@ -69,10 +69,11 @@
         --sal: env(safe-area-inset-left, 0px);
         --sar: env(safe-area-inset-right, 0px);
       }
+      html,
       body {
         margin: 0;
         font-family: 'Cairo', system-ui, -apple-system, sans-serif;
-        background-color: #E9F1E2;
+        background-color: var(--theme-bg, #E9F1E2);
         color: #18241C;
         -webkit-font-smoothing: antialiased;
         -webkit-tap-highlight-color: transparent;

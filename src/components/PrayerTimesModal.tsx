@@ -235,7 +235,14 @@ export const PrayerTimesModal: React.FC<PrayerTimesModalProps> = ({
       aria-labelledby="prayer-times-title"
     >
       {/* ترويسة الصفحة الثابتة */}
-      <header className="sticky top-0 z-30 bg-[#0F2E26]/95 dark:bg-[#10201C]/95 backdrop-blur-md border-b border-[#D8D1C0] px-3 sm:px-6 py-3 shadow-md">
+      <header
+        className="sticky top-0 z-30 backdrop-blur-md border-b pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-3 pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))] shadow-sm transition-colors"
+        style={{
+          backgroundColor: 'var(--theme-header)',
+          borderColor: 'var(--theme-border)',
+          color: 'var(--theme-header-text)',
+        }}
+      >
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
             <button
@@ -254,11 +261,15 @@ export const PrayerTimesModal: React.FC<PrayerTimesModalProps> = ({
             <div className="min-w-0 flex-1">
               <h3
                 id="prayer-times-title"
-                className="font-bold text-sm sm:text-base text-[#F6F2E9] font-surah-title truncate"
+                className="font-bold text-sm sm:text-base font-surah-title truncate"
+                style={{ color: 'var(--theme-text-heading)' }}
               >
                 مواقيت الصلوات الخمس والقبلة
               </h3>
-              <p className="text-[11px] text-[#B8B3A6] font-medium truncate">
+              <p
+                className="text-[11px] font-medium truncate"
+                style={{ color: 'var(--theme-text-muted)' }}
+              >
                 حساب فلكي محلي دقيق دون إنترنت • اتجاه القبلة لكافة مدن العالم
               </p>
             </div>
@@ -267,7 +278,12 @@ export const PrayerTimesModal: React.FC<PrayerTimesModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-xl flex items-center justify-center bg-white/10 text-[#B8B3A6] hover:bg-[#A82A2A]/25 hover:text-red-300 transition rwr-focus shrink-0"
+            className="w-9 h-9 rounded-xl border flex items-center justify-center hover:bg-[#A82A2A]/15 hover:text-[#A82A2A] transition rwr-focus shrink-0"
+            style={{
+              backgroundColor: 'var(--theme-surface)',
+              borderColor: 'var(--theme-border)',
+              color: 'var(--theme-text-muted)',
+            }}
             title="إغلاق النافذة"
             aria-label="إغلاق النافذة"
           >

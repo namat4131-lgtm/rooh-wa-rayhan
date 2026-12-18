@@ -141,6 +141,15 @@ export const AboutAppView: React.FC<AboutAppViewProps> = ({ onBack }) => {
               <LinkText href="https://elgharibshamarly.site/">https://elgharibshamarly.site/</LinkText>{' '}
               وتُحمّل صفحات الشمرلي في هذا التطبيق من مستودع روح وريحان المستقل (rooh-wa-rayhan-shamarli) لضمان عزل الملفات واستقلاليتها.
             </p>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              خطوط كلمات وصفحات الشمرلي لبطاقات الآيات (سلسلة Elgharib A001–A076): الرسم الأصلي لورثة الخطاط محمد سعد إبراهيم (حداد)، والبرمجة والترتيب البرمجي لأحمد الغريب، بترخيص للاستخدام الشخصي والخيري والتطوعي فقط (يُمنع الاستخدام التجاري أو البيع أو التعديل أو إعادة الرسم). الروابط الرسمية:{' '}
+              <LinkText href="https://t.me/ElgharibFile">https://t.me/ElgharibFile</LinkText>
+              {' • '}
+              <LinkText href="https://elgharibshamarly.site/">https://elgharibshamarly.site/</LinkText>
+              {' • '}
+              <LinkText href="https://am9li9.com">https://am9li9.com</LinkText>
+              . تُحمّل الخطوط عند الطلب فقط من مستودع tarjuman-shamarli-fonts دون أي تعديل على ملفاتها؛ المتاح فعلياً حالياً 4 ملفات (A001، A002، A023، A062)، والبقية (72 ملفاً ضمن نطاق A001–A076) بانتظار رفعها رسمياً، وعند عدم توفر ملف أي آية يظهر تنبيه صريح دون استبدال بخط عربي عادي.
+            </p>
           </div>
 
           {/* ٢) المصحف العثماني (مصحف المدينة النبوية — ٦٠٤ صفحة) */}

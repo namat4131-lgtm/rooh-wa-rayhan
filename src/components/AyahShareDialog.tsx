@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   X,
   ChevronDown,
@@ -21,6 +21,8 @@ import {
   toEasternArabicDigits,
 } from '../utils/shareCardGenerator';
 import { buildAyahRangeAudioFile } from '../utils/ayahAudioShare';
+import { ShamarliAudioCard, ShamarliAudioCardAyah } from './ShamarliAudioCard';
+import { Sparkles } from 'lucide-react';
 
 export interface ShareDialogAyahItem {
   number: number;
@@ -37,10 +39,14 @@ interface AyahShareDialogProps {
   isOpen: boolean;
   onClose: () => void;
   selectedAyah: ShareDialogAyahItem;
+  liveAyah?: ShareDialogAyahItem | null;
   currentSurahAyahsOnPage: ShareDialogAyahItem[];
   pageAyahs: ShareDialogAyahItem[];
   currentPage: number;
   selectedReciter: Reciter;
+  isPlayingAudio?: boolean;
+  ayahTiming?: { startSec: number; endSec: number } | null;
+  onTogglePlayPause?: (displayedAyah: ShamarliAudioCardAyah) => void;
   onOpenReciterPicker?: () => void;
   onNotify: (message: string) => void;
 }
@@ -63,16 +69,20 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
   isOpen,
   onClose,
   selectedAyah,
+  liveAyah,
   currentSurahAyahsOnPage,
   pageAyahs,
   currentPage,
   selectedReciter,
+  isPlayingAudio = false,
+  ayahTiming = null,
+  onTogglePlayPause,
   onOpenReciterPicker,
   onNotify,
 }) => {
   const [fromAyahNum, setFromAyahNum] = useState<number>(selectedAyah.numberInSurah);
   const [toAyahNum, setToAyahNum] = useState<number>(selectedAyah.numberInSurah);
-  const [shareMode, setShareMode] = useState<'image' | 'text' | 'audio'>('image');
+  const [shareMode, setShareMode] = useState<'shamarli' | 'image' | 'text' | 'audio'>('shamarli');
   const [cardTheme, setCardTheme] = useState<ShareCardThemeId>(() => readSavedCardTheme());
   const [includeAttribution, setIncludeAttribution] = useState<boolean>(true);
 
@@ -83,17 +93,39 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
   const [isPreparingAudio, setIsPreparingAudio] = useState<boolean>(false);
   const [audioProgressText, setAudioProgressText] = useState<string>('');
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const backdropPointerDownRef = useRef<boolean>(false);
+  const [activeCardAyah, setActiveCardAyah] = useState<ShamarliAudioCardAyah>(selectedAyah);
 
-  // ضبط نطاق الآيات عند فتح النافذة على آية جديدة
+  // عند فتح النافذة: اعرض الآية النشطة إن كانت التلاوة تعمل، وإلا فاعرض الآية التي فُتحت عليها النافذة
   useEffect(() => {
-    if (isOpen && selectedAyah) {
+    if (!isOpen) return;
+    setActiveCardAyah(isPlayingAudio && liveAyah ? liveAyah : selectedAyah);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
+
+  // أثناء التلاوة المفتوحة: تابع أي انتقال للآية التالية تلقائياً (حتى عند عبور الصفحة أو السورة)
+  useEffect(() => {
+    if (!isOpen || !isPlayingAudio || !liveAyah) return;
+    setActiveCardAyah(liveAyah);
+  }, [isOpen, isPlayingAudio, liveAyah?.surah.number, liveAyah?.numberInSurah]);
+
+  const activeShamarliAyah = activeCardAyah;
+
+  // ضبط نطاق الآيات عند فتح النافذة (الانتقال تلقائياً لنطاق الآية عند الفتح فقط حتى لا نلغي تبويب المستخدم أثناء التلاوة)
+  useEffect(() => {
+    if (isOpen && selectedAyah && shareMode !== 'shamarli') {
       setFromAyahNum(selectedAyah.numberInSurah);
       setToAyahNum(selectedAyah.numberInSurah);
-      setShareMode('image');
       setStatusNotice(null);
       setAudioProgressText('');
     }
-  }, [isOpen, selectedAyah]);
+  }, [isOpen, selectedAyah.number, shareMode]);
+
+  useEffect(() => {
+    if (isOpen) {
+      setShareMode('shamarli');
+    }
+  }, [isOpen]);
 
   // إغلاق بزر Escape
   useEffect(() => {
@@ -393,10 +425,24 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
       aria-modal="true"
       aria-labelledby="ayah-share-dialog-title"
       data-testid="ayah-share-dialog"
-      onClick={onClose}
+      onPointerDown={(e) => {
+        backdropPointerDownRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const shouldClose =
+          e.isTrusted &&
+          backdropPointerDownRef.current &&
+          e.target === e.currentTarget;
+        backdropPointerDownRef.current = false;
+        if (shouldClose) {
+          onClose();
+        }
+      }}
       className="fixed inset-0 z-[75] bg-black/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
     >
       <div
+        onPointerDown={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
         className="w-full sm:max-w-[440px] max-h-[92dvh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] border p-4 sm:p-5 shadow-2xl space-y-4"
         style={{
@@ -430,7 +476,13 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
                 مشاركة الآيات
               </h3>
               <p className="text-[11.5px] truncate" style={{ color: 'var(--theme-text-muted)' }}>
-                {fullRangeRef}
+                {shareMode === 'shamarli'
+                  ? `${
+                      activeShamarliAyah.surah.name.startsWith('سورة')
+                        ? activeShamarliAyah.surah.name
+                        : `سورة ${activeShamarliAyah.surah.name}`
+                    } — الآية ${toEasternArabicDigits(activeShamarliAyah.numberInSurah)}`
+                  : fullRangeRef}
               </p>
             </div>
           </div>
@@ -450,7 +502,8 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
           </button>
         </div>
 
-        {/* اختيار النطاق: من / إلى */}
+        {/* اختيار النطاق: من / إلى (لأنماط الصورة والنص والصوت الكلاسيكية) */}
+        {shareMode !== 'shamarli' && (
         <div
           className="grid grid-cols-2 gap-3 p-3 rounded-2xl border"
           style={{
@@ -528,13 +581,15 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
             </div>
           </div>
         </div>
+        )}
 
-        {/* خيارات المشاركة الثلاثة: مشاركة صورة / مشاركة نص / مشاركة مسموعة */}
-        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="نوع المشاركة">
+        {/* خيارات المشاركة: بطاقة الشمرلي الفاخرة / صورة / نص / تلاوة مسموعة */}
+        <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="نوع المشاركة">
           {[
-            { id: 'image' as const, label: 'مشاركة صورة', Icon: ImageIcon },
-            { id: 'text' as const, label: 'مشاركة نص', Icon: FileText },
-            { id: 'audio' as const, label: 'مشاركة مسموعة', Icon: Volume2 },
+            { id: 'shamarli' as const, label: 'الشمرلي', Icon: Sparkles },
+            { id: 'image' as const, label: 'صورة', Icon: ImageIcon },
+            { id: 'text' as const, label: 'نص', Icon: FileText },
+            { id: 'audio' as const, label: 'صوت', Icon: Volume2 },
           ].map(({ id, label, Icon }) => {
             const isSelected = shareMode === id;
             return (
@@ -545,14 +600,20 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
                 aria-checked={isSelected}
                 data-testid={`share-mode-${id}`}
                 onClick={() => setShareMode(id)}
-                className="min-h-[54px] px-2 py-2 rounded-2xl border flex flex-col items-center justify-center gap-1 text-[12px] font-bold transition-all cursor-pointer rwr-focus"
+                className="min-h-[52px] px-1.5 py-2 rounded-2xl border flex flex-col items-center justify-center gap-1 text-[11px] font-bold transition-all cursor-pointer rwr-focus"
                 style={
                   isSelected
-                    ? {
-                        backgroundColor: 'var(--theme-primary)',
-                        borderColor: 'var(--theme-primary)',
-                        color: '#FFFFFF',
-                      }
+                    ? id === 'shamarli'
+                      ? {
+                          backgroundColor: '#2B1A12',
+                          borderColor: '#C9A24B',
+                          color: '#DFBA63',
+                        }
+                      : {
+                          backgroundColor: 'var(--theme-primary)',
+                          borderColor: 'var(--theme-primary)',
+                          color: '#FFFFFF',
+                        }
                     : {
                         backgroundColor: 'var(--theme-surface-alt)',
                         borderColor: 'var(--theme-border)',
@@ -567,7 +628,20 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
           })}
         </div>
 
+        {shareMode === 'shamarli' && (
+          <ShamarliAudioCard
+            ayah={activeShamarliAyah}
+            reciter={selectedReciter}
+            isPlaying={isPlayingAudio}
+            ayahTiming={ayahTiming}
+            onTogglePlayPause={onTogglePlayPause}
+            onNotify={onNotify}
+            showExportControls
+          />
+        )}
+
         {/* سمات البطاقة (٥ سمات لونية هادئة بتحديث فوري للمعاينة) */}
+        {shareMode === 'image' && (
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span
@@ -621,6 +695,7 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
             })}
           </div>
         </div>
+        )}
 
         {/* المعاينة الفورية حسب نوع المشاركة */}
         {shareMode === 'image' && (
@@ -742,7 +817,9 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
           </div>
         )}
 
-        {/* خيار إضافة عبارة «بواسطة تطبيق روح وريحان» مع الشعار (مفعل افتراضياً) */}
+        {/* خيار إضافة عبارة «بواسطة تطبيق روح وريحان» وأزرار التنفيذ للأنماط الكلاسيكية */}
+        {shareMode !== 'shamarli' && (
+        <>
         <div
           className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-2xl border"
           style={{
@@ -851,6 +928,8 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
             </button>
           )}
         </div>
+        </>
+        )}
       </div>
     </div>
   );

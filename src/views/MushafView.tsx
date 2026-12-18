@@ -1811,6 +1811,25 @@ export const MushafView: React.FC<MushafViewProps> = ({
   );
   const [isPlayingAyahAudio, setIsPlayingAyahAudio] = useState(false);
   const [playingAyahNumber, setPlayingAyahNumber] = useState<number | null>(null);
+  const [livePlaybackAyah, setLivePlaybackAyah] = useState<{
+    number: number;
+    numberInSurah: number;
+    surah: { number: number; name: string; englishName: string };
+  } | null>(null);
+  const [liveAyahTiming, setLiveAyahTiming] = useState<{
+    startSec: number;
+    endSec: number;
+  } | null>(null);
+  const isShareDialogOpenRef = useRef(false);
+  isShareDialogOpenRef.current = isShareDialogOpen;
+  const liveAyahTimingRef = useRef<{ startSec: number; endSec: number } | null>(null);
+  liveAyahTimingRef.current = liveAyahTiming;
+  const shareDialogAnchorAyahRef = useRef<{
+    number: number;
+    numberInSurah: number;
+    text: string;
+    surah: { number: number; name: string; englishName: string };
+  } | null>(null);
   const handleAyahEndedRef = useRef<() => void>(() => {});
   const activePlaybackSessionRef = useRef(0);
   const activePlaybackReciterRef = useRef<Reciter | null>(null);
@@ -1824,6 +1843,48 @@ export const MushafView: React.FC<MushafViewProps> = ({
   const pageAyahsRef = useRef<PageAyah[]>([]);
   const isRangePlayingRef = useRef<boolean>(false);
   isRangePlayingRef.current = isRangePlaying;
+
+  const resolvePlaybackAyahMeta = useCallback(
+    (
+      surahNumber: number,
+      ayahNumberInSurah: number,
+      fallbackSurahName?: string,
+      globalAyahNumber?: number
+    ) => {
+      const visibleMatch = pageAyahsRef.current.find(
+        (a) => a.surah.number === surahNumber && a.numberInSurah === ayahNumberInSurah
+      );
+      if (visibleMatch) {
+        return {
+          number: visibleMatch.number,
+          numberInSurah: visibleMatch.numberInSurah,
+          surah: {
+            number: visibleMatch.surah.number,
+            name: visibleMatch.surah.name,
+            englishName: visibleMatch.surah.englishName,
+          },
+        };
+      }
+      const surahMeta = SURAHS_LIST.find((s) => s.number === surahNumber);
+      const computedGlobal =
+        typeof globalAyahNumber === 'number'
+          ? globalAyahNumber
+          : SURAHS_LIST.filter((s) => s.number < surahNumber).reduce(
+              (acc, s) => acc + s.numberOfAyahs,
+              0
+            ) + ayahNumberInSurah;
+      return {
+        number: computedGlobal,
+        numberInSurah: ayahNumberInSurah,
+        surah: {
+          number: surahNumber,
+          name: fallbackSurahName || surahMeta?.name || `سورة ${surahNumber}`,
+          englishName: surahMeta?.englishName || '',
+        },
+      };
+    },
+    []
+  );
 
   // Library (المكتبة: التفسير ومعاني الكلمات) State
   const [activeLibraryTab, setActiveLibraryTab] = useState<LinguisticOption>(
@@ -2318,6 +2379,10 @@ export const MushafView: React.FC<MushafViewProps> = ({
 
       setIsPlayingAyahAudio(false);
       setIsRangePlaying(false);
+      if (!isShareDialogOpenRef.current) {
+        setLivePlaybackAyah(null);
+        setLiveAyahTiming(null);
+      }
       if (!hasExplicitTarget) {
         setIsAyahSheetOpen(false);
         setSheetExpanded(false);
@@ -2732,10 +2797,22 @@ export const MushafView: React.FC<MushafViewProps> = ({
       if (startSec === null) {
         if (coords.ayahNumber <= 1) {
           startSec = 0;
-          // جلب التوقيتات في الخلفية لتحديث تظليل الآيات أثناء الاستماع
+          // جلب التوقيتات في الخلفية لتحديث تظليل الآيات ومدة الآية الأولى فوراً
           void fetchSurahAyahTimings(reciterToUse.server, clampedSurah).then((timings) => {
             if (activePlaybackSessionRef.current !== sessionId) return;
             activeSurahTimingsRef.current = timings;
+            if (timings) {
+              const snap = unifiedAudioEngine.getPlaybackSnapshot();
+              const activeSeg =
+                findActiveAyahSegment(timings, snap.currentTime) ||
+                timings.find((t) => t.ayah === coords.ayahNumber);
+              if (activeSeg && activeSeg.endMs > activeSeg.startMs) {
+                setLiveAyahTiming({
+                  startSec: activeSeg.startMs / 1000,
+                  endSec: activeSeg.endMs / 1000,
+                });
+              }
+            }
           });
         } else {
           const timings = await fetchSurahAyahTimings(reciterToUse.server, clampedSurah);
@@ -2760,6 +2837,19 @@ export const MushafView: React.FC<MushafViewProps> = ({
         surahName,
         globalAyahNumber: coords.globalAyahNumber
       };
+      setLivePlaybackAyah(
+        resolvePlaybackAyahMeta(clampedSurah, coords.ayahNumber, surahName, coords.globalAyahNumber)
+      );
+      if (activeSurahTimingsRef.current) {
+        const initSeg = activeSurahTimingsRef.current.find((t) => t.ayah === coords.ayahNumber);
+        setLiveAyahTiming(
+          initSeg && initSeg.endMs > initSeg.startMs
+            ? { startSec: initSeg.startMs / 1000, endSec: initSeg.endMs / 1000 }
+            : null
+        );
+      } else {
+        setLiveAyahTiming(null);
+      }
 
       const seekStepAyah = (direction: 'next' | 'prev') => {
         const cur = activePlaybackCursorRef.current;
@@ -2779,8 +2869,17 @@ export const MushafView: React.FC<MushafViewProps> = ({
             const matched = pageAyahsRef.current.find(
               (a) => a.surah.number === cur.surahNumber && a.numberInSurah === targetAyahNum
             );
-            if (matched) {
+            setLivePlaybackAyah(resolvePlaybackAyahMeta(cur.surahNumber, targetAyahNum, cur.surahName));
+            const targetSeg = timings.find((t) => t.ayah === targetAyahNum);
+            setLiveAyahTiming(
+              targetSeg && targetSeg.endMs > targetSeg.startMs
+                ? { startSec: targetSeg.startMs / 1000, endSec: targetSeg.endMs / 1000 }
+                : null
+            );
+            if (matched && !isShareDialogOpenRef.current) {
               setSelectedAyah(matched);
+              setPlayingAyahNumber(matched.number);
+            } else if (matched) {
               setPlayingAyahNumber(matched.number);
             }
             unifiedAudioEngine.seekTo(targetSec);
@@ -2844,6 +2943,12 @@ export const MushafView: React.FC<MushafViewProps> = ({
             if (!seg || seg.ayah < 1) return;
             const prevCursor = activePlaybackCursorRef.current;
             if (prevCursor && prevCursor.surahNumber === clampedSurah && prevCursor.ayahNumber === seg.ayah) {
+              if (!liveAyahTimingRef.current && seg.endMs > seg.startMs) {
+                setLiveAyahTiming({
+                  startSec: seg.startMs / 1000,
+                  endSec: seg.endMs / 1000,
+                });
+              }
               return;
             }
             activePlaybackCursorRef.current = {
@@ -2851,14 +2956,29 @@ export const MushafView: React.FC<MushafViewProps> = ({
               ayahNumber: seg.ayah,
               surahName
             };
+            const nextLiveMeta = resolvePlaybackAyahMeta(clampedSurah, seg.ayah, surahName);
+            setLivePlaybackAyah(nextLiveMeta);
+            setLiveAyahTiming(
+              seg.endMs > seg.startMs
+                ? { startSec: seg.startMs / 1000, endSec: seg.endMs / 1000 }
+                : null
+            );
             const visibleMatch = pageAyahsRef.current.find(
               (a) => a.surah.number === clampedSurah && a.numberInSurah === seg.ayah
             );
+            if (isShareDialogOpenRef.current) {
+              shareDialogAnchorAyahRef.current = {
+                ...nextLiveMeta,
+                text: visibleMatch?.text || shareDialogAnchorAyahRef.current?.text || '',
+              };
+            }
             if (visibleMatch) {
               setPlayingAyahNumber(visibleMatch.number);
-              setSelectedAyah((prev) =>
-                prev && prev.number === visibleMatch.number ? prev : visibleMatch
-              );
+              if (!isShareDialogOpenRef.current) {
+                setSelectedAyah((prev) =>
+                  prev && prev.number === visibleMatch.number ? prev : visibleMatch
+                );
+              }
             }
           },
           onEnded: () => {
@@ -2897,7 +3017,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
         }
       );
     },
-    [currentSurahName, showToast]
+    [currentSurahName, showToast, resolvePlaybackAyahMeta]
   );
 
   const playPerAyahTrack = useCallback(
@@ -2915,6 +3035,15 @@ export const MushafView: React.FC<MushafViewProps> = ({
       activeSurahTimingsRef.current = null;
       activePlaybackReciterRef.current = reciterToUse;
       activePlaybackCursorRef.current = coords;
+      setLiveAyahTiming(null);
+      setLivePlaybackAyah(
+        resolvePlaybackAyahMeta(
+          coords.surahNumber,
+          coords.ayahNumber,
+          coords.surahName,
+          coords.globalAyahNumber
+        )
+      );
 
       const audioUrl = getReciterAyahOrSurahAudioUrl(
         reciterToUse,
@@ -2960,7 +3089,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
         const visibleMatch = pageAyahsRef.current.find(
           (a) => a.surah.number === nextSurah && a.numberInSurah === nextAyah
         );
-        if (visibleMatch) {
+        if (visibleMatch && !isShareDialogOpenRef.current) {
           setSelectedAyah(visibleMatch);
         }
         playPerAyahTrack(
@@ -3005,7 +3134,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
         }
       );
     },
-    [showToast]
+    [showToast, resolvePlaybackAyahMeta]
   );
 
   // Play single Ayah (starting from that exact ayah and continuing sequentially) or Range of Ayahs
@@ -3045,6 +3174,15 @@ export const MushafView: React.FC<MushafViewProps> = ({
     activeSurahTimingsRef.current = null;
     activePlaybackReciterRef.current = reciterToUse;
     activePlaybackCursorRef.current = coords;
+    setLivePlaybackAyah(
+      resolvePlaybackAyahMeta(
+        coords.surahNumber,
+        coords.ayahNumber,
+        coords.surahName,
+        coords.globalAyahNumber
+      )
+    );
+    setLiveAyahTiming(null);
     setPlayingAyahNumber(ayah.number);
     setIsPlayingAyahAudio(true);
     void startSurahStreamAtAyah(coords, reciterToUse, sessionId);
@@ -3093,7 +3231,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
       const visibleMatch = pageAyahsRef.current.find(
         (a) => a.surah.number === nextSurah && a.numberInSurah === nextAyah
       );
-      if (visibleMatch) {
+      if (visibleMatch && !isShareDialogOpenRef.current) {
         setSelectedAyah(visibleMatch);
       }
       playPerAyahTrack(
@@ -3236,11 +3374,16 @@ export const MushafView: React.FC<MushafViewProps> = ({
     );
   };
 
-  // فتح نافذة مشاركة الآيات (صورة بـ ٥ سمات / نص / تلاوة مسموعة)
+  // فتح نافذة مشاركة الآيات (صورة بـ ٥ سمات / نص / تلاوة مسموعة / بطاقة الشمرلي الصوتية)
   const handleOpenShareDialog = () => {
     if (!selectedAyah) return;
+    shareDialogAnchorAyahRef.current = selectedAyah;
     setIsShareDialogOpen(true);
   };
+
+  const handleCloseShareDialog = useCallback(() => {
+    setIsShareDialogOpen(false);
+  }, []);
 
   // ============================================================================
   // 4. IMAGE CACHE, PRELOADING, GESTURE NAVIGATION, KEYBOARD & POPSTATE
@@ -4414,15 +4557,80 @@ export const MushafView: React.FC<MushafViewProps> = ({
       {/* =====================================================================
           AYAH SHARE DIALOG (مشاركة صورة بـ ٥ سمات / نص / تلاوة مسموعة — روح وريحان)
          ===================================================================== */}
-      {selectedAyah && (
+      {(isShareDialogOpen || selectedAyah || livePlaybackAyah) && (
+        selectedAyah || livePlaybackAyah || shareDialogAnchorAyahRef.current
+      ) && (
         <AyahShareDialog
           isOpen={isShareDialogOpen}
-          onClose={() => setIsShareDialogOpen(false)}
-          selectedAyah={selectedAyah}
+          onClose={handleCloseShareDialog}
+          selectedAyah={
+            selectedAyah ||
+            shareDialogAnchorAyahRef.current || {
+              number: livePlaybackAyah!.number,
+              numberInSurah: livePlaybackAyah!.numberInSurah,
+              text: '',
+              surah: livePlaybackAyah!.surah,
+            }
+          }
+          liveAyah={
+            livePlaybackAyah
+              ? {
+                  number: livePlaybackAyah.number,
+                  numberInSurah: livePlaybackAyah.numberInSurah,
+                  text:
+                    pageAyahs.find((a) => a.number === livePlaybackAyah.number)?.text ||
+                    selectedAyah?.text ||
+                    shareDialogAnchorAyahRef.current?.text ||
+                    '',
+                  surah: livePlaybackAyah.surah,
+                }
+              : selectedAyah || shareDialogAnchorAyahRef.current
+          }
           currentSurahAyahsOnPage={currentSurahAyahsOnPage}
           pageAyahs={pageAyahs}
           currentPage={currentPage}
           selectedReciter={selectedReciter}
+          isPlayingAudio={isPlayingAyahAudio}
+          ayahTiming={liveAyahTiming}
+          onTogglePlayPause={(displayedAyah) => {
+            const snap = unifiedAudioEngine.getPlaybackSnapshot();
+            if (snap.section === 'mushaf-ayah' && snap.isPlaying) {
+              unifiedAudioEngine.pause();
+              setIsPlayingAyahAudio(false);
+              return;
+            }
+            const cur = activePlaybackCursorRef.current;
+            const isSamePausedTrack =
+              snap.section === 'mushaf-ayah' &&
+              !snap.isPlaying &&
+              cur &&
+              cur.surahNumber === displayedAyah.surah.number &&
+              cur.ayahNumber === displayedAyah.numberInSurah;
+            if (isSamePausedTrack) {
+              unifiedAudioEngine.resume();
+              setIsPlayingAyahAudio(true);
+              return;
+            }
+            const coords = {
+              surahNumber: displayedAyah.surah.number,
+              ayahNumber: displayedAyah.numberInSurah,
+              surahName: displayedAyah.surah.name,
+              globalAyahNumber: displayedAyah.number,
+            };
+            if (selectedReciter.everyAyahFolder) {
+              playPerAyahTrack(coords, selectedReciter, false);
+            } else {
+              const sessionId = ++activePlaybackSessionRef.current;
+              activeSurahTimingsRef.current = null;
+              activePlaybackReciterRef.current = selectedReciter;
+              activePlaybackCursorRef.current = coords;
+              setLivePlaybackAyah(displayedAyah);
+              setLiveAyahTiming(null);
+              setPlayingAyahNumber(displayedAyah.number);
+              setIsPlayingAyahAudio(true);
+              void startSurahStreamAtAyah(coords, selectedReciter, sessionId);
+            }
+          }}
           onOpenReciterPicker={() => setIsAudioRecitersOpen(true)}
           onNotify={showToast}
         />

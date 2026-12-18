@@ -42,7 +42,7 @@ export interface MushafPageCrop {
 }
 
 /**
- * قصّ الهوامش الخارجية فقط في صور المصحفين دون المساس بأي حرف أو كلمة قرآنية
+ * قصّ الهوامش الخارجية الفارغة فقط في صور المصاحف دون المساس بأي حرف أو تشكيل أو علامة وقف أو زخرفة هامش
  */
 export function getMushafPageCrop(
   editionId: MushafEditionId,
@@ -60,33 +60,33 @@ export function getMushafPageCrop(
       };
     }
     return {
-      leftPct: 8.0,
-      rightPct: 7.6,
-      topPct: 1.5,
-      bottomPct: 3.5,
-      keptWidthPct: 84.4,
-      keptHeightPct: 95.0,
+      leftPct: 4.5,
+      rightPct: 4.5,
+      topPct: 1.0,
+      bottomPct: 1.5,
+      keptWidthPct: 91.0,
+      keptHeightPct: 97.5,
     };
   }
 
   // مصحف المدينة العثماني (1..604)
   if (page <= 2) {
     return {
-      leftPct: 3.5,
-      rightPct: 3.5,
+      leftPct: 3.0,
+      rightPct: 3.0,
       topPct: 0,
       bottomPct: 0,
-      keptWidthPct: 93.0,
+      keptWidthPct: 94.0,
       keptHeightPct: 100,
     };
   }
   return {
-    leftPct: 4.2,
+    leftPct: 3.0,
     rightPct: 3.0,
     topPct: 0.2,
-    bottomPct: 2.0,
-    keptWidthPct: 92.8,
-    keptHeightPct: 97.8,
+    bottomPct: 1.5,
+    keptWidthPct: 94.0,
+    keptHeightPct: 98.3,
   };
 }
 

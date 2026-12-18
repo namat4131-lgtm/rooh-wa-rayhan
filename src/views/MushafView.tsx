@@ -22,12 +22,8 @@ import {
   Plus,
   CornerDownLeft,
   Repeat,
-  Mic,
-  MicOff,
-  ArrowRight,
   Palette,
-  Loader2,
-  RotateCcw
+  Loader2
 } from 'lucide-react';
 import {
   IslamicOrnament,
@@ -68,7 +64,7 @@ import { AudioRecitersBottomSheet } from '../components/AudioRecitersBottomSheet
 import { SurahScholarlyModal } from '../components/SurahScholarlyModal';
 import { ScholarlyEntryType } from '../data/surahVirtuesAndReasonsDb';
 import { apiUrl } from '../utils/apiBase';
-import { TarteelTrainingOverlay } from '../components/TarteelTrainingOverlay';
+import { UnifiedMushafStage } from '../components/UnifiedMushafStage';
 import {
   MUSHAF_THEMES,
   MushafThemeId,
@@ -1741,8 +1737,8 @@ export const MushafView: React.FC<MushafViewProps> = ({
     return 1;
   });
 
-  // Top/Bottom Slim Mushaf Navigation Bars visibility (mushaf-top-bar & mushaf-bottom-bar)
-  const [internalControlsVisible, setInternalControlsVisible] = useState<boolean>(true);
+  // Top/Bottom Slim Mushaf Navigation Bars visibility — hidden by default so page opens at max size
+  const [internalControlsVisible, setInternalControlsVisible] = useState<boolean>(false);
   const isControlsVisible =
     externalControlsVisible !== undefined ? externalControlsVisible : internalControlsVisible;
 
@@ -2189,17 +2185,19 @@ export const MushafView: React.FC<MushafViewProps> = ({
       }
     }
 
-    const hizbList = isShamarliEdition ? SHAMARLI_60_HIZBS : MUSHAF_60_HIZBS;
-    const hizbIdx = hizbList.findIndex((h) => h.hizb === currentHizbMeta.hizb);
-    const nextHizb = hizbList[hizbIdx + 1];
-    const startP = currentHizbMeta.page;
-    const endP = nextHizb ? nextHizb.page : isShamarliEdition ? 523 : 605;
-    const span = Math.max(1, endP - startP);
-    const rel = Math.max(0, currentPage - startP);
-    const approxRem = Math.min(3, Math.floor((rel / span) * 4));
-    const quarterFraction =
-      approxRem === 1 ? '1/4' : approxRem === 2 ? '1/2' : approxRem === 3 ? '3/4' : '';
     const englishHizbStr = toEnglishHizbNumber(currentHizbMeta.hizb);
+    let quarterFraction = '';
+    if (!isShamarliEdition) {
+      const hizbIdx = MUSHAF_60_HIZBS.findIndex((h) => h.hizb === currentHizbMeta.hizb);
+      const nextHizb = MUSHAF_60_HIZBS[hizbIdx + 1];
+      const startP = currentHizbMeta.page;
+      const endP = nextHizb ? nextHizb.page : 605;
+      const span = Math.max(1, endP - startP);
+      const rel = Math.max(0, currentPage - startP);
+      const approxRem = Math.min(3, Math.floor((rel / span) * 4));
+      quarterFraction =
+        approxRem === 1 ? '1/4' : approxRem === 2 ? '1/2' : approxRem === 3 ? '3/4' : '';
+    }
 
     return {
       hizbNum: currentHizbMeta.hizb,
@@ -3241,41 +3239,12 @@ export const MushafView: React.FC<MushafViewProps> = ({
     [selectedAyah, isAyahSheetOpen, isControlsVisible, toggleControls, handleSelectAyahAndOpenSheet]
   );
 
-  // النقر الموحد على صفحة المصحف: حافة اليمين/اليسار للتقليب، والمنتصف لإظهار/إخفاء الأشرطة
+  // النقر الموحد على صفحة المصحف لإظهار/إخفاء الشريطين العلوي والسفلي (بينما التقليب بالسحب)
   const handlePageTapAtClientCoords = useCallback(
-    (clientX: number, clientY: number) => {
-      const boxEl = pageBoxRef.current;
-      if (!boxEl) {
-        toggleControls();
-        return;
-      }
-      const rect = boxEl.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) {
-        toggleControls();
-        return;
-      }
-
-      if (clientY < rect.top - 4 || clientY > rect.bottom + 4) {
-        toggleControls();
-        return;
-      }
-
-      const rawXPct = ((clientX - rect.left) / rect.width) * 100;
-      const activePage = currentPageRef.current;
-      const ed = activeMushafEditionRef.current;
-
-      if (rawXPct > 94.5) {
-        if (activePage > ed.minPage) goToPage(activePage - 1);
-        return;
-      }
-      if (rawXPct < 5.5) {
-        if (activePage < ed.maxPage) goToPage(activePage + 1);
-        return;
-      }
-
+    (_clientX: number, _clientY: number) => {
       toggleControls();
     },
-    [goToPage, toggleControls]
+    [toggleControls]
   );
 
   const executeSwipeGesture = useCallback(
@@ -3564,10 +3533,36 @@ export const MushafView: React.FC<MushafViewProps> = ({
         </div>
       )}
 
-      {/* المصحف الكامل: شريط علوي رفيع + إطار المصحف + شريط الميتا + شريط سفلي رفيع */}
-      <div
-        ref={viewportRef}
-        data-no-dom-translate="true"
+      {/* واجهة القراءة الموحّدة لجميع المصاحف */}
+      <UnifiedMushafStage
+        edition={activeMushafEdition}
+        currentPage={currentPage}
+        isControlsVisible={isControlsVisible}
+        isTarteelMode={isTarteelMode}
+        currentJuzVerbal={currentJuzVerbal}
+        currentSurahName={currentSurahName}
+        currentSurahNumber={currentSurahNumber}
+        hizbNum={currentHizbQuarterDisplay.hizbNum}
+        quarterFraction={currentHizbQuarterDisplay.quarterFraction}
+        hizbFullLabel={currentHizbQuarterDisplay.fullLabel}
+        hasRedRibbon={hasRedRibbon}
+        hasGreenRibbon={hasGreenRibbon}
+        hasBlueRibbon={hasBlueRibbon}
+        croppedAspectWidth={croppedAspectWidth}
+        croppedAspectHeight={croppedAspectHeight}
+        pageCrop={pageCrop}
+        currentPageImageUrl={currentPageImageUrl}
+        pageImageStatus={pageImageStatus}
+        pageImageRetry={pageImageRetry}
+        pngOverlaySegments={pngOverlaySegments}
+        selectedVerseKey={selectedVerseKey}
+        isHighlightVisible={isHighlightVisible}
+        pageAyahs={activePageAyahs}
+        toArabicDigits={toArabicDigits}
+        toWesternPageNumber={toWesternPageNumber}
+        viewportRef={viewportRef}
+        pageBoxRef={pageBoxRef}
+        mushafImgRef={mushafImgRef}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
@@ -3576,7 +3571,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}
-        onClick={(e) => {
+        onViewportClick={(e) => {
           if (isTarteelMode) return;
           const now = Date.now();
           if (
@@ -3598,502 +3593,89 @@ export const MushafView: React.FC<MushafViewProps> = ({
                 return;
               }
             }
-            if (targetEl.closest('button, a, input, select, textarea, [data-no-page-tap="true"]')) {
+            if (
+              targetEl.closest('button, a, input, select, textarea, [data-no-page-tap="true"]')
+            ) {
               return;
             }
           }
           handlePageTapAtClientCoords(e.clientX, e.clientY);
         }}
-        style={{
-          touchAction: 'pan-y',
-          overscrollBehavior: 'none',
-          WebkitUserSelect: 'none',
-          userSelect: 'none',
-          backgroundColor: 'var(--mushaf-bg, #FAF5E8)'
+        onOpenJuzModal={() => {
+          setJuzModalTab('juz');
+          setIsJuzModalOpen(true);
         }}
-        className="relative flex-1 min-h-0 w-full h-[100dvh] flex flex-col items-center justify-between overflow-hidden pt-[max(env(safe-area-inset-top,0px),4px)] pb-[max(env(safe-area-inset-bottom,0px),4px)] pl-[max(env(safe-area-inset-left,0px),2px)] pr-[max(env(safe-area-inset-right,0px),2px)]"
-      >
-        {/* 1. الشريط العلوي الرفيع للمصحف */}
-        <div
-          dir="rtl"
-          data-testid="mushaf-top-bar"
-          data-no-dom-translate="true"
-          data-no-page-tap="true"
-          className={`w-full max-w-[600px] mx-auto px-2.5 sm:px-3.5 flex items-center justify-between gap-2 shrink-0 overflow-hidden transition-all duration-200 ${
-            isControlsVisible
-              ? 'h-[32px] opacity-100 mt-0.5 mb-0.5 pointer-events-auto'
-              : 'h-0 opacity-0 pointer-events-none'
-          }`}
-        >
-          {/* الركن الأيمن: رقم الجزء */}
-          <button
-            type="button"
-            data-testid="mushaf-top-juz-corner"
-            onClick={(e) => {
-              e.stopPropagation();
-              setJuzModalTab('juz');
-              setIsJuzModalOpen(true);
-            }}
-            title={`${currentJuzVerbal} — اضغط لفتح فهرس الأجزاء الثلاثين والأحزاب`}
-            className="inline-flex items-center gap-1 h-[28px] px-2.5 rounded-xl border text-[12px] sm:text-[13px] font-extrabold whitespace-nowrap cursor-pointer select-none transition-colors hover:brightness-95"
-            style={{
-              backgroundColor: 'var(--mushaf-bar-btn-bg, #FCF8EE)',
-              borderColor: 'var(--mushaf-frame-inner, #D1B87D)',
-              color: 'var(--mushaf-meta-text, #263628)'
-            }}
-          >
-            <span>{currentJuzVerbal}</span>
-          </button>
-
-          {/* الركن الأيسر: رقم السورة واسمها */}
-          <button
-            type="button"
-            data-testid="mushaf-top-surah-corner"
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsSurahModalOpen(true);
-            }}
-            title={`سورة ${currentSurahName} (${toArabicDigits(currentSurahNumber)}) — اضغط لفتح فهرس السور`}
-            className="inline-flex items-center gap-1.5 h-[28px] px-2.5 rounded-xl border text-[12px] sm:text-[13px] font-extrabold whitespace-nowrap cursor-pointer select-none transition-colors hover:brightness-95"
-            style={{
-              backgroundColor: 'var(--mushaf-bar-btn-bg, #FCF8EE)',
-              borderColor: 'var(--mushaf-frame-inner, #D1B87D)',
-              color: 'var(--mushaf-meta-text, #263628)'
-            }}
-          >
-            <span className="font-surah-title text-[14px] sm:text-[15px] leading-none">
-              سورة {currentSurahName}
-            </span>
-            <span
-              dir="ltr"
-              data-no-dom-translate="true"
-              className="text-[11px] font-extrabold opacity-80"
-            >
-              {toArabicDigits(currentSurahNumber)}
-            </span>
-          </button>
-        </div>
-
-        {/* شرائط الفواصل الملونة المعلّقة عند الحافة العلوية */}
-        {(hasRedRibbon || hasGreenRibbon || hasBlueRibbon) && (
-          <div className="absolute top-[calc(2.1rem+env(safe-area-inset-top,0px))] left-5 sm:left-10 z-25 flex items-start gap-1.5 pointer-events-none">
-            {hasRedRibbon && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setIsBookmarksSheetOpen(true);
-                }}
-                className="pointer-events-auto bg-[#d92d20] text-white w-5 sm:w-5.5 h-8 shadow-md rounded-b-md flex items-end justify-center pb-1 transition-transform hover:scale-105"
-                title="الفاصل الأحمر محفوظ في هذه الصفحة"
-              >
-                <Bookmark className="w-3.5 h-3.5 fill-current" />
-              </button>
-            )}
-            {hasGreenRibbon && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setIsBookmarksSheetOpen(true);
-                }}
-                className="pointer-events-auto bg-[#1b8a4e] text-white w-5 sm:w-5.5 h-8 shadow-md rounded-b-md flex items-end justify-center pb-1 transition-transform hover:scale-105"
-                title="الفاصل الأخضر محفوظ في هذه الصفحة"
-              >
-                <Bookmark className="w-3.5 h-3.5 fill-current" />
-              </button>
-            )}
-            {hasBlueRibbon && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setIsBookmarksSheetOpen(true);
-                }}
-                className="pointer-events-auto bg-[#2563eb] text-white w-5 sm:w-5.5 h-8 shadow-md rounded-b-md flex items-end justify-center pb-1 transition-transform hover:scale-105"
-                title="الفاصل الأزرق محفوظ في هذه الصفحة"
-              >
-                <Bookmark className="w-3.5 h-3.5 fill-current" />
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* 2. جسم صفحة المصحف داخل الإطار الزخرفي (Container-Query Scaled) */}
-        <div
-          style={{ containerType: 'size' }}
-          className="relative flex-1 min-h-0 w-full max-w-[600px] mx-auto px-1 sm:px-2.5 flex items-center justify-center overflow-hidden"
-        >
-          <div
-            ref={pageBoxRef}
-            data-mushaf-frame="true"
-            style={{
-              width: `min(100cqw, calc(100cqh * ${croppedAspectWidth} / ${croppedAspectHeight}))`,
-              height: `min(100cqh, calc(100cqw * ${croppedAspectHeight} / ${croppedAspectWidth}))`,
-              backgroundColor: 'var(--mushaf-bg, #FAF5E8)',
-              borderColor: 'var(--mushaf-frame-green, #1E5236)',
-              boxShadow:
-                'inset 0 0 0 2px var(--mushaf-frame-outer, #B28F46), inset 0 0 0 4px var(--mushaf-frame-green-inner, #4A7C59)'
-            }}
-            className="relative rounded-[14px] border-[2.5px] overflow-hidden select-none cursor-pointer transition-colors duration-200"
-          >
-            {/* زوايا الإطار الإسلامي المزخرف الأربع */}
-            {(['tr', 'tl', 'br', 'bl'] as const).map((corner) => (
-              <svg
-                key={corner}
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-                className={`pointer-events-none absolute z-30 w-5 h-5 sm:w-6 sm:h-6 ${
-                  corner === 'tr'
-                    ? 'top-1 right-1'
-                    : corner === 'tl'
-                    ? 'top-1 left-1 -scale-x-100'
-                    : corner === 'br'
-                    ? 'bottom-1 right-1 -scale-y-100'
-                    : 'bottom-1 left-1 -scale-x-100 -scale-y-100'
-                }`}
-              >
-                <path
-                  d="M22 2 H8 C4.5 2 2 4.5 2 8 V22"
-                  stroke="var(--mushaf-frame-outer, #B28F46)"
-                  strokeWidth="1.6"
-                />
-                <path
-                  d="M19 5 H10 C7.2 5 5 7.2 5 10 V19"
-                  stroke="var(--mushaf-frame-green, #1E5236)"
-                  strokeWidth="1.1"
-                />
-                <circle cx="8" cy="8" r="1.6" fill="var(--mushaf-frame-motif, #B28F46)" />
-              </svg>
-            ))}
-
-            {/* وضع تدريب الترتيل الصوتي (مستقل داخل الإطار) */}
-            {isTarteelMode ? (
-              <TarteelTrainingOverlay
-                currentPage={currentPage}
-                pageAyahs={activePageAyahs}
-                isLoadingPage={activePageAyahs.length === 0}
-                isDark={false}
-                onExit={() => setIsTarteelMode(false)}
-                onGoToPage={(targetPage) => goToPage(targetPage)}
-              />
-            ) : (
-              <div
-                data-testid="mushaf-crop-viewport"
-                className="relative w-full h-full overflow-hidden"
-                style={{ backgroundColor: 'var(--mushaf-bg, #FAF5E8)' }}
-              >
-                <div
-                  data-testid="mushaf-crop-canvas"
-                  className="relative"
-                  style={{
-                    width: `${(100 / pageCrop.keptWidthPct) * 100}%`,
-                    height: `${(100 / pageCrop.keptHeightPct) * 100}%`,
-                    marginLeft: `-${(pageCrop.leftPct / pageCrop.keptWidthPct) * 100}%`,
-                    marginTop: `-${(pageCrop.topPct / pageCrop.keptHeightPct) * 100}%`
-                  }}
-                >
-                  {/* طبقة تمييز الآية المحددة أو التي تُتلى الآن (في مصحف المدينة) */}
-                  {!isShamarliEdition && (
-                    <div
-                      data-testid="mushaf-ayah-highlight-layer"
-                      className="absolute inset-0 pointer-events-none z-10"
-                    >
-                      {pngOverlaySegments.map((seg) => {
-                        const isThisSelected =
-                          isHighlightVisible && seg.verseKey === selectedVerseKey;
-                        if (!isThisSelected) return null;
-                        return (
-                          <div
-                            key={seg.key}
-                            style={{
-                              top: `${seg.topPct}%`,
-                              height: `${seg.heightPct}%`,
-                              right: `${seg.rightPct}%`,
-                              width: `${seg.widthPct}%`,
-                              backgroundColor: 'var(--mushaf-highlight, rgba(181, 140, 58, 0.22))',
-                              boxShadow: 'inset 0 0 0 1px rgba(158, 123, 50, 0.42)'
-                            }}
-                            className="absolute rounded-[5px] transition-colors duration-100"
-                          />
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {/* صورة صفحة المصحف الحالية (العثماني المدينة أو الشمرلي الأصلي) */}
-                  <img
-                    ref={mushafImgRef}
-                    key={`${activeMushafEdition.id}-${currentPage}-${pageImageRetry}`}
-                    data-testid="mushaf-page-image"
-                    src={currentPageImageUrl}
-                    alt={`${activeMushafEdition.name} - صفحة ${toArabicDigits(currentPage)}`}
-                    referrerPolicy="no-referrer"
-                    decoding="async"
-                    draggable={false}
-                    onLoad={() => {
-                      loadedPageImagesCache.add(currentPage);
-                      setPageImageStatus('loaded');
-                    }}
-                    onError={(e) => {
-                      const imgEl = e.currentTarget;
-                      if (activeMushafEdition.id === 'madinah') {
-                        const fallback800 = `https://files.quran.app/hafs/madani/width_800/page${String(
-                          currentPage
-                        ).padStart(3, '0')}.png`;
-                        if (
-                          fallbackAttemptedUrlRef.current !== fallback800 &&
-                          imgEl.src !== fallback800
-                        ) {
-                          fallbackAttemptedUrlRef.current = fallback800;
-                          imgEl.src = fallback800;
-                          return;
-                        }
-                      }
-                      setPageImageStatus('error');
-                    }}
-                    style={{
-                      mixBlendMode: 'multiply'
-                    }}
-                    className={`w-full h-full block object-fill select-none pointer-events-none transition-opacity duration-150 ${
-                      pageImageStatus === 'loaded' ? 'opacity-100' : 'opacity-0'
-                    }`}
-                  />
-
-                  {/* طبقة النقر على الآيات سطراً بسطر (في مصحف المدينة) */}
-                  {!isShamarliEdition && pngOverlaySegments.length > 0 && (
-                    <div
-                      data-testid="mushaf-ayah-tap-overlay"
-                      className="absolute inset-0 z-20"
-                    >
-                      {pngOverlaySegments.map((seg) => (
-                        <button
-                          key={`tap-${seg.key}`}
-                          type="button"
-                          data-verse-key={seg.verseKey}
-                          data-surah={seg.surahNumber}
-                          data-ayah={seg.ayahNumberInSurah}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleToggleAyahFromOverlay(seg.ayah);
-                          }}
-                          aria-label={`سورة ${seg.ayah.surah.name} الآية ${toArabicDigits(
-                            seg.ayahNumberInSurah
-                          )}`}
-                          style={{
-                            top: `${seg.topPct}%`,
-                            height: `${seg.heightPct}%`,
-                            right: `${seg.rightPct}%`,
-                            width: `${seg.widthPct}%`
-                          }}
-                          className="absolute bg-transparent cursor-pointer focus:outline-none"
-                        />
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* حالة التحميل أو خطأ الاتصال مع زر إعادة المحاولة */}
-                {pageImageStatus === 'loading' && (
-                  <div
-                    data-testid="mushaf-img-loading"
-                    className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 pointer-events-none"
-                    style={{ backgroundColor: 'var(--mushaf-bg, #FAF5E8)' }}
-                  >
-                    <Loader2 className="w-7 h-7 animate-spin text-[#1B6B3A]" />
-                    <span
-                      className="text-xs font-bold"
-                      style={{ color: 'var(--mushaf-meta-muted, #655432)' }}
-                    >
-                      جاري تحميل الصفحة {toArabicDigits(currentPage)}...
-                    </span>
-                  </div>
-                )}
-
-                {pageImageStatus === 'error' && (
-                  <div
-                    data-testid="mushaf-img-error"
-                    className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 p-4 text-center"
-                    style={{ backgroundColor: 'var(--mushaf-bg, #FAF5E8)' }}
-                  >
-                    <p
-                      className="text-sm font-bold"
-                      style={{ color: 'var(--mushaf-ink, #16120C)' }}
-                    >
-                      تعذّر تحميل صورة الصفحة {toArabicDigits(currentPage)}
-                    </p>
-                    <button
-                      type="button"
-                      data-testid="mushaf-img-retry-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        fallbackAttemptedUrlRef.current = null;
-                        setPageImageStatus('loading');
-                        setPageImageRetry((c) => c + 1);
-                      }}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1B6B3A] hover:bg-[#15552E] text-white text-xs font-extrabold cursor-pointer shadow-sm"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>إعادة المحاولة</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* 3. شريط الميتا الملتصق بأسفل إطار الصفحة (رقم الصفحة في الوسط + شارة الحزب على اليسار) */}
-        <div
-          dir="rtl"
-          data-testid="mushaf-meta-strip"
-          data-no-dom-translate="true"
-          data-no-page-tap="true"
-          className="relative w-full max-w-[600px] mx-auto px-3 sm:px-4 pt-1 pb-0.5 flex items-center justify-center z-20 shrink-0"
-        >
-          <MushafPageNumberBadge
-            page={currentPage}
-            onClick={(e) => {
-              e.stopPropagation();
-              setJumpModalTab('page');
-              setIsJumpModalOpen(true);
-            }}
-          />
-
-          <div className="absolute left-3 sm:left-4">
-            <OrnateHizbFrameBadge
-              hizbNum={currentHizbQuarterDisplay.hizbNum}
-              quarterFraction={currentHizbQuarterDisplay.quarterFraction}
-              fullLabel={currentHizbQuarterDisplay.fullLabel}
-              onClick={(e) => {
-                e.stopPropagation();
-                if (isShamarliEdition) {
-                  setJuzModalTab('hizb');
-                  setIsJuzModalOpen(true);
-                  return;
-                }
-                const targetHizb = hizbStartOnPage || currentHizbQuarterDisplay.hizbMeta;
-                if (currentPage !== targetHizb.page) {
-                  goToPage(targetHizb.page, targetHizb.ayah, targetHizb.surah);
-                  const sName =
-                    SURAHS_LIST.find((s) => s.number === targetHizb.surah)?.name || '';
-                  showToast(
-                    `الانتقال إلى بداية الحزب ${toEnglishHizbNumber(
-                      targetHizb.hizb
-                    )} (سورة ${sName}: الآية ${toArabicDigits(targetHizb.ayah)})`
-                  );
-                } else {
-                  setJuzModalTab('hizb');
-                  setIsJuzModalOpen(true);
-                }
-              }}
-            />
-          </div>
-        </div>
-
-        {/* 4. الشريط السفلي الرفيع للمصحف (5 أزرار للمصحف) */}
-        <div
-          dir="rtl"
-          data-testid="mushaf-bottom-bar"
-          data-no-dom-translate="true"
-          data-no-page-tap="true"
-          className={`w-full max-w-[600px] mx-auto px-3 sm:px-5 flex items-center justify-between gap-2 shrink-0 overflow-hidden transition-all duration-200 ${
-            isControlsVisible
-              ? 'h-[34px] opacity-100 mt-0.5 mb-0.5 pointer-events-auto'
-              : 'h-0 opacity-0 pointer-events-none'
-          }`}
-        >
-          {/* رجوع للرئيسية */}
-          <button
-            type="button"
-            data-testid="mushaf-back-btn"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (isTarteelMode) setIsTarteelMode(false);
-              if (handleExitMushaf) handleExitMushaf();
-            }}
-            title="العودة إلى الرئيسية"
-            aria-label="العودة إلى الرئيسية"
-            className="w-[30px] h-[30px] sm:w-[32px] sm:h-[32px] rounded-full border-2 border-[#1B6B3A] bg-[var(--mushaf-bar-btn-bg,#FCF8EE)] text-[#162018] shadow-[inset_0_0_0_1px_#C6A454] flex items-center justify-center hover:brightness-95 transition-all cursor-pointer select-none"
-          >
-            <ArrowRight className="w-4 h-4" />
-          </button>
-
-          {/* السمات وطبعة المصحف */}
-          <button
-            type="button"
-            data-testid="mushaf-theme-btn"
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsMushafThemeModalOpen(true);
-            }}
-            title="السمات وطبعة المصحف"
-            aria-label="السمات وطبعة المصحف"
-            className="w-[30px] h-[30px] sm:w-[32px] sm:h-[32px] rounded-full border-2 border-[#1B6B3A] bg-[var(--mushaf-bar-btn-bg,#FCF8EE)] text-[#162018] shadow-[inset_0_0_0_1px_#C6A454] flex items-center justify-center hover:brightness-95 transition-all cursor-pointer select-none"
-          >
-            <Palette className="w-4 h-4 text-[#1B6B3A]" />
-          </button>
-
-          {/* الترتيل الصوتي (ميكروفون) */}
-          <button
-            type="button"
-            data-testid="tarteel-mic-btn"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (!isTarteelMode) {
-                setIsAyahSheetOpen(false);
-                setSelectedAyah(null);
-              }
-              setIsTarteelMode((prev) => !prev);
-            }}
-            title={
-              isTarteelMode
-                ? 'إيقاف تدريب الترتيل والعودة للصفحة'
-                : 'تدريب على الترتيل (تسميع صوتي)'
+        onOpenSurahModal={() => setIsSurahModalOpen(true)}
+        onOpenHizb={() => {
+          if (isShamarliEdition) {
+            setJuzModalTab('hizb');
+            setIsJuzModalOpen(true);
+            return;
+          }
+          const targetHizb = hizbStartOnPage || currentHizbQuarterDisplay.hizbMeta;
+          if (currentPage !== targetHizb.page) {
+            goToPage(targetHizb.page, targetHizb.ayah, targetHizb.surah);
+            const sName =
+              SURAHS_LIST.find((s) => s.number === targetHizb.surah)?.name || '';
+            showToast(
+              `الانتقال إلى بداية الحزب ${toEnglishHizbNumber(
+                targetHizb.hizb
+              )} (سورة ${sName}: الآية ${toArabicDigits(targetHizb.ayah)})`
+            );
+          } else {
+            setJuzModalTab('hizb');
+            setIsJuzModalOpen(true);
+          }
+        }}
+        onOpenVirtue={() => openSurahScholarlyModal(currentSurahNumber, 'virtue')}
+        onOpenReason={() => openSurahScholarlyModal(currentSurahNumber, 'reason')}
+        onBack={() => {
+          if (isTarteelMode) setIsTarteelMode(false);
+          if (handleExitMushaf) handleExitMushaf();
+        }}
+        onToggleTarteel={() => {
+          if (!isTarteelMode) {
+            setIsAyahSheetOpen(false);
+            setSelectedAyah(null);
+          }
+          setIsTarteelMode((prev) => !prev);
+        }}
+        onOpenJumpModal={() => {
+          setJumpModalTab('page');
+          setIsJumpModalOpen(true);
+        }}
+        onOpenThemesModal={() => setIsMushafThemeModalOpen(true)}
+        onOpenBookmarksSheet={() => setIsBookmarksSheetOpen(true)}
+        onExitTarteel={() => setIsTarteelMode(false)}
+        onGoToPage={(targetPage) => goToPage(targetPage)}
+        onImageLoad={() => {
+          loadedPageImagesCache.add(currentPage);
+          setPageImageStatus('loaded');
+        }}
+        onImageError={(e) => {
+          const imgEl = e.currentTarget;
+          if (activeMushafEdition.id === 'madinah') {
+            const fallback800 = `https://files.quran.app/hafs/madani/width_800/page${String(
+              currentPage
+            ).padStart(3, '0')}.png`;
+            if (
+              fallbackAttemptedUrlRef.current !== fallback800 &&
+              imgEl.src !== fallback800
+            ) {
+              fallbackAttemptedUrlRef.current = fallback800;
+              imgEl.src = fallback800;
+              return;
             }
-            aria-label={isTarteelMode ? 'إيقاف تدريب الترتيل' : 'بدء تدريب على الترتيل'}
-            aria-pressed={isTarteelMode}
-            className={`w-[30px] h-[30px] sm:w-[32px] sm:h-[32px] rounded-full border-2 flex items-center justify-center transition-all cursor-pointer select-none ${
-              isTarteelMode
-                ? 'bg-[#1B6B3A] border-[#14532D] text-white shadow-md ring-2 ring-emerald-500/30'
-                : 'border-[#1B6B3A] bg-[var(--mushaf-bar-btn-bg,#FCF8EE)] text-[#162018] shadow-[inset_0_0_0_1px_#C6A454] hover:brightness-95'
-            }`}
-          >
-            {isTarteelMode ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-          </button>
-
-          {/* ف: فضل السورة */}
-          <button
-            type="button"
-            data-testid="mushaf-bar-index-btn"
-            onClick={(e) => {
-              e.stopPropagation();
-              openSurahScholarlyModal(currentSurahNumber, 'virtue');
-            }}
-            title={`فضل سورة ${currentSurahName} (ف)`}
-            aria-label="فضل السورة"
-            className="w-[30px] h-[30px] sm:w-[32px] sm:h-[32px] rounded-full border-2 border-[#1B6B3A] bg-[var(--mushaf-bar-btn-bg,#FCF8EE)] text-[#162018] shadow-[inset_0_0_0_1px_#C6A454] flex items-center justify-center font-extrabold text-[14px] leading-none hover:brightness-95 transition-all cursor-pointer select-none"
-          >
-            ف
-          </button>
-
-          {/* س: سبب نزول السورة */}
-          <button
-            type="button"
-            data-testid="mushaf-bar-surahs-btn"
-            onClick={(e) => {
-              e.stopPropagation();
-              openSurahScholarlyModal(currentSurahNumber, 'reason');
-            }}
-            title={`سبب نزول سورة ${currentSurahName} (س)`}
-            aria-label="سبب نزول السورة"
-            className="w-[30px] h-[30px] sm:w-[32px] sm:h-[32px] rounded-full border-2 border-[#1B6B3A] bg-[var(--mushaf-bar-btn-bg,#FCF8EE)] text-[#162018] shadow-[inset_0_0_0_1px_#C6A454] flex items-center justify-center font-extrabold text-[14px] leading-none hover:brightness-95 transition-all cursor-pointer select-none"
-          >
-            س
-          </button>
-        </div>
-      </div>
+          }
+          setPageImageStatus('error');
+        }}
+        onRetryImage={() => {
+          fallbackAttemptedUrlRef.current = null;
+          setPageImageStatus('loading');
+          setPageImageRetry((c) => c + 1);
+        }}
+        onToggleAyah={handleToggleAyahFromOverlay}
+      />
 
       {/* =====================================================================
           AYAH DRAGGABLE BOTTOM SHEET (لوحة الآية السفلية - مطابقة للفيديو 00:03 - 00:08)

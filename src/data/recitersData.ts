@@ -521,14 +521,50 @@ export const RECITERS_LIST: Reciter[] = FULL_RECITERS_CATALOG.map(rec => {
     everyAyahFolder: rec.everyAyahFolder,
     country: rec.country,
     riwayahId: defaultMushaf?.rawiId || 'hafs',
-    riwayahName: defaultMushaf?.name || 'حفص عن عاصم - مرتل'
+    riwayahName: defaultMushaf?.name || 'حفص عن عاصم - مرتل',
+    moshafId: defaultMushaf?.id,
+    surahNumbers: defaultMushaf?.surahNumbers
   };
 });
+
+/**
+ * جميع القراء بمختلف مصاحفهم ورواياتهم وأساليبهم (300 مصحف لـ 245 قارئاً)
+ */
+export const ALL_RECITERS_MUSHAFS_LIST: Reciter[] = FULL_RECITERS_CATALOG.flatMap(rec =>
+  rec.mushafs.map((m, idx) => ({
+    id: idx === 0 ? rec.id : `${rec.id}__${m.id}`,
+    name: rec.name,
+    style: m.style || 'مرتل',
+    server: m.server || '',
+    everyAyahFolder: m.rawiId === 'hafs' && m.style !== 'معلم' ? rec.everyAyahFolder : undefined,
+    country: rec.country,
+    riwayahId: m.rawiId || 'hafs',
+    riwayahName: m.name || 'حفص عن عاصم - مرتل',
+    moshafId: m.id,
+    surahNumbers: m.surahNumbers
+  }))
+);
 
 export function getSurahAudioUrl(serverUrl: string, surahNumber: number): string {
   const padded = String(surahNumber).padStart(3, '0');
   const cleanServer = serverUrl.endsWith('/') ? serverUrl : `${serverUrl}/`;
   return `${cleanServer}${padded}.mp3`;
+}
+
+export function getReciterSampleAudioUrl(reciter: Reciter): string {
+  if (reciter.everyAyahFolder) {
+    return `https://everyayah.com/data/${reciter.everyAyahFolder}/001001.mp3`;
+  }
+  const available = reciter.surahNumbers;
+  const targetSurah =
+    available && available.length > 0
+      ? available.includes(1)
+        ? 1
+        : available.includes(112)
+          ? 112
+          : available[0]
+      : 1;
+  return getSurahAudioUrl(reciter.server, targetSurah);
 }
 
 export function getReciterAyahOrSurahAudioUrl(

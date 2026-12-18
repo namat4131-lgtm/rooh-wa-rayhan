@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Heart, ShieldCheck, MapPin, EyeOff, BookOpen } from 'lucide-react';
+import { ArrowRight, Heart, ShieldCheck, MapPin, EyeOff, BookOpen, Headphones } from 'lucide-react';
 
 interface AboutAppViewProps {
   onBack: () => void;
@@ -189,6 +189,92 @@ export const AboutAppView: React.FC<AboutAppViewProps> = ({ onBack }) => {
             <p style={{ color: 'var(--theme-text-muted)' }}>
               صور صفحات المصحف: Quran Foundation (حيث تُحمّل الصور الرقمية للصفحات وقت التشغيل من خوادم files.quran.app).
             </p>
+          </div>
+        </div>
+      </section>
+
+      {/* مصادر المحتوى الصوتي */}
+      <section
+        aria-label="مصادر المحتوى الصوتي"
+        className="rounded-[26px] border p-5 sm:p-6 space-y-4 shadow-[0_8px_24px_-16px_rgba(20,30,22,0.12)]"
+        style={{
+          backgroundColor: 'var(--theme-surface)',
+          borderColor: 'var(--theme-border)',
+        }}
+      >
+        <div className="flex items-center gap-2.5">
+          <div
+            className="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0"
+            style={{
+              backgroundColor: 'var(--theme-primary-soft)',
+              borderColor: 'var(--theme-border)',
+              color: 'var(--theme-primary)',
+            }}
+          >
+            <Headphones className="w-5 h-5" />
+          </div>
+          <div>
+            <h2
+              className="font-surah-title font-bold text-xl leading-snug"
+              style={{ color: 'var(--theme-text-heading)' }}
+            >
+              مصادر المحتوى الصوتي
+            </h2>
+            <p className="text-xs" style={{ color: 'var(--theme-text-muted)' }}>
+              جهات توفير التلاوات القرآنية وبيانات التوقيت الزمني للآيات
+            </p>
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <div
+            className="rounded-2xl border p-4 space-y-1.5 text-xs sm:text-sm leading-relaxed"
+            style={{
+              backgroundColor: 'var(--theme-reading-bg)',
+              borderColor: 'var(--theme-border)',
+            }}
+          >
+            <p className="font-extrabold text-sm sm:text-[15px]" style={{ color: 'var(--theme-text-heading)' }}>
+              ١) مكتبة التلاوات القرآنية الشاملة (MP3Quran)
+            </p>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              مصدر تلاوات القراء والروايات القرآنية المتواترة وبيانات التوقيت الزمني للآيات:
+            </p>
+            <a
+              href="https://mp3quran.net/"
+              target="_blank"
+              rel="noopener noreferrer"
+              dir="ltr"
+              className="font-bold underline underline-offset-4 hover:opacity-80 break-all inline-block"
+              style={{ color: 'var(--theme-primary)' }}
+            >
+              https://mp3quran.net/
+            </a>
+          </div>
+
+          <div
+            className="rounded-2xl border p-4 space-y-1.5 text-xs sm:text-sm leading-relaxed"
+            style={{
+              backgroundColor: 'var(--theme-reading-bg)',
+              borderColor: 'var(--theme-border)',
+            }}
+          >
+            <p className="font-extrabold text-sm sm:text-[15px]" style={{ color: 'var(--theme-text-heading)' }}>
+              ٢) تلاوات الآيات المفردة والصفحات (EveryAyah)
+            </p>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              مصدر المقاطع الصوتية المفردة للآيات والصفحات المستخدمة في التلاوة المتصلة ومشاركة التلاوة المسموعة:
+            </p>
+            <a
+              href="https://everyayah.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              dir="ltr"
+              className="font-bold underline underline-offset-4 hover:opacity-80 break-all inline-block"
+              style={{ color: 'var(--theme-primary)' }}
+            >
+              https://everyayah.com/
+            </a>
           </div>
         </div>
       </section>

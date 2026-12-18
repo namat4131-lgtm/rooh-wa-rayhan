@@ -39,6 +39,7 @@ export interface UnifiedMushafStageProps {
   pngOverlaySegments: AyahLineSegment[];
   selectedVerseKey: string;
   isHighlightVisible: boolean;
+  isAudioPlaying?: boolean;
   pageAyahs: PageAyah[];
   toArabicDigits: (value: number | string) => string;
   toWesternPageNumber: (page: number) => string;
@@ -101,6 +102,7 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
   pngOverlaySegments,
   selectedVerseKey,
   isHighlightVisible,
+  isAudioPlaying,
   pageAyahs,
   toArabicDigits,
   toWesternPageNumber,
@@ -408,11 +410,14 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
                             height: `${seg.heightPct}%`,
                             right: `${seg.rightPct}%`,
                             width: `${seg.widthPct}%`,
-                            backgroundColor:
-                              'var(--mushaf-highlight, rgba(181, 140, 58, 0.22))',
-                            boxShadow: 'inset 0 0 0 1px rgba(158, 123, 50, 0.42)',
+                            backgroundColor: isAudioPlaying
+                              ? 'rgba(27, 138, 78, 0.22)'
+                              : 'var(--mushaf-highlight, rgba(181, 140, 58, 0.22))',
+                            boxShadow: isAudioPlaying
+                              ? 'inset 0 0 0 1.5px rgba(27, 138, 78, 0.45)'
+                              : 'inset 0 0 0 1px rgba(158, 123, 50, 0.42)',
                           }}
-                          className="absolute rounded-[5px] transition-colors duration-100"
+                          className="absolute rounded-[6px] transition-all duration-200 ease-out"
                         />
                       );
                     })}

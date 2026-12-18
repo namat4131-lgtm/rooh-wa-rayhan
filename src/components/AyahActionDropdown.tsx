@@ -628,7 +628,7 @@ export const AyahActionDropdown: React.FC<AyahActionDropdownProps> = ({
                 </div>
               )}
 
-              <div className="max-h-[185px] overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5 pr-0.5">
+              <div className="max-h-[300px] overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2 pr-0.5">
                 {sortedReciters.map((rec) => {
                   const isCurrent = selectedReciter.id === rec.id;
                   const isFav = favoriteReciterIds.includes(rec.id);
@@ -653,23 +653,23 @@ export const AyahActionDropdown: React.FC<AyahActionDropdownProps> = ({
                           setIsReciterDropdownOpen(false);
                         }
                       }}
-                      className={`p-2 rounded-xl border text-right flex items-center justify-between gap-2 cursor-pointer transition ${
+                      className={`min-h-[62px] p-3 rounded-xl border text-right flex items-center justify-between gap-2.5 cursor-pointer transition ${
                         isCurrent
-                          ? 'bg-[#059669] text-white border-[#059669] font-bold shadow-xs'
-                          : 'bg-[#FFFDF8] dark:bg-[#142621] hover:bg-[#F6F2E9] dark:hover:bg-[#1B332C] border-[#D8D1C0] dark:border-[#243B34] text-[#1C1B18] dark:text-[#F6F2E9]'
+                          ? 'bg-[#E9F6EE] dark:bg-[#153628] text-[#0F2E26] dark:text-[#F6F2E9] border-[#1B6B3A] font-bold shadow-xs'
+                          : 'bg-[#FFFDF8] dark:bg-[#142621] hover:bg-[#F5F9F6] dark:hover:bg-[#1B332C] border-[#D8D1C0] dark:border-[#243B34] text-[#1C1B18] dark:text-[#F6F2E9]'
                       }`}
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1">
-                          <span className="text-xs font-bold font-surah-title truncate">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-[13.5px] font-bold font-surah-title leading-snug">
                             {rec.name}
                           </span>
                           {(isFav || isRecent) && (
                             <span
-                              className={`px-1.5 py-0.2 rounded-full text-[9px] font-bold shrink-0 ${
+                              className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
                                 isCurrent
-                                  ? 'bg-white/20 text-white'
-                                  : 'bg-[#C59B27]/15 text-[#C59B27] dark:text-[#D4AF47]'
+                                  ? 'bg-[#1B6B3A] text-white'
+                                  : 'bg-[#1B6B3A]/12 text-[#1B6B3A] dark:text-emerald-300'
                               }`}
                             >
                               {isFav ? 'مفضل' : 'أخير'}
@@ -677,36 +677,34 @@ export const AyahActionDropdown: React.FC<AyahActionDropdownProps> = ({
                           )}
                         </div>
                         <div
-                          className={`text-[10px] truncate ${
-                            isCurrent ? 'text-white/85' : 'text-[#545149] dark:text-[#B8B3A6]'
+                          className={`text-[11px] truncate mt-0.5 ${
+                            isCurrent ? 'text-[#1B6B3A] dark:text-emerald-300' : 'text-[#545149] dark:text-[#B8B3A6]'
                           }`}
                         >
                           {rec.moshafType || rec.subname}
                         </div>
                       </div>
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
                           onClick={(e) => toggleFavoriteReciter(rec.id, e)}
-                          className={`w-6 h-6 rounded-full flex items-center justify-center transition ${
+                          className={`w-8 h-8 rounded-full flex items-center justify-center transition ${
                             isFav
-                              ? 'text-[#C59B27] bg-[#C59B27]/15'
-                              : isCurrent
-                              ? 'text-white/75 hover:text-white'
-                              : 'text-[#545149] hover:text-[#C59B27]'
+                              ? 'text-[#1B6B3A] bg-[#1B6B3A]/12'
+                              : 'text-[#545149] hover:text-[#1B6B3A]'
                           }`}
                           title={isFav ? 'إزالة من القراء المفضلين' : 'إضافة إلى القراء المفضلين'}
                         >
-                          <Heart className={`w-3.5 h-3.5 ${isFav ? 'fill-[#C59B27]' : ''}`} />
+                          <Heart className={`w-4 h-4 ${isFav ? 'fill-[#1B6B3A]' : ''}`} />
                         </button>
                         <span
-                          className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
+                          className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
                             isCurrent
-                              ? 'bg-white/20 text-white'
-                              : 'bg-[#059669]/12 text-[#059669] dark:text-[#14B8A6]'
+                              ? 'bg-[#1B6B3A] text-white'
+                              : 'bg-[#1B6B3A]/12 text-[#1B6B3A] dark:text-emerald-300'
                           }`}
                         >
-                          {isCurrent ? <Check className="w-3.5 h-3.5" /> : <Play className="w-3 h-3 fill-current" />}
+                          {isCurrent ? <Check className="w-4 h-4" /> : <Play className="w-3.5 h-3.5 fill-current" />}
                         </span>
                       </div>
                     </div>

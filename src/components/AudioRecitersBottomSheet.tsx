@@ -1,16 +1,22 @@
-import React, { useState } from 'react';
-import { 
-  X, 
-  Search, 
-  Volume2, 
-  Pause, 
-  Play, 
-  Check, 
-  Layers
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import {
+  X,
+  Search,
+  Headphones,
+  Pause,
+  Play,
+  Check,
+  Layers,
+  Loader2,
+  Volume2,
 } from 'lucide-react';
-import { RECITERS_LIST } from '../data/recitersData';
+import {
+  ALL_RECITERS_MUSHAFS_LIST,
+  getReciterSampleAudioUrl,
+} from '../data/recitersData';
 import { Reciter } from '../types';
 import { toArabicDigits } from '../views/MushafView';
+import { unifiedAudioEngine } from '../utils/unifiedAudioEngine';
 
 interface AudioRecitersBottomSheetProps {
   isOpen: boolean;
@@ -35,212 +41,382 @@ export const AudioRecitersBottomSheet: React.FC<AudioRecitersBottomSheetProps> =
   onSelectReciter,
   isPlaying,
   onTogglePlay,
-  onOpenQiraatModal
+  onOpenQiraatModal,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStyle, setSelectedStyle] = useState<'all' | 'مرتل' | 'مجود' | 'معلم'>('all');
+  const [previewReciterId, setPreviewReciterId] = useState<string | null>(null);
+  const [previewStatus, setPreviewStatus] = useState<'idle' | 'loading' | 'playing'>('idle');
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  const stopPreviewAudio = () => {
+    if (previewAudioRef.current) {
+      previewAudioRef.current.onplaying = null;
+      previewAudioRef.current.onended = null;
+      previewAudioRef.current.onerror = null;
+      previewAudioRef.current.pause();
+      previewAudioRef.current.src = '';
+    }
+    setPreviewReciterId(null);
+    setPreviewStatus('idle');
+  };
+
+  useEffect(() => {
+    if (!isOpen) {
+      stopPreviewAudio();
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    return () => {
+      stopPreviewAudio();
+    };
+  }, []);
+
+  const handleToggleSamplePreview = (reciter: Reciter, e: React.MouseEvent) => {
+    e.stopPropagation();
+
+    if (previewReciterId === reciter.id && previewStatus !== 'idle') {
+      stopPreviewAudio();
+      return;
+    }
+
+    // إيقاف أي تلاوة رئيسية مؤقتاً عند سماع العينة لمنع تداخل الأصوات
+    if (isPlaying) {
+      unifiedAudioEngine.pause();
+    }
+
+    stopPreviewAudio();
+
+    if (!previewAudioRef.current) {
+      previewAudioRef.current = new Audio();
+      previewAudioRef.current.preload = 'auto';
+    }
+
+    const sampleUrl = getReciterSampleAudioUrl(reciter);
+    const audio = previewAudioRef.current;
+    setPreviewReciterId(reciter.id);
+    setPreviewStatus('loading');
+
+    audio.onplaying = () => {
+      setPreviewStatus('playing');
+    };
+    audio.onended = () => {
+      setPreviewReciterId(null);
+      setPreviewStatus('idle');
+    };
+    audio.onerror = () => {
+      setPreviewReciterId(null);
+      setPreviewStatus('idle');
+    };
+
+    audio.src = sampleUrl;
+    audio.play().catch(() => {
+      setPreviewReciterId(null);
+      setPreviewStatus('idle');
+    });
+  };
+
+  const filteredReciters = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return ALL_RECITERS_MUSHAFS_LIST.filter((r) => {
+      const matchesSearch =
+        !q ||
+        r.name.toLowerCase().includes(q) ||
+        (r.riwayahName && r.riwayahName.toLowerCase().includes(q)) ||
+        r.country.toLowerCase().includes(q);
+      const matchesStyle = selectedStyle === 'all' || r.style === selectedStyle;
+      return matchesSearch && matchesStyle;
+    });
+  }, [searchQuery, selectedStyle]);
 
   if (!isOpen) return null;
 
-  // Filter reciters
-  const filteredReciters = RECITERS_LIST.filter(r => {
-    const matchesSearch = 
-      r.name.includes(searchQuery) || 
-      (r.riwayahName && r.riwayahName.includes(searchQuery)) ||
-      r.country.includes(searchQuery);
-    const matchesStyle = selectedStyle === 'all' || r.style === selectedStyle;
-    return matchesSearch && matchesStyle;
-  });
-
   return (
     <div
-      onClick={onClose}
-      className="fixed inset-0 z-[75] flex items-end justify-center bg-black/60 backdrop-blur-sm animate-fade-in"
+      dir="rtl"
+      data-no-mushaf-swipe="true"
+      onClick={() => {
+        stopPreviewAudio();
+        onClose();
+      }}
+      className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center bg-[#0F2E26]/50 dark:bg-black/75 backdrop-blur-sm p-0 sm:p-4 animate-fade-in"
+      role="dialog"
+      aria-modal="true"
+      aria-label="اختيار قارئ القرآن الكريم"
     >
-      <div 
+      <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-[#fffdf9] dark:bg-[#181316]/95 text-stone-900 dark:text-stone-100 border-t-2 border-x border-amber-400/60 dark:border-amber-500/40 rounded-t-3xl sm:rounded-3xl max-w-xl w-full p-4 sm:p-5 pb-[max(env(safe-area-inset-bottom,0px),18px)] shadow-2xl max-h-[85dvh] flex flex-col space-y-3.5 animate-slide-up backdrop-blur-xl"
+        className="bg-[#FAF5E8] dark:bg-[#10201C] text-[#1C1B18] dark:text-[#F6F2E9] border-t sm:border border-[#D5C9AE] dark:border-[#243B34] rounded-t-[28px] sm:rounded-[28px] max-w-2xl w-full h-[92dvh] sm:h-[90dvh] max-h-[94dvh] shadow-2xl flex flex-col overflow-hidden animate-slide-up"
       >
-        {/* Drag Handle */}
-        <div className="w-12 h-1.5 bg-stone-300 dark:bg-neutral-700 rounded-full mx-auto -mt-1 mb-1" />
+        {/* الترويسة المدمجة */}
+        <div className="px-4 sm:px-5 pt-2.5 pb-2.5 bg-[#FFFDF8] dark:bg-[#142621] border-b border-[#E3D9C1] dark:border-[#243B34] shrink-0">
+          <div className="w-11 h-1.5 bg-[#D5C9AE] dark:bg-[#2B463E] rounded-full mx-auto mb-2 sm:hidden" />
 
-        {/* Header & Close */}
-        <div className="flex items-center justify-between pb-2 border-b border-stone-200 dark:border-white/10">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-500/20 border border-amber-300 dark:border-amber-500/30 text-amber-700 dark:text-amber-400 flex items-center justify-center">
-              <Volume2 className="w-5 h-5 animate-pulse" />
-            </div>
-            <div>
-              <h3 className="font-extrabold text-[15.5px] sm:text-[17px] text-stone-900 dark:text-amber-200">
-                اختر القارئ (مكتبة MP3 Quran)
-              </h3>
-              <p className="text-[12.5px] text-stone-600 dark:text-neutral-400">
-                سورة {currentSurahName} {currentAyahNumber ? `· الآية ${toArabicDigits(currentAyahNumber)}` : ''} · تلاوات مسجلة نقية
-              </p>
-            </div>
-          </div>
-
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-full text-stone-500 dark:text-neutral-400 hover:text-stone-900 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Current Playing Strip */}
-        <div className="p-3 rounded-2xl bg-gradient-to-r from-amber-50 via-white to-amber-50 dark:from-amber-500/15 dark:via-neutral-900 dark:to-amber-500/10 border border-amber-300 dark:border-amber-500/30 flex items-center justify-between gap-3 shadow-inner">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={onTogglePlay}
-              className="w-10 h-10 rounded-full bg-amber-500 hover:bg-amber-400 text-neutral-950 flex items-center justify-center shadow-lg transition-transform active:scale-95 shrink-0 cursor-pointer"
-            >
-              {isPlaying ? <Pause className="w-5 h-5 fill-current" /> : <Play className="w-5 h-5 fill-current ml-0.5" />}
-            </button>
-            <div className="text-right">
-              <div className="flex items-center gap-2">
-                <span className="text-[13px] font-bold text-amber-800 dark:text-amber-200">القارئ الحالي:</span>
-                <span className="text-[13.5px] font-extrabold text-stone-900 dark:text-white">{selectedReciter.name}</span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30">
-                  {selectedReciter.style}
-                </span>
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-900/35 border border-[#1B6B3A]/25 text-[#1B6B3A] dark:text-emerald-300 flex items-center justify-center shrink-0">
+                <Headphones className="w-4.5 h-4.5" />
               </div>
-              <p className="text-[11px] text-stone-600 dark:text-neutral-400 mt-0.5">
-                {selectedReciter.riwayahName || 'رواية حفص عن عاصم'}
-              </p>
+              <div className="min-w-0">
+                <h3 className="font-extrabold text-[16px] sm:text-[18px] text-[#0F2E26] dark:text-[#F6F2E9] leading-tight">
+                  اختيار قارئ القرآن
+                </h3>
+                <p className="text-[12px] text-[#545149] dark:text-[#B8B3A6] truncate">
+                  سورة {currentSurahName}
+                  {currentAyahNumber ? ` · الآية ${toArabicDigits(currentAyahNumber)}` : ''} ·{' '}
+                  {toArabicDigits(filteredReciters.length)} تلاوة متاحة
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  stopPreviewAudio();
+                  onTogglePlay();
+                }}
+                className="h-9 px-3 rounded-xl bg-[#1B6B3A] hover:bg-[#15552E] text-white text-xs font-bold inline-flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
+                title={isPlaying ? 'إيقاف التلاوة الحالية' : 'تشغيل التلاوة الحالية'}
+              >
+                {isPlaying ? (
+                  <>
+                    <Pause className="w-3.5 h-3.5 fill-current" />
+                    <span>إيقاف</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                    <span className="hidden xs:inline">استماع</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenQiraatModal}
+                className="h-9 px-2.5 sm:px-3 rounded-xl bg-[#FAF5E8] dark:bg-[#10201C] hover:bg-[#F1E9D4] dark:hover:bg-[#1B332C] border border-[#D5C9AE] dark:border-[#2B463E] text-[#1B6B3A] dark:text-emerald-300 text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer"
+                title="القراءات والروايات"
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">الروايات</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  stopPreviewAudio();
+                  onClose();
+                }}
+                aria-label="إغلاق"
+                className="w-9 h-9 rounded-xl bg-[#FAF5E8] dark:bg-[#10201C] hover:bg-[#EFE6D0] dark:hover:bg-[#1B332C] border border-[#D5C9AE] dark:border-[#2B463E] text-[#545149] dark:text-[#B8B3A6] flex items-center justify-center transition cursor-pointer"
+              >
+                <X className="w-4.5 h-4.5" />
+              </button>
             </div>
           </div>
-
-          {/* Qira'at Tree Button */}
-          <button
-            onClick={onOpenQiraatModal}
-            className="px-3 py-1.5 rounded-xl bg-amber-100/80 dark:bg-white/10 hover:bg-amber-200/80 dark:hover:bg-white/15 border border-amber-300 dark:border-amber-500/30 text-amber-900 dark:text-amber-300 text-xs font-bold flex items-center gap-1.5 shrink-0 transition-colors"
-            title="تغيير الرواية القرآنية"
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">القراءات والروايات</span>
-            <span className="sm:hidden">الروايات</span>
-          </button>
         </div>
 
-        {/* Search & Style Filter Bar */}
-        <div className="space-y-2">
-          <div className="relative">
+        {/* شريط البحث وفلاتر الأسلوب المضغوطة لإتاحة أكبر مساحة للقائمة */}
+        <div className="px-4 sm:px-5 py-2.5 bg-[#F4EFE0] dark:bg-[#0D1A17] border-b border-[#E3D9C1] dark:border-[#243B34] flex flex-col sm:flex-row sm:items-center gap-2 shrink-0">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 text-[#1B6B3A] dark:text-emerald-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
-              placeholder="ابحث عن قارئ أو رواية (مثل: عبد الباسط، العفاسي، ورش...)"
+              placeholder="ابحث باسم القارئ أو الرواية..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pr-9 pl-3 py-2 rounded-xl bg-white dark:bg-black/50 border border-stone-300 dark:border-white/10 text-stone-900 dark:text-neutral-200 text-xs focus:outline-none focus:border-amber-500 placeholder:text-stone-400 dark:placeholder:text-neutral-500"
+              className="w-full h-10 pr-9 pl-8 rounded-xl bg-[#FFFDF8] dark:bg-[#142621] border border-[#D5C9AE] dark:border-[#243B34] text-[#1C1B18] dark:text-[#F6F2E9] text-sm focus:outline-none focus:border-[#1B6B3A] placeholder:text-[#787162] dark:placeholder:text-[#8DA199]"
             />
-            <Search className="w-4 h-4 text-stone-400 dark:text-neutral-400 absolute right-3 top-2.5" />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="مسح البحث"
+                className="w-7 h-7 rounded-lg text-[#6B6456] hover:text-[#0F2E26] flex items-center justify-center absolute left-1.5 top-1/2 -translate-y-1/2 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
 
-          {/* Style Filter Chips */}
-          <div className="flex items-center justify-between text-xs overflow-x-auto pb-1">
-            <div className="flex items-center gap-1.5">
-              {(['all', 'مرتل', 'مجود', 'معلم'] as const).map((style) => (
+          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none shrink-0">
+            {(['all', 'مرتل', 'مجود', 'معلم'] as const).map((style) => {
+              const active = selectedStyle === style;
+              return (
                 <button
                   key={style}
+                  type="button"
                   onClick={() => setSelectedStyle(style)}
-                  className={`px-3 py-1 rounded-xl font-bold text-xs transition-colors shrink-0 ${
-                    selectedStyle === style
-                      ? 'bg-amber-500 text-neutral-950'
-                      : 'bg-stone-100 dark:bg-white/5 hover:bg-stone-200 dark:hover:bg-white/10 text-stone-700 dark:text-neutral-300'
+                  className={`h-9 px-3 rounded-xl font-bold text-xs transition-colors shrink-0 cursor-pointer border ${
+                    active
+                      ? 'bg-[#1B6B3A] text-white border-[#1B6B3A]'
+                      : 'bg-[#FFFDF8] dark:bg-[#142621] hover:bg-[#EFE7D3] dark:hover:bg-[#1B332C] text-[#3E3A32] dark:text-[#D5D0C3] border-[#D5C9AE] dark:border-[#243B34]'
                   }`}
                 >
-                  {style === 'all' ? 'جميع الأساليب' : style}
+                  {style === 'all' ? 'الكل' : style}
                 </button>
-              ))}
-            </div>
-
-            <span className="text-[10px] text-stone-500 dark:text-neutral-400 font-mono shrink-0 mr-2">
-              ({filteredReciters.length} قارئ)
-            </span>
+              );
+            })}
           </div>
         </div>
 
-        {/* Reciters Scrollable List with Visible Scrollbar */}
-        <div className="flex-1 overflow-y-scroll space-y-1.5 pr-2.5 max-h-[360px] custom-scrollbar">
-          {filteredReciters.map((reciter) => {
-            const isSelected = selectedReciter.id === reciter.id;
-
-            return (
-              <div
-                key={reciter.id}
+        {/* قائمة القراء الموسّعة القابلة للتمرير السلس */}
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-3.5 sm:px-5 py-3 space-y-2.5">
+          {filteredReciters.length === 0 ? (
+            <div className="py-16 text-center space-y-3">
+              <p className="text-base font-bold text-[#0F2E26] dark:text-[#F6F2E9]">
+                لم يتم العثور على قارئ مطابق
+              </p>
+              <button
+                type="button"
                 onClick={() => {
-                  onSelectReciter(reciter);
+                  setSearchQuery('');
+                  setSelectedStyle('all');
                 }}
-                className={`cursor-pointer p-3 rounded-2xl border transition-all flex items-center justify-between gap-3 group ${
-                  isSelected
-                    ? 'bg-amber-50 dark:bg-amber-500/20 border-amber-400 text-stone-900 dark:text-amber-200 shadow-md scale-[1.01]'
-                    : 'bg-white dark:bg-black/35 border-stone-200 dark:border-white/5 hover:border-amber-400 dark:hover:border-amber-500/30 hover:bg-amber-50/40 dark:hover:bg-white/5 text-stone-800 dark:text-neutral-200'
-                }`}
+                className="h-10 px-5 rounded-xl bg-[#1B6B3A] text-white text-xs font-bold cursor-pointer"
               >
-                <div className="flex items-center gap-3">
-                  {/* Reciter Avatar / Initials */}
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 border ${
-                    isSelected
-                      ? 'bg-amber-500 text-neutral-950 border-amber-400 shadow-md'
-                      : 'bg-amber-50 dark:bg-white/5 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-white/10 group-hover:border-amber-400'
-                  }`}>
-                    {reciter.name.split(' ')[0][0]}
-                  </div>
+                عرض جميع القراء
+              </button>
+            </div>
+          ) : (
+            filteredReciters.map((reciter) => {
+              const isSelected =
+                selectedReciter.id === reciter.id ||
+                (selectedReciter.moshafId && reciter.moshafId === selectedReciter.moshafId);
+              const isPreviewingThis = previewReciterId === reciter.id;
 
-                  <div className="text-right">
-                    <div className="flex items-center gap-2">
-                      <h4 className="font-extrabold text-xs sm:text-sm text-stone-900 dark:text-white group-hover:text-amber-800 dark:group-hover:text-amber-200 transition-colors">
+              return (
+                <div
+                  key={reciter.id}
+                  onClick={() => {
+                    stopPreviewAudio();
+                    onSelectReciter(reciter);
+                  }}
+                  className={`min-h-[82px] p-3.5 sm:p-4 rounded-2xl border transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                    isSelected
+                      ? 'bg-[#E9F6EE] dark:bg-[#153628] border-[#1B6B3A] dark:border-emerald-500 ring-1 ring-[#1B6B3A]/20 shadow-xs'
+                      : 'bg-[#FFFDF8] dark:bg-[#142621] border-[#DDD2B8] dark:border-[#243B34] hover:border-[#1B6B3A]/55 hover:bg-[#F5F9F6] dark:hover:bg-[#193029]'
+                  }`}
+                >
+                  {/* هوية القارئ */}
+                  <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
+                    <div
+                      className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border ${
+                        isSelected
+                          ? 'bg-[#1B6B3A] text-white border-[#1B6B3A]'
+                          : 'bg-[#F4EFE0] dark:bg-[#1B332C] text-[#1B6B3A] dark:text-emerald-300 border-[#DDD2B8] dark:border-[#2B463E]'
+                      }`}
+                    >
+                      {isSelected ? (
+                        <Check className="w-5 h-5 stroke-[2.5]" />
+                      ) : (
+                        <Volume2 className="w-5 h-5" />
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1 text-right">
+                      <h4 className="font-extrabold text-[15.5px] sm:text-[17px] text-[#0F2E26] dark:text-[#F6F2E9] leading-snug break-words">
                         {reciter.name}
                       </h4>
-                      <span className={`text-[10px] px-2 py-0.5 rounded-md font-mono ${
-                        reciter.style === 'مجود' 
-                          ? 'bg-purple-100 dark:bg-purple-500/20 text-purple-800 dark:text-purple-300 border border-purple-300 dark:border-purple-500/30'
-                          : reciter.style === 'معلم'
-                          ? 'bg-blue-100 dark:bg-blue-500/20 text-blue-800 dark:text-blue-300 border border-blue-300 dark:border-blue-500/30'
-                          : 'bg-amber-100 dark:bg-amber-500/10 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-500/20'
-                      }`}>
-                        {reciter.style}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-[#545149] dark:text-[#B8B3A6] mt-1">
+                        <span className="font-semibold text-[#1B6B3A] dark:text-emerald-300">
+                          {reciter.riwayahName || 'حفص عن عاصم'}
+                        </span>
+                        <span aria-hidden="true" className="opacity-45">
+                          ·
+                        </span>
+                        <span>{reciter.style}</span>
+                        {reciter.country && reciter.country !== 'غير محدد' && (
+                          <>
+                            <span aria-hidden="true" className="opacity-45">
+                              ·
+                            </span>
+                            <span>{reciter.country}</span>
+                          </>
+                        )}
+                      </div>
                     </div>
+                  </div>
 
-                    <p className="text-[11px] text-stone-600 dark:text-neutral-400 mt-0.5 flex items-center gap-2">
-                      <span>{reciter.riwayahName || 'حفص عن عاصم'}</span>
-                      <span>·</span>
-                      <span className="opacity-75">{reciter.country}</span>
-                    </p>
+                  {/* أزرار التشغيل التجريبي وتحديد القارئ بتوزيع متوازن وحجم واضح */}
+                  <div className="flex items-center gap-2 shrink-0 sm:justify-end">
+                    <button
+                      type="button"
+                      onClick={(e) => handleToggleSamplePreview(reciter, e)}
+                      className={`min-h-[42px] px-3.5 rounded-xl border text-xs sm:text-[13px] font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer flex-1 sm:flex-initial ${
+                        isPreviewingThis && previewStatus !== 'idle'
+                          ? 'bg-[#1B6B3A] text-white border-[#1B6B3A]'
+                          : 'bg-[#FAF5E8] dark:bg-[#10201C] hover:bg-[#EDE4CD] dark:hover:bg-[#1E3A32] border-[#D5C9AE] dark:border-[#2B463E] text-[#0F2E26] dark:text-[#F6F2E9]'
+                      }`}
+                      title={`استماع لعينة تلاوة ${reciter.name}`}
+                    >
+                      {isPreviewingThis && previewStatus === 'loading' ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                          <span>تحميل...</span>
+                        </>
+                      ) : isPreviewingThis && previewStatus === 'playing' ? (
+                        <>
+                          <Pause className="w-4 h-4 fill-current shrink-0" />
+                          <span>إيقاف العينة</span>
+                        </>
+                      ) : (
+                        <>
+                          <Play className="w-4 h-4 fill-current shrink-0 text-[#1B6B3A] dark:text-emerald-300" />
+                          <span>تشغيل عينة</span>
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        stopPreviewAudio();
+                        onSelectReciter(reciter);
+                      }}
+                      className={`min-h-[42px] px-4 rounded-xl text-xs sm:text-[13px] font-extrabold inline-flex items-center justify-center gap-1.5 transition cursor-pointer flex-1 sm:flex-initial ${
+                        isSelected
+                          ? 'bg-[#1B6B3A] text-white shadow-xs'
+                          : 'bg-[#E9F6EE] dark:bg-emerald-900/40 hover:bg-[#1B6B3A] hover:text-white text-[#1B6B3A] dark:text-emerald-200 border border-[#1B6B3A]/35'
+                      }`}
+                    >
+                      {isSelected ? (
+                        <>
+                          <Check className="w-4 h-4 stroke-[2.75]" />
+                          <span>محدد</span>
+                        </>
+                      ) : (
+                        <span>تحديد القارئ</span>
+                      )}
+                    </button>
                   </div>
                 </div>
-
-                {/* Right Side: Checkmark & Action */}
-                <div className="flex items-center gap-2 shrink-0">
-                  {isSelected ? (
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 font-mono hidden sm:inline">
-                        مختار
-                      </span>
-                      <span className="w-7 h-7 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white flex items-center justify-center shadow-lg animate-pulse">
-                        <Check className="w-4 h-4 stroke-[2.5]" />
-                      </span>
-                    </div>
-                  ) : (
-                    <button className="px-3 py-1.5 rounded-xl text-xs font-bold bg-stone-100 dark:bg-white/5 hover:bg-amber-500 hover:text-neutral-950 text-stone-700 dark:text-neutral-300 transition-colors border border-stone-200 dark:border-white/5">
-                      تشغيل
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+              );
+            })
+          )}
         </div>
 
-        {/* Footer info */}
-        <div className="pt-2 border-t border-stone-200 dark:border-white/10 flex items-center justify-between text-[11px] text-stone-600 dark:text-neutral-400">
-          <span>مكتبة MP3 Quran المعتمدة · سيرفرات عالية السرعة</span>
+        {/* التذييل */}
+        <div className="px-4 sm:px-5 py-2.5 bg-[#FFFDF8] dark:bg-[#142621] border-t border-[#E3D9C1] dark:border-[#243B34] flex items-center justify-between gap-3 text-xs shrink-0 pb-[max(env(safe-area-inset-bottom,0px),10px)]">
+          <div className="flex items-center gap-1.5 min-w-0 text-[#545149] dark:text-[#B8B3A6]">
+            <span className="shrink-0">القارئ المختار:</span>
+            <strong className="text-[#1B6B3A] dark:text-emerald-300 truncate">
+              {selectedReciter.name}
+            </strong>
+          </div>
+
           <button
-            onClick={onClose}
-            className="px-4 py-1.5 rounded-xl bg-stone-200 dark:bg-white/10 hover:bg-stone-300 dark:hover:bg-white/15 text-stone-900 dark:text-white font-bold text-xs"
+            type="button"
+            onClick={() => {
+              stopPreviewAudio();
+              onClose();
+            }}
+            className="h-10 px-5 rounded-xl bg-[#1B6B3A] hover:bg-[#15552E] text-white font-bold text-xs cursor-pointer shrink-0 transition active:scale-95"
           >
-            تم
+            إغلاق
           </button>
         </div>
       </div>

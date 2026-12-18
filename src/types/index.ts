@@ -76,6 +76,8 @@ export interface Reciter {
   country: string;
   riwayahId?: string;
   riwayahName?: string;
+  moshafId?: string;
+  surahNumbers?: number[];
 }
 
 export type DhikrCategoryId =

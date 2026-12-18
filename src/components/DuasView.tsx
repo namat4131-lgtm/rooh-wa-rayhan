@@ -7,7 +7,7 @@ import {
   RefreshCw,
   AlertCircle,
   BookOpen,
-  Sparkles,
+   
   Copy,
   Check,
   RotateCcw,
@@ -424,7 +424,7 @@ export const DuasView: React.FC<DuasViewProps> = ({ onBack }) => {
                     >
                       {dua.virtue && (
                         <p className="flex items-start gap-2" style={{ color: 'var(--theme-text)' }}>
-                          <Sparkles
+                          <BookOpen
                             className="w-3.5 h-3.5 shrink-0 mt-1"
                             style={{ color: 'var(--theme-accent-strong)' }}
                           />

@@ -22,7 +22,7 @@ import {
   AsrMethodId,
   calculatePrayerTimes,
   calculateQibla,
-  formatRemainingTime
+  formatRemainingTime, getDefaultCalculationMethodForCountry
 } from '../utils/prayerTimes';
 import { toArabicDigits } from '../utils/arabicNumbers';
 import { RuhCardEmblem } from './RuhCardEmblem';
@@ -219,9 +219,9 @@ export const PrayerTimesModal: React.FC<PrayerTimesModalProps> = ({
     }
   };
 
-  const handleSaveMethod = (method: CalculationMethodId) => {
+  useEffect(() => { try { if (localStorage.getItem('rwr_calc_method_manual_v1') !== '1' && selectedCity?.countryCode) { const autoMethod = getDefaultCalculationMethodForCountry(selectedCity.countryCode); setCalcMethod(autoMethod); localStorage.setItem('rwr_calc_method_v1', autoMethod); } } catch {} }, [selectedCity?.countryCode, customCoords]); const handleSaveMethod = (method: CalculationMethodId) => {
     setCalcMethod(method);
-    localStorage.setItem('rwr_calc_method_v1', method);
+    localStorage.setItem('rwr_calc_method_v1', method); localStorage.setItem('rwr_calc_method_manual_v1', '1');
   };
 
   const handleSaveAsr = (asr: AsrMethodId) => {

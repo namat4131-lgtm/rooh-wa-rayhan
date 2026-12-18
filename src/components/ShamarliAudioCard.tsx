@@ -10,9 +10,10 @@ import {
 } from '../utils/shamarliFontService';
 import {
   ShamarliCardResolution,
-  renderShamarliCardBlob,
+  renderShamarliCardBlob,  recordShamarliVideoFile,
 } from '../utils/shamarliShareCard';
-import { buildAyahRangeAudioFile } from '../utils/ayahAudioShare';
+import { buildAyahRangeAudioFile, getAyahAudioUrlCandidates } from '../utils/ayahAudioShare';
+import { SURAHS_LIST } from '../data/surahs-list';
 import { unifiedAudioEngine } from '../utils/unifiedAudioEngine';
 
 export interface ShamarliAudioCardAyah {
@@ -59,6 +60,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
   const [resolution, setResolution] = useState<ShamarliCardResolution>('1080x1920');
   const [isExportingImage, setIsExportingImage] = useState<boolean>(false);
   const [isPreparingAudio, setIsPreparingAudio] = useState<boolean>(false);
+  const [isExportingVideo, setIsExportingVideo] = useState<boolean>(false);
   const [audioNotice, setAudioNotice] = useState<string | null>(null);
 
   const [currentTime, setCurrentTime] = useState<number>(0);
@@ -259,6 +261,27 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
     } finally {
       setIsExportingImage(false);
     }
+  };
+
+  const handleExportVideo = async () => {
+    setIsExportingVideo(true); setAudioNotice('جارٍ إنشاء فيديو مسموع 1080×1920 حتى نهاية السورة...');
+    try {
+      const surahMeta = SURAHS_LIST.find((s) => s.number === surahNum);
+      const endAyah = surahMeta?.numberOfAyahs ?? ayahNum;
+      const globalStart = SURAHS_LIST.filter((s) => s.number < surahNum).reduce((sum, s) => sum + s.numberOfAyahs, 0);
+      const segments = [];
+      for (let n = ayahNum; n <= endAyah; n += 1) {
+        const [glyphs, trans] = await Promise.all([loadShamarliAyahGlyphs(surahNum, n), fetchSahihInternational(surahNum, n)]);
+        const image = await renderShamarliCardBlob({ surahNumber: surahNum, surahName: ayah.surah.name, ayahNumber: n, reciterName: activeReciterLabel, glyphResult: glyphs, translationText: trans, progress: 0, currentTime: 0, duration: 0, resolution: '1080x1920', logoUrl: '/logo.png' });
+        segments.push({ image, audioUrls: getAyahAudioUrlCandidates(reciter, surahNum, n, globalStart + n) });
+      }
+      const file = await recordShamarliVideoFile(segments, `rooh-rayhan-${surahNum}-${ayahNum}-to-${endAyah}`);
+      const nav = navigator as any;
+      if (nav.canShare && nav.canShare({ files: [file] })) { await nav.share({ files: [file], title: 'روح وريحان' }); }
+      else { triggerBlobDownload(file, file.name); }
+      setAudioNotice('تم إنشاء الفيديو المسموع بنجاح.');
+    } catch (err) { console.error(err); setAudioNotice('تعذر إنشاء الفيديو في هذا المتصفح.'); }
+    finally { setIsExportingVideo(false); }
   };
 
   const handleShareAudio = async () => {
@@ -684,7 +707,8 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
             <span>مشاركة المقطع الصوتي ({reciter.name})</span>
           </button>
 
-          {audioNotice && (
+          <button type="button" disabled={isExportingVideo} onClick={(e) => { e.stopPropagation(); void handleExportVideo(); }} className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[#2B1A12] hover:bg-[#3A2419] text-[#F7EEDB] border border-[#C9A24B]/70 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98] disabled:opacity-60 cursor-pointer">{isExportingVideo ? <Loader2 className="w-4 h-4 animate-spin text-[#DFBA63]" /> : <Download className="w-4 h-4 text-[#DFBA63]" />}<span>فيديو مسموع 1080×1920 حتى نهاية السورة</span></button>
+        {audioNotice && (
             <p className="text-[11px] text-center text-[#5b665f] dark:text-[#d6c9b2]">
               {audioNotice}
             </p>

@@ -22,7 +22,7 @@ import {
 } from '../utils/shareCardGenerator';
 import { buildAyahRangeAudioFile } from '../utils/ayahAudioShare';
 import { ShamarliAudioCard, ShamarliAudioCardAyah } from './ShamarliAudioCard';
-import { Sparkles } from 'lucide-react';
+import { Clapperboard } from 'lucide-react';
 
 export interface ShareDialogAyahItem {
   number: number;
@@ -586,7 +586,7 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
         {/* خيارات المشاركة: بطاقة الشمرلي الفاخرة / صورة / نص / تلاوة مسموعة */}
         <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="نوع المشاركة">
           {[
-            { id: 'shamarli' as const, label: 'الشمرلي', Icon: Sparkles },
+            { id: 'shamarli' as const, label: 'الشمرلي', Icon: Clapperboard },
             { id: 'image' as const, label: 'صورة', Icon: ImageIcon },
             { id: 'text' as const, label: 'نص', Icon: FileText },
             { id: 'audio' as const, label: 'صوت', Icon: Volume2 },

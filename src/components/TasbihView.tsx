@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowRight, RotateCcw, Vibrate, VolumeX, Sparkles, Info } from 'lucide-react';
+import { ArrowRight, RotateCcw, Vibrate, VolumeX, CheckCircle2, Info } from 'lucide-react';
 
 interface TasbihViewProps {
   onBack: () => void;
@@ -340,7 +340,7 @@ export const TasbihView: React.FC<TasbihViewProps> = ({ onBack }) => {
               color: 'var(--theme-primary)',
             }}
           >
-            <Sparkles className="w-4 h-4 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>تقبّل الله! أتممت {state.target} تسبيحة</span>
           </div>
         ) : completedRounds > 0 ? (

@@ -1,5 +1,5 @@
 import { ARAB_COUNTRIES } from '../data/arabLocations';
-import { LocationCity } from './prayerTimes';
+import { LocationCity, getDefaultCalculationMethodForCountry } from './prayerTimes';
 import { findNearestCityOffline, NearestCityResult } from './geoNamesService';
 
 export interface SavedLocationChoice {
@@ -117,7 +117,7 @@ export function saveGpsLocationLocally(
   };
 
   try {
-    localStorage.setItem(LOCATION_CHOICE_KEY, JSON.stringify(choice));
+    localStorage.setItem(LOCATION_CHOICE_KEY, JSON.stringify(choice)); if (choice.countryCode && localStorage.getItem('rwr_calc_method_manual_v1') !== '1') localStorage.setItem('rwr_calc_method_v1', getDefaultCalculationMethodForCountry(choice.countryCode)); if (choice.countryCode && localStorage.getItem('rwr_calc_method_manual_v1') !== '1') localStorage.setItem('rwr_calc_method_v1', getDefaultCalculationMethodForCountry(choice.countryCode));
     localStorage.setItem(PRAYER_CITY_KEY, JSON.stringify(cityPayload));
   } catch {
     // ignore storage quota errors
@@ -199,7 +199,7 @@ export function saveManualGlobalLocationLocally(input: {
   };
 
   try {
-    localStorage.setItem(LOCATION_CHOICE_KEY, JSON.stringify(choice));
+    localStorage.setItem(LOCATION_CHOICE_KEY, JSON.stringify(choice)); if (choice.countryCode && localStorage.getItem('rwr_calc_method_manual_v1') !== '1') localStorage.setItem('rwr_calc_method_v1', getDefaultCalculationMethodForCountry(choice.countryCode)); if (choice.countryCode && localStorage.getItem('rwr_calc_method_manual_v1') !== '1') localStorage.setItem('rwr_calc_method_v1', getDefaultCalculationMethodForCountry(choice.countryCode)); if (choice.countryCode && localStorage.getItem('rwr_calc_method_manual_v1') !== '1') localStorage.setItem('rwr_calc_method_v1', getDefaultCalculationMethodForCountry(choice.countryCode));
     localStorage.setItem(PRAYER_CITY_KEY, JSON.stringify(cityPayload));
     localStorage.setItem(
       QIBLA_SELECTION_KEY,

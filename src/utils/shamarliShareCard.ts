@@ -181,6 +181,42 @@ function drawRoundedRect(
  * توليد بطاقة الآية العمودية الفاخرة (شوكولاتة داكنة + إطار ذهبي + خط الشمرلي + Sahih International + موجة صوتية متزامنة)
  * بالمقاسات الدقيقة: 1080×1920 أو 2160×3840 (4K رأسي).
  */
+export interface ShamarliVideoSegment { image: Blob; audioUrls: string[]; }
+export async function recordShamarliVideoFile(segments: ShamarliVideoSegment[], fileName: string): Promise<File> {
+  if (!segments.length) throw new Error('لا توجد مقاطع للفيديو');
+  const canvas = document.createElement('canvas'); canvas.width = 1080; canvas.height = 1920;
+  const ctx = canvas.getContext('2d'); if (!ctx) throw new Error('تعذر إنشاء لوحة الفيديو');
+  const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+  const audioCtx = new AudioCtx(); const dest = audioCtx.createMediaStreamDestination();
+  const videoStream = (canvas as any).captureStream(30) as MediaStream;
+  const stream = new MediaStream([...videoStream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
+  const mimeType = ['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find((m) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m)) || '';
+  const recorder = new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 8000000, audioBitsPerSecond: 192000 } : undefined);
+  const chunks: BlobPart[] = []; recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+  const stopped = new Promise<void>((resolve) => { recorder.onstop = () => resolve(); });
+  const draw = async (blob: Blob) => { const bmp = await createImageBitmap(blob); ctx.fillStyle = '#2B1A12'; ctx.fillRect(0,0,1080,1920); const scale = Math.max(1080 / bmp.width, 1920 / bmp.height); const w = bmp.width * scale; const h = bmp.height * scale; ctx.drawImage(bmp, (1080 - w) / 2, (1920 - h) / 2, w, h); ctx.fillStyle = 'rgba(43,26,18,0.82)'; ctx.fillRect(0, 1780, 1080, 140); ctx.fillStyle = '#F7EEDB'; ctx.font = '700 44px sans-serif'; ctx.textAlign = 'center'; ctx.direction = 'rtl'; ctx.fillText('بواسطة تطبيق روح وريحان', 540, 1870); bmp.close(); };
+  await draw(segments[0].image); recorder.start(250);
+  try {
+    for (const segment of segments) {
+      await draw(segment.image);
+      let played = false;
+      for (const url of segment.audioUrls) {
+        try {
+          const res = await fetch(url); if (!res.ok) continue;
+          const buf = await audioCtx.decodeAudioData(await res.arrayBuffer());
+          const src = audioCtx.createBufferSource(); src.buffer = buf; src.connect(dest);
+          const timer = window.setInterval(() => { void draw(segment.image); }, 500);
+          await new Promise<void>((resolve) => { src.onended = () => resolve(); src.start(); });
+          window.clearInterval(timer); played = true; break;
+        } catch {}
+      }
+      if (!played) await new Promise((r) => setTimeout(r, 3000));
+    }
+  } finally { recorder.stop(); await stopped; await audioCtx.close().catch(() => undefined); }
+  const type = recorder.mimeType || mimeType || 'video/webm';
+  const ext = type.includes('mp4') ? 'mp4' : 'webm';
+  return new File(chunks, fileName.replace(/\.(mp4|webm)$/i, '') + '.' + ext, { type });
+}
 export async function renderShamarliCardBlob(
   options: ShamarliCardRenderOptions
 ): Promise<Blob> {

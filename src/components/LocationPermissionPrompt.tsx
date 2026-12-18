@@ -68,16 +68,19 @@ export const LocationPermissionPrompt: React.FC<LocationPermissionPromptProps> =
     setIsLoadingGps(false);
 
     if (res.ok) {
+      try { localStorage.setItem('rwr_location_permission_v1', 'granted'); } catch {}
       const saved = saveGpsLocationLocally(res.lat, res.lng, res.accuracyMeters);
       onLocationResolved(saved);
       return;
     }
 
+    try { localStorage.setItem('rwr_location_permission_v1', 'denied'); } catch {}
     setErrorGuidance(getLocationErrorGuidance(res.reason));
     setStep('error');
   };
 
   const handleDeclineToManual = () => {
+    try { localStorage.setItem('rwr_location_permission_v1', 'declined_manual'); } catch {}
     setErrorGuidance(null);
     setStep('manual');
   };

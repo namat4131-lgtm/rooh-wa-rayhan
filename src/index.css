@@ -1,5 +1,8 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+:root{--rwr-safe-top:env(safe-area-inset-top,0px);--rwr-safe-bottom:env(safe-area-inset-bottom,0px);--rwr-safe-left:env(safe-area-inset-left,0px);--rwr-safe-right:env(safe-area-inset-right,0px);}
+html,body{background:#E9F1E2;}
+body{padding-top:var(--rwr-safe-top);padding-bottom:var(--rwr-safe-bottom);padding-left:var(--rwr-safe-left);padding-right:var(--rwr-safe-right);box-sizing:border-box;}
 
 /* ===================================================================== */
 /* نظام السمات الخمس الهادئة (وردي، أزرق، أخضر، بنفسجي، ذهبي)            */

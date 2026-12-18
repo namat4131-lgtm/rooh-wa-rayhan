@@ -155,7 +155,7 @@ export const GlobalLocationPicker: React.FC<GlobalLocationPickerProps> = ({
     if (!countryDetail || !selectedState) return [];
     const base = getEnrichedCitiesForState(countryDetail.iso2, selectedState);
     if (geoNamesCities.length === 0) return base;
-    return base.map((city) => {
+    const mergedBase = base.map((city) => {
       // مطابقة جغرافية قريبة (أقل من ~12 كم) مع GeoNames cities5000 لجلب الاسم العربي الرسمي وIANA timezone وadmin2
       const gnMatch = geoNamesCities.find(
         (gn) => Math.abs(gn.lat - city.lat) < 0.11 && Math.abs(gn.lng - city.lng) < 0.11
@@ -168,7 +168,7 @@ export const GlobalLocationPicker: React.FC<GlobalLocationPickerProps> = ({
         admin2Name: gnMatch.admin2Name || city.admin2Name,
       };
     });
-  }, [countryDetail, selectedState, geoNamesCities]);
+  const seen = new Set(mergedBase.map((c) => `${c.nameEn.toLowerCase()}|${c.lat.toFixed(2)}|${c.lng.toFixed(2)}`)); const geoAll = geoNamesCities.filter((gn) => !seen.has(`${gn.nameEn.toLowerCase()}|${gn.lat.toFixed(2)}|${gn.lng.toFixed(2)}`)).map((gn) => ({ nameEn: gn.nameEn, nameAr: gn.nameAr || gn.nameEn, lat: gn.lat, lng: gn.lng, timezone: gn.timezone, admin2Name: gn.admin2Name })); return [...mergedBase, ...geoAll]; }, [countryDetail, selectedState, geoNamesCities]);
 
   const filteredCities = useMemo(() => {
     const q = normalizeLocationSearch(citySearch);

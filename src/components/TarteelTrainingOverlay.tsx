@@ -370,6 +370,7 @@ export const TarteelTrainingOverlay: React.FC<TarteelTrainingOverlayProps> = ({
     rec.maxAlternatives = 1;
 
     rec.onstart = () => {
+      try { localStorage.setItem('rwr_mic_permission_v1', 'granted'); } catch {}
       setIsListening(true);
       setMicStatusMessage('');
     };

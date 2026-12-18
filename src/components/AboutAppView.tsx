@@ -87,7 +87,7 @@ export const AboutAppView: React.FC<AboutAppViewProps> = ({ onBack }) => {
         </div>
       </section>
 
-      {/* قسم المصادر والتراخيص الموحد (النص الحرفي الكامل) */}
+      <section aria-label="نسبة بيانات المدن" className="rounded-[28px] border p-6 text-sm leading-8" style={{ backgroundColor: 'var(--theme-surface)', borderColor: 'var(--theme-border)', color: 'var(--theme-text)' }}><p>بيانات المدن والأسماء العربية مأخوذة من قاعدة <LinkText href="https://www.geonames.org/">GeoNames</LinkText> (cities5000)، وهي مرخصة بموجب <LinkText href="https://creativecommons.org/licenses/by/4.0/">Creative Commons Attribution 4.0 International (CC BY 4.0)</LinkText>.</p></section>{/* قسم المصادر والتراخيص الموحد (النص الحرفي الكامل) */}
       <section
         aria-label="المصادر والتراخيص"
         className="rounded-[26px] border p-5 sm:p-6 space-y-4 shadow-[0_8px_24px_-16px_rgba(20,30,22,0.12)]"

@@ -79,6 +79,8 @@ export const HadithBookView: React.FC<HadithBookViewProps> = ({
   const [copiedNum, setCopiedNum] = useState<number | null>(null);
 
   const highlightedCardRef = useRef<HTMLElement | null>(null);
+  const activeBookIdRef = useRef<HadithBookId>(bookId);
+  activeBookIdRef.current = bookId;
 
   const activeSpec = useMemo(() => getBookSpec(bookId), [bookId]);
 
@@ -150,18 +152,23 @@ export const HadithBookView: React.FC<HadithBookViewProps> = ({
 
   const handleConfirmDownload = async () => {
     if (isDownloading) return;
+    const requestedBookId = bookId;
     setIsDownloading(true);
     setErrorMsg(null);
     setDownloadProgress({ percent: 5, stage: `جاري بدء تنزيل ${activeSpec.titleAr}...` });
 
     try {
-      const downloaded = await downloadLicensedHadithBook(bookId, (prog) => {
-        setDownloadProgress(prog);
+      const downloaded = await downloadLicensedHadithBook(requestedBookId, (prog) => {
+        if (activeBookIdRef.current === requestedBookId) {
+          setDownloadProgress(prog);
+        }
       });
+      if (activeBookIdRef.current !== requestedBookId) return;
       setBundle(downloaded);
       setDownloadProgress(null);
       setCurrentPage(1);
     } catch (err) {
+      if (activeBookIdRef.current !== requestedBookId) return;
       const message =
         err instanceof Error && err.message
           ? err.message
@@ -169,7 +176,9 @@ export const HadithBookView: React.FC<HadithBookViewProps> = ({
       setErrorMsg(message);
       setDownloadProgress(null);
     } finally {
-      setIsDownloading(false);
+      if (activeBookIdRef.current === requestedBookId) {
+        setIsDownloading(false);
+      }
     }
   };
 

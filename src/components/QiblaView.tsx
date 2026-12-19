@@ -18,7 +18,8 @@ import {
   getSavedLocationChoice,
   hasUserDecidedLocation,
   requestLocalBrowserGeolocation,
-  saveGpsLocationLocally,
+  resolveAndSaveGpsLocation,
+  saveManualGlobalLocationLocally,
   saveManualArabLocationLocally,
 } from '../utils/locationManager';
 import { LocationPermissionPrompt } from './LocationPermissionPrompt';
@@ -251,10 +252,9 @@ export const QiblaView: React.FC<QiblaViewProps> = ({ onBack, onCitySynced }) =>
     setSyncedMessage(false);
 
     const res = await requestLocalBrowserGeolocation();
-    setGpsLoading(false);
-
     if (res.ok) {
-      const saved = saveGpsLocationLocally(res.lat, res.lng, res.accuracyMeters);
+      const saved = await resolveAndSaveGpsLocation(res.lat, res.lng, res.accuracyMeters);
+      setGpsLoading(false);
       setGlobalManualLocation(null);
       setGpsLocation({
         lat: saved.lat,
@@ -265,29 +265,27 @@ export const QiblaView: React.FC<QiblaViewProps> = ({ onBack, onCitySynced }) =>
       return;
     }
 
+    setGpsLoading(false);
     setGpsGuidance(getLocationErrorGuidance(res.reason));
   };
 
-  const handleSyncToPrayerTimes = () => {
+  const handleSyncToPrayerTimes = async () => {
     try {
-      const cityPayload = gpsLocation
-        ? {
-            id: 'gps-custom',
-            name: 'موقعي الحالي',
-            country: 'تحديد تلقائي',
-            region: 'GPS',
-            lat: gpsLocation.lat,
-            lng: gpsLocation.lng,
-          }
-        : {
-            id: selectedCity.id,
-            name: selectedCity.name,
-            country: selectedCountry.name,
-            region: selectedGovernorate.name,
-            lat: selectedCity.lat,
-            lng: selectedCity.lng,
-          };
-      localStorage.setItem('rwr_selected_city_v2', JSON.stringify(cityPayload));
+      if (gpsLocation) {
+        await resolveAndSaveGpsLocation(gpsLocation.lat, gpsLocation.lng);
+      } else {
+        saveManualGlobalLocationLocally({
+          countryCode: selectedCountry.id.toUpperCase(),
+          countryName: selectedCountry.name,
+          stateId: selectedGovernorate.id,
+          stateName: selectedGovernorate.name,
+          cityId: selectedCity.id,
+          cityName: selectedCity.name,
+          lat: selectedCity.lat,
+          lng: selectedCity.lng,
+          source: 'manual',
+        });
+      }
       setSyncedMessage(true);
       onCitySynced?.();
       setTimeout(() => setSyncedMessage(false), 3000);
@@ -295,6 +293,8 @@ export const QiblaView: React.FC<QiblaViewProps> = ({ onBack, onCitySynced }) =>
       // ignore storage errors
     }
   };
+
+
 
   const handleDeviceOrientation = useCallback((event: DeviceOrientationEvent) => {
     const webkitHeading = (event as DeviceOrientationEvent & { webkitCompassHeading?: number })

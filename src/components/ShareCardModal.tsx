@@ -9,6 +9,11 @@ import {
   formatSharePlainText,
   renderShareCardBlob,
 } from '../utils/shareCardGenerator';
+import {
+  buildSafeMediaFileName,
+  downloadBlobToDevice,
+  shareFileNatively,
+} from '../utils/mediaDownload';
 
 const CARD_THEME_STORAGE_KEY = 'rwr_share_card_theme_v1';
 
@@ -27,12 +32,14 @@ export const ShareCardModal: React.FC = () => {
   const [selectedTheme, setSelectedTheme] = useState<ShareCardThemeId>(() => readSavedTheme());
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [cardBlob, setCardBlob] = useState<Blob | null>(null);
+  const [cardFile, setCardFile] = useState<File | null>(null);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const closeModal = useCallback(() => {
     setPayload(null);
     setCardBlob(null);
+    setCardFile(null);
     setFeedback(null);
   }, []);
 
@@ -82,9 +89,11 @@ export const ShareCardModal: React.FC = () => {
     };
   }, [payload, selectedTheme]);
 
-  // توليد معاينة البطاقة المصممة فور الفتح أو تغيير السمة
+  // توليد معاينة البطاقة المصممة وتجهيز File مسبقاً فور الفتح أو تغيير السمة للحفاظ على تفعيل المستخدم
   useEffect(() => {
     if (!effectivePayload) {
+      setCardBlob(null);
+      setCardFile(null);
       setPreviewUrl((prev) => {
         if (prev) URL.revokeObjectURL(prev);
         return null;
@@ -100,11 +109,18 @@ export const ShareCardModal: React.FC = () => {
         if (cancelled) return;
         setCardBlob(blob);
         if (blob) {
+          const safeFileName = buildSafeMediaFileName(
+            effectivePayload.fileName || 'rooh-wa-rayhan-card',
+            'png'
+          );
+          setCardFile(new File([blob], safeFileName, { type: 'image/png' }));
           const url = URL.createObjectURL(blob);
           setPreviewUrl((prev) => {
             if (prev) URL.revokeObjectURL(prev);
             return url;
           });
+        } else {
+          setCardFile(null);
         }
       })
       .finally(() => {
@@ -120,16 +136,16 @@ export const ShareCardModal: React.FC = () => {
     setFeedback(msg);
     setTimeout(() => {
       setFeedback((curr) => (curr === msg ? null : curr));
-    }, 2600);
+    }, 3200);
   };
 
   const triggerDownload = (blob: Blob, baseName: string) => {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${baseName}.png`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    const fileName = buildSafeMediaFileName(baseName, 'png');
+    const res = downloadBlobToDevice(blob, fileName);
+    if (!res.ok) {
+      showStatus(res.error || 'تعذّر حفظ البطاقة.');
+    }
+    return res.ok;
   };
 
   if (!effectivePayload) return null;
@@ -146,35 +162,29 @@ export const ShareCardModal: React.FC = () => {
   };
 
   const handleShareAsImage = async () => {
-    const blob = cardBlob || (await renderShareCardBlob(effectivePayload));
-    if (!blob) {
-      showStatus('تعذّر تجهيز صورة البطاقة.');
+    let fileToShare = cardFile;
+    if (!fileToShare) {
+      const rendered = await renderShareCardBlob(effectivePayload);
+      if (!rendered) {
+        showStatus('تعذّر تجهيز صورة البطاقة.');
+        return;
+      }
+      const fileName = buildSafeMediaFileName(safeBaseName, 'png');
+      fileToShare = new File([rendered], fileName, { type: 'image/png' });
+      setCardBlob(rendered);
+      setCardFile(fileToShare);
+    }
+
+    const shareRes = await shareFileNatively(fileToShare);
+    if (shareRes === 'shared' || shareRes === 'aborted') {
       return;
     }
 
-    const file = new File([blob], `${safeBaseName}.png`, { type: 'image/png' });
-    const shareText = formatSharePlainText(effectivePayload);
-
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
-          await navigator.share({
-            title: effectivePayload.title || effectivePayload.categoryLabel || 'تطبيق روح وريحان',
-            text: shareText,
-            files: [file],
-          });
-          return;
-        }
-      } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') {
-          return;
-        }
-      }
+    if (shareRes === 'unsupported') {
+      showStatus('مشاركة الصور مباشرة غير مدعومة في هذا المتصفح — اضغط «حفظ الصورة» لتنزيلها ومشاركتها.');
+    } else {
+      showStatus('تعذّر فتح قائمة المشاركة حالياً — اضغط «حفظ الصورة» لتنزيلها ومشاركتها.');
     }
-
-    // في حال عدم دعم المتصفح لمشاركة الملفات، نحفظ البطاقة تلقائياً لإرسالها
-    triggerDownload(blob, safeBaseName);
-    showStatus('تم حفظ البطاقة المصممة على جهازك لتشاركها بسهولة.');
   };
 
   const handleShareAsText = async () => {
@@ -210,8 +220,9 @@ export const ShareCardModal: React.FC = () => {
   const handleDownloadOnly = async () => {
     const blob = cardBlob || (await renderShareCardBlob(effectivePayload));
     if (!blob) return;
-    triggerDownload(blob, safeBaseName);
-    showStatus('تم حفظ البطاقة على جهازك.');
+    if (triggerDownload(blob, safeBaseName)) {
+      showStatus('تم إرسال البطاقة إلى مجلد التنزيلات (Downloads).');
+    }
   };
 
   return (

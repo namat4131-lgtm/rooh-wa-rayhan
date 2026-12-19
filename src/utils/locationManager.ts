@@ -1,9 +1,17 @@
 import { ARAB_COUNTRIES } from '../data/arabLocations';
-import { LocationCity, getDefaultCalculationMethodForCountry } from './prayerTimes';
+import {
+  AsrMethodId,
+  CalculationMethodId,
+  LocationCity,
+  POPULAR_CITIES,
+  getDefaultCalculationMethodForCountry,
+} from './prayerTimes';
 import { findNearestCityOffline, NearestCityResult } from './geoNamesService';
+import { resolveTimezoneForCoords } from './timezoneResolver';
 
 export interface SavedLocationChoice {
   mode: 'gps' | 'manual';
+  source?: 'gps' | 'search' | 'manual';
   lat: number;
   lng: number;
   label: string;
@@ -35,6 +43,82 @@ export interface LocationErrorGuidance {
 const LOCATION_CHOICE_KEY = 'rwr_location_choice_v1';
 const QIBLA_SELECTION_KEY = 'rwr_qibla_location_v1';
 const PRAYER_CITY_KEY = 'rwr_selected_city_v2';
+const CALC_METHOD_KEY = 'rwr_calc_method_v1';
+const CALC_METHOD_MANUAL_KEY = 'rwr_calc_method_manual_v1';
+const ASR_METHOD_KEY = 'rwr_asr_method_v1';
+
+const VALID_METHOD_IDS = new Set<CalculationMethodId>([
+  'umm_al_qura',
+  'egyptian',
+  'jordan_awqaf',
+  'mwl',
+  'isna',
+  'karachi',
+  'dubai',
+  'kuwait',
+  'qatar',
+  'singapore',
+  'turkey',
+  'tehran',
+]);
+
+function dispatchLocationChanged(choice?: SavedLocationChoice | null): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent('rwr-location-changed', { detail: choice || null }));
+}
+
+export function isCalculationMethodManual(): boolean {
+  try {
+    return localStorage.getItem(CALC_METHOD_MANUAL_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function getSavedCalculationMethod(countryCode?: string): CalculationMethodId {
+  try {
+    const manual = localStorage.getItem(CALC_METHOD_MANUAL_KEY) === '1';
+    const raw = localStorage.getItem(CALC_METHOD_KEY) as CalculationMethodId | null;
+    if (manual && raw && VALID_METHOD_IDS.has(raw)) return raw;
+    if (countryCode) return getDefaultCalculationMethodForCountry(countryCode);
+    if (raw && VALID_METHOD_IDS.has(raw)) return raw;
+  } catch {
+    // ignore
+  }
+  return getDefaultCalculationMethodForCountry(countryCode);
+}
+
+export function setManualCalculationMethod(methodId: CalculationMethodId): void {
+  try {
+    localStorage.setItem(CALC_METHOD_KEY, methodId);
+    localStorage.setItem(CALC_METHOD_MANUAL_KEY, '1');
+  } catch {
+    // ignore
+  }
+  dispatchLocationChanged(getSavedLocationChoice());
+}
+
+export function resetCalculationMethodToAuto(countryCode?: string): CalculationMethodId {
+  const cc = countryCode || getSavedLocationChoice()?.countryCode;
+  const autoMethod = getDefaultCalculationMethodForCountry(cc);
+  try {
+    localStorage.removeItem(CALC_METHOD_MANUAL_KEY);
+    localStorage.setItem(CALC_METHOD_KEY, autoMethod);
+  } catch {
+    // ignore
+  }
+  dispatchLocationChanged(getSavedLocationChoice());
+  return autoMethod;
+}
+
+export function saveAsrMethod(asr: AsrMethodId): void {
+  try {
+    localStorage.setItem(ASR_METHOD_KEY, asr);
+  } catch {
+    // ignore
+  }
+  dispatchLocationChanged(getSavedLocationChoice());
+}
 
 export function getSavedLocationChoice(): SavedLocationChoice | null {
   try {
@@ -49,7 +133,9 @@ export function getSavedLocationChoice(): SavedLocationChoice | null {
       Number.isFinite(parsed.lat) &&
       Number.isFinite(parsed.lng)
     ) {
-      return parsed as SavedLocationChoice;
+      const tz =
+        parsed.timezone || resolveTimezoneForCoords(parsed.countryCode, parsed.lat, parsed.lng);
+      return { ...(parsed as SavedLocationChoice), timezone: tz };
     }
   } catch {
     // ignore invalid storage
@@ -57,13 +143,99 @@ export function getSavedLocationChoice(): SavedLocationChoice | null {
   return null;
 }
 
+export function getSavedPrayerSettings(): {
+  city: LocationCity;
+  choice: SavedLocationChoice | null;
+  methodId: CalculationMethodId;
+  isMethodManual: boolean;
+  asrMethodId: AsrMethodId;
+} {
+  let city: LocationCity = POPULAR_CITIES[0];
+  const choice = getSavedLocationChoice();
+  let asrMethodId: AsrMethodId = 'standard';
+
+  try {
+    const savedCity = localStorage.getItem(PRAYER_CITY_KEY);
+    if (savedCity) {
+      const parsed = JSON.parse(savedCity) as Partial<LocationCity>;
+      if (
+        parsed &&
+        typeof parsed.lat === 'number' &&
+        typeof parsed.lng === 'number' &&
+        Number.isFinite(parsed.lat) &&
+        Number.isFinite(parsed.lng)
+      ) {
+        const cc = parsed.countryCode || choice?.countryCode;
+        const tz =
+          parsed.timezone ||
+          choice?.timezone ||
+          resolveTimezoneForCoords(cc, parsed.lat, parsed.lng);
+        city = {
+          id: parsed.id || choice?.cityId || 'saved-city',
+          name: parsed.name || choice?.cityName || POPULAR_CITIES[0].name,
+          country: parsed.country || choice?.countryName || '',
+          region: parsed.region || choice?.governorateName || '',
+          lat: parsed.lat,
+          lng: parsed.lng,
+          countryCode: cc,
+          timezone: tz,
+        };
+      }
+    } else if (choice) {
+      city = {
+        id: choice.cityId || 'saved-city',
+        name: choice.cityName || 'موقعي الحالي',
+        country: choice.countryName || '',
+        region: choice.governorateName || '',
+        lat: choice.lat,
+        lng: choice.lng,
+        countryCode: choice.countryCode,
+        timezone:
+          choice.timezone || resolveTimezoneForCoords(choice.countryCode, choice.lat, choice.lng),
+      };
+    }
+
+    const savedAsr = localStorage.getItem(ASR_METHOD_KEY) as AsrMethodId | null;
+    if (savedAsr === 'hanafi' || savedAsr === 'standard') {
+      asrMethodId = savedAsr;
+    }
+  } catch {
+    // Fallback to Makkah defaults
+  }
+
+  const isMethodManual = isCalculationMethodManual();
+  const methodId = getSavedCalculationMethod(city.countryCode);
+
+  return { city, choice, methodId, isMethodManual, asrMethodId };
+}
+
 export function hasUserDecidedLocation(): boolean {
   return getSavedLocationChoice() !== null;
 }
 
+function persistLocationAndAutoMethod(
+  choice: SavedLocationChoice,
+  cityPayload: LocationCity,
+  extraQibla?: { countryId?: string; governorateId?: string; cityId?: string }
+): void {
+  try {
+    localStorage.setItem(LOCATION_CHOICE_KEY, JSON.stringify(choice));
+    localStorage.setItem(PRAYER_CITY_KEY, JSON.stringify(cityPayload));
+    if (choice.countryCode && !isCalculationMethodManual()) {
+      localStorage.setItem(CALC_METHOD_KEY, getDefaultCalculationMethodForCountry(choice.countryCode));
+    }
+    if (extraQibla) {
+      localStorage.setItem(QIBLA_SELECTION_KEY, JSON.stringify(extraQibla));
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+  dispatchLocationChanged(choice);
+}
+
 /**
  * حفظ موقع الجهاز محلياً فقط لحساب القبلة ومواقيت الصلاة — لا يُرسل لأي جهة خارجية
- * مع ربطه بأقرب مدينة من GeoNames cities5000 (إن توفرت) ومنطقتها الزمنية IANA
+ * مع ربطه بأقرب مدينة محلياً ومنطقتها الزمنية IANA
  */
 export function saveGpsLocationLocally(
   lat: number,
@@ -75,6 +247,12 @@ export function saveGpsLocationLocally(
     typeof accuracyMeters === 'number' && Number.isFinite(accuracyMeters)
       ? `دقة ~${Math.round(accuracyMeters)} م`
       : '';
+
+  const tz =
+    nearestCity?.timezone ||
+    (nearestCity?.countryCode
+      ? resolveTimezoneForCoords(nearestCity.countryCode, lat, lng)
+      : undefined);
 
   let label = accuracyPart ? `موقعي الحالي (${accuracyPart})` : 'موقعي الحالي (GPS)';
   if (nearestCity) {
@@ -90,6 +268,7 @@ export function saveGpsLocationLocally(
 
   const choice: SavedLocationChoice = {
     mode: 'gps',
+    source: 'gps',
     lat,
     lng,
     label,
@@ -98,7 +277,7 @@ export function saveGpsLocationLocally(
     governorateName: nearestCity?.admin1Name || undefined,
     countyName: nearestCity?.admin2Name || undefined,
     cityName: nearestCity?.displayName || undefined,
-    timezone: nearestCity?.timezone || undefined,
+    timezone: tz,
     nearestCityName: nearestCity?.displayName || undefined,
     nearestCityDistanceKm: nearestCity?.distanceKm,
     accuracyMeters,
@@ -107,27 +286,21 @@ export function saveGpsLocationLocally(
 
   const cityPayload: LocationCity = {
     id: 'gps-local',
-    name: nearestCity?.displayName || 'موقعي الحالي',
+    name: nearestCity?.displayName || `موقع GPS (${lat.toFixed(3)}, ${lng.toFixed(3)})`,
     country: nearestCity?.countryNameAr || 'تحديد محلي (GPS)',
     region: nearestCity?.admin2Name || nearestCity?.admin1Name || 'GPS',
     lat,
     lng,
     countryCode: nearestCity?.countryCode || undefined,
-    timezone: nearestCity?.timezone || undefined,
+    timezone: tz,
   };
 
-  try {
-    localStorage.setItem(LOCATION_CHOICE_KEY, JSON.stringify(choice)); if (choice.countryCode && localStorage.getItem('rwr_calc_method_manual_v1') !== '1') localStorage.setItem('rwr_calc_method_v1', getDefaultCalculationMethodForCountry(choice.countryCode)); if (choice.countryCode && localStorage.getItem('rwr_calc_method_manual_v1') !== '1') localStorage.setItem('rwr_calc_method_v1', getDefaultCalculationMethodForCountry(choice.countryCode));
-    localStorage.setItem(PRAYER_CITY_KEY, JSON.stringify(cityPayload));
-  } catch {
-    // ignore storage quota errors
-  }
-
+  persistLocationAndAutoMethod(choice, cityPayload);
   return choice;
 }
 
 /**
- * البحث محلياً عن أقرب مدينة (GeoNames cities5000 + Haversine) ثم حفظ نتيجة GPS
+ * البحث محلياً عن أقرب مدينة (Haversine من البيانات المحلية المضمنة) ثم حفظ نتيجة GPS
  */
 export async function resolveAndSaveGpsLocation(
   lat: number,
@@ -144,8 +317,7 @@ export async function resolveAndSaveGpsLocation(
 }
 
 /**
- * حفظ اختيار موقع عالمي يدوي (دولة ← ولاية/محافظة ← منطقة/مقاطعة/قضاء ← مدينة)
- * محلياً لمواقيت الصلاة والقبلة مع المنطقة الزمنية IANA
+ * حفظ اختيار موقع عالمي يدوي أو من البحث المباشر محلياً لمواقيت الصلاة والقبلة مع المنطقة الزمنية IANA
  */
 export function saveManualGlobalLocationLocally(input: {
   countryCode: string;
@@ -159,7 +331,11 @@ export function saveManualGlobalLocationLocally(input: {
   lat: number;
   lng: number;
   timezone?: string;
+  source?: 'search' | 'manual';
 }): SavedLocationChoice {
+  const cc = input.countryCode.toUpperCase();
+  const resolvedTz = input.timezone || resolveTimezoneForCoords(cc, input.lat, input.lng);
+
   const parts = [input.cityName];
   if (input.countyName && input.countyName !== input.cityName) {
     parts.push(input.countyName);
@@ -171,19 +347,20 @@ export function saveManualGlobalLocationLocally(input: {
 
   const choice: SavedLocationChoice = {
     mode: 'manual',
+    source: input.source || 'manual',
     lat: input.lat,
     lng: input.lng,
     label,
-    countryCode: input.countryCode,
-    countryId: input.countryCode.toLowerCase(),
+    countryCode: cc,
+    countryId: cc.toLowerCase(),
     governorateId: input.stateId,
     countyId: input.countyId,
-    cityId: input.cityId || `${input.countryCode}-${input.cityName}`,
+    cityId: input.cityId || `${cc}-${input.cityName}`,
     countryName: input.countryName,
     governorateName: input.stateName,
     countyName: input.countyName,
     cityName: input.cityName,
-    timezone: input.timezone,
+    timezone: resolvedTz,
     updatedAt: new Date().toISOString(),
   };
 
@@ -194,24 +371,15 @@ export function saveManualGlobalLocationLocally(input: {
     region: input.countyName || input.stateName || input.countryName,
     lat: input.lat,
     lng: input.lng,
-    countryCode: input.countryCode,
-    timezone: input.timezone,
+    countryCode: cc,
+    timezone: resolvedTz,
   };
 
-  try {
-    localStorage.setItem(LOCATION_CHOICE_KEY, JSON.stringify(choice)); if (choice.countryCode && localStorage.getItem('rwr_calc_method_manual_v1') !== '1') localStorage.setItem('rwr_calc_method_v1', getDefaultCalculationMethodForCountry(choice.countryCode)); if (choice.countryCode && localStorage.getItem('rwr_calc_method_manual_v1') !== '1') localStorage.setItem('rwr_calc_method_v1', getDefaultCalculationMethodForCountry(choice.countryCode)); if (choice.countryCode && localStorage.getItem('rwr_calc_method_manual_v1') !== '1') localStorage.setItem('rwr_calc_method_v1', getDefaultCalculationMethodForCountry(choice.countryCode));
-    localStorage.setItem(PRAYER_CITY_KEY, JSON.stringify(cityPayload));
-    localStorage.setItem(
-      QIBLA_SELECTION_KEY,
-      JSON.stringify({
-        countryId: choice.countryId,
-        governorateId: choice.governorateId,
-        cityId: choice.cityId,
-      })
-    );
-  } catch {
-    // ignore storage errors
-  }
+  persistLocationAndAutoMethod(choice, cityPayload, {
+    countryId: choice.countryId,
+    governorateId: choice.governorateId,
+    cityId: choice.cityId,
+  });
 
   return choice;
 }
@@ -228,9 +396,10 @@ export function saveManualArabLocationLocally(
   const governorate =
     country.governorates.find((g) => g.id === governorateId) || country.governorates[0];
   const city = governorate.cities.find((ct) => ct.id === cityId) || governorate.cities[0];
+  const cc = country.id.toUpperCase();
 
   return saveManualGlobalLocationLocally({
-    countryCode: country.id.toUpperCase(),
+    countryCode: cc,
     countryName: country.name,
     stateId: governorate.id,
     stateName: governorate.name,
@@ -238,6 +407,8 @@ export function saveManualArabLocationLocally(
     cityName: city.name,
     lat: city.lat,
     lng: city.lng,
+    timezone: resolveTimezoneForCoords(cc, city.lat, city.lng),
+    source: 'manual',
   });
 }
 
@@ -326,11 +497,11 @@ export async function requestLocalBrowserGeolocation(): Promise<
     // ignore unsupported permissions query
   }
 
-  // المحاولة 1: Geolocation API بدقة عالية (GPS النظام) بمهلة 18 ثانية
+  // المحاولة 1: Geolocation API بدقة عالية (GPS النظام) بمهلة 12 ثانية
   try {
     const position = await getCurrentPositionOnce({
       enableHighAccuracy: true,
-      timeout: 18000,
+      timeout: 12000,
       maximumAge: 0,
     });
     return {
@@ -352,7 +523,7 @@ export async function requestLocalBrowserGeolocation(): Promise<
     try {
       const fallbackPos = await getCurrentPositionOnce({
         enableHighAccuracy: false,
-        timeout: 12000,
+        timeout: 8000,
         maximumAge: 30000,
       });
       return {

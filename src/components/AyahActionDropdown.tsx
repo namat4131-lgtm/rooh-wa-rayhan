@@ -78,15 +78,18 @@ export const AyahActionDropdown: React.FC<AyahActionDropdownProps> = ({
   const [copied, setCopied] = useState<boolean>(false);
   const [highlightedWord, setHighlightedWord] = useState(-1);
   useEffect(() => {
-    if (!isPlayingThisAyah) { setHighlightedWord(-1); return; }
+    if (!isPlayingThisAyah) {
+      setHighlightedWord((prev) => (prev === -1 ? prev : -1));
+      return;
+    }
     const words = (ayah.text || '').trim().split(/\s+/).filter(Boolean);
     if (!words.length) return;
     const startedAt = Date.now();
-    setHighlightedWord(0);
+    setHighlightedWord((prev) => (prev === 0 ? prev : 0));
     const timer = window.setInterval(() => {
       const idx = Math.min(words.length - 1, Math.floor((Date.now() - startedAt) / 650));
-      setHighlightedWord(idx);
-    }, 120);
+      setHighlightedWord((prev) => (prev === idx ? prev : idx));
+    }, 220);
     return () => window.clearInterval(timer);
   }, [isPlayingThisAyah, ayah.text, ayah.ayahNumber, ayah.surahNumber]);
   const [copiedTafsir, setCopiedTafsir] = useState<boolean>(false);

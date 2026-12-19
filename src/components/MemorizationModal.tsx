@@ -336,10 +336,31 @@ export const MemorizationModal: React.FC<MemorizationModalProps> = ({
 
   const stopPlayback = () => {
     if (audioRef.current) audioRef.current.pause();
-    if (pauseTimerRef.current) clearInterval(pauseTimerRef.current);
+    if (pauseTimerRef.current) {
+      clearInterval(pauseTimerRef.current);
+      pauseTimerRef.current = null;
+    }
     setIsPlaying(false);
     setIsPausing(false);
   };
+
+  useEffect(() => {
+    if (!isOpen) {
+      stopPlayback();
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (pauseTimerRef.current) {
+        clearInterval(pauseTimerRef.current);
+        pauseTimerRef.current = null;
+      }
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+    };
+  }, []);
 
   const resetSession = () => {
     stopPlayback();
@@ -354,11 +375,18 @@ export const MemorizationModal: React.FC<MemorizationModalProps> = ({
         setPauseCountdown(pauseDuration);
 
         let countdown = pauseDuration;
+        if (pauseTimerRef.current) {
+          clearInterval(pauseTimerRef.current);
+          pauseTimerRef.current = null;
+        }
         pauseTimerRef.current = setInterval(() => {
           countdown -= 1;
           setPauseCountdown(countdown);
           if (countdown <= 0) {
-            if (pauseTimerRef.current) clearInterval(pauseTimerRef.current);
+            if (pauseTimerRef.current) {
+              clearInterval(pauseTimerRef.current);
+              pauseTimerRef.current = null;
+            }
             setIsPausing(false);
             setCurrentIteration((prev) => prev + 1);
             if (audioRef.current) {

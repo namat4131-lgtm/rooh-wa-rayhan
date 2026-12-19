@@ -4,7 +4,9 @@ import {
   CheckCircle2,
   Clapperboard,
   Download,
+  Image as ImageIcon,
   Loader2,
+  Palette,
   Pause,
   Play,
   RotateCcw,
@@ -26,7 +28,26 @@ import {
   generateShamarliRangeVideo,
   probeAyahRangeAudioInfo,
 } from '../utils/ayahVideoGenerator';
+import {
+  SHAMARLI_VIDEO_THEMES,
+  ShamarliVideoThemeId,
+  getSavedShamarliVideoTheme,
+  getShamarliVideoThemeSpec,
+  renderShamarliCardBlob,
+  saveShamarliVideoTheme,
+} from '../utils/shamarliShareCard';
+import {
+  AyahTimingSegment,
+  fetchSurahAyahTimings,
+  findActiveAyahSegment,
+  hasReliableAyahTimings,
+} from '../utils/recitationTimingService';
 import { unifiedAudioEngine } from '../utils/unifiedAudioEngine';
+import {
+  buildSafeMediaFileName,
+  downloadBlobToDevice,
+  shareFileNatively,
+} from '../utils/mediaDownload';
 
 export interface ShamarliAudioCardAyah {
   number: number;
@@ -115,6 +136,25 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
   const [combinedTranslation, setCombinedTranslation] = useState<string | null>(null);
   const [isLoadingTranslation, setIsLoadingTranslation] = useState<boolean>(true);
 
+  // السمة الداكنة المعتمدة للبطاقة والفيديو (محفوظة في localStorage ومطبقة على المعاينة والصورة والفيديو معاً)
+  const [videoThemeId, setVideoThemeId] = useState<ShamarliVideoThemeId>(() =>
+    getSavedShamarliVideoTheme()
+  );
+  const themeSpec = useMemo(() => getShamarliVideoThemeSpec(videoThemeId), [videoThemeId]);
+
+  // توقيتات التلاوة الحقيقية لمزامنة الآيات داخل البطاقة (لا تخمين زمني)
+  const surahTimingsRef = useRef<AyahTimingSegment[] | null>(null);
+  const [hasCardTimings, setHasCardTimings] = useState<boolean>(false);
+  const [activeSyncAyahNum, setActiveSyncAyahNum] = useState<number | null>(null);
+
+  // تجهيز ملف الصورة المسبّق بالسمة الحالية للحفاظ على تفعيل المستخدم عند المشاركة
+  const [preparedCardImage, setPreparedCardImage] = useState<{
+    file: File;
+    blob: Blob;
+    fileName: string;
+  } | null>(null);
+  const [isPreparingCardImage, setIsPreparingCardImage] = useState<boolean>(false);
+
   // حالة مشغل المعاينة والمدة الحقيقية واسم القارئ الفعلي (لا تبقى 0:00)
   const [probedDuration, setProbedDuration] = useState<number>(0);
   const [probedReciterLabel, setProbedReciterLabel] = useState<string>(reciter.name);
@@ -174,6 +214,51 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
     setVideoError(null);
     setActionNotice(null);
   }, [surahNum, ayahNum, selectedEndAyah, reciter.id]);
+
+  // جلب توقيتات التلاوة الحقيقية للسورة من MP3Quran عند توفر خادم القارئ وتحديد أكثر من آية
+  useEffect(() => {
+    let cancelled = false;
+    surahTimingsRef.current = null;
+    setHasCardTimings(false);
+    setActiveSyncAyahNum(null);
+
+    if (selectedAyahCount <= 1 || !reciter.server) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    void fetchSurahAyahTimings(reciter.server, surahNum).then((timings) => {
+      if (cancelled) return;
+      if (hasReliableAyahTimings(timings)) {
+        surahTimingsRef.current = timings;
+        setHasCardTimings(true);
+      } else {
+        surahTimingsRef.current = null;
+        setHasCardTimings(false);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      surahTimingsRef.current = null;
+    };
+  }, [reciter.server, reciter.id, surahNum, selectedAyahCount]);
+
+  // تحديث سمة البطاقة والفيديو معاً وحفظها في localStorage
+  const handleSelectVideoTheme = (nextThemeId: ShamarliVideoThemeId) => {
+    if (nextThemeId === videoThemeId) return;
+    setVideoThemeId(nextThemeId);
+    saveShamarliVideoTheme(nextThemeId);
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    clearGeneratedVideo();
+    setVideoStep('idle');
+    setVideoError(null);
+    setActionNotice(null);
+  };
 
   // تحميل رموز/قصاصات الشمرلي وترجمة Sahih International لجميع الآيات في المدى المحدد
   useEffect(() => {
@@ -249,30 +334,65 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
     reciter.everyAyahFolder,
   ]);
 
-  // مزامنة الموجة الصوتية وشريط التقدم والوقت واسم القارئ الفعلي مع مشغل الصوت
+  // مزامنة الموجة الصوتية وشريط التقدم والوقت واسم القارئ الفعلي والآية النشطة مع مشغل الصوت
   useEffect(() => {
     let mounted = true;
+    const perAyahTrackRegex = /^mushaf-ayah-(\d+)-(\d+)-/;
+    const fullSurahTrackPrefix = `mushaf-surah-${surahNum}-`;
+
     const applySnapshot = () => {
       const snap = unifiedAudioEngine.getPlaybackSnapshot();
       const isMushafActive = snap.section === 'mushaf-ayah';
+      const isActiveOrPaused = isMushafActive && (snap.isPlaying || snap.isPaused) && !snap.isEnded;
+
       if (isMushafActive) {
         if (ayahTiming && ayahTiming.endSec > ayahTiming.startSec) {
           const segDur = ayahTiming.endSec - ayahTiming.startSec;
           const segCur = Math.max(0, Math.min(segDur, snap.currentTime - ayahTiming.startSec));
-          setCurrentTime(segCur);
-          setEngineDuration(segDur);
+          setCurrentTime((prev) => (Math.abs(prev - segCur) < 0.04 ? prev : segCur));
+          setEngineDuration((prev) => (Math.abs(prev - segDur) < 0.04 ? prev : segDur));
         } else {
-          setCurrentTime(snap.currentTime);
-          setEngineDuration(Number.isFinite(snap.duration) && snap.duration > 0 ? snap.duration : 0);
+          const durVal = Number.isFinite(snap.duration) && snap.duration > 0 ? snap.duration : 0;
+          setCurrentTime((prev) => (Math.abs(prev - snap.currentTime) < 0.04 ? prev : snap.currentTime));
+          setEngineDuration((prev) => (Math.abs(prev - durVal) < 0.04 ? prev : durVal));
         }
-        setEnginePlaying(snap.isPlaying);
-        setEngineReciterLabel(snap.reciterName || reciter.name);
+        setEnginePlaying((prev) => (prev === snap.isPlaying ? prev : snap.isPlaying));
+        const nextReciter = snap.reciterName || reciter.name;
+        setEngineReciterLabel((prev) => (prev === nextReciter ? prev : nextReciter));
+
+        // حساب الآية المتلوة حالياً بدقة دون أي تقدير زمني:
+        // 1) في تشغيل السورة الكاملة مع توقيتات حقيقية موثوقة: بحث ثنائي O(log n)
+        // 2) في تشغيل آية مفردة: رقم الآية الفعلي من معرّف المسار
+        // 3) عند غياب التوقيتات أو انتهاء التلاوة: null (لا تمييز زائف أبداً)
+        let nextSync: number | null = null;
+        if (selectedAyahCount > 1 && isActiveOrPaused) {
+          const trackId = snap.trackId || '';
+          const perAyahMatch = trackId.match(perAyahTrackRegex);
+          if (perAyahMatch) {
+            const trSurah = Number(perAyahMatch[1]);
+            const trAyah = Number(perAyahMatch[2]);
+            if (trSurah === surahNum && trAyah >= ayahNum && trAyah <= selectedEndAyah) {
+              nextSync = trAyah;
+            }
+          } else if (
+            trackId.startsWith(fullSurahTrackPrefix) &&
+            hasReliableAyahTimings(surahTimingsRef.current)
+          ) {
+            const seg = findActiveAyahSegment(surahTimingsRef.current, snap.currentTime);
+            if (seg && seg.ayah >= ayahNum && seg.ayah <= selectedEndAyah) {
+              nextSync = seg.ayah;
+            }
+          }
+        }
+        setActiveSyncAyahNum((prev) => (prev === nextSync ? prev : nextSync));
         return snap.isPlaying;
       }
-      setCurrentTime(0);
-      setEngineDuration(0);
-      setEnginePlaying(false);
-      setEngineReciterLabel(reciter.name);
+
+      setCurrentTime((prev) => (prev === 0 ? prev : 0));
+      setEngineDuration((prev) => (prev === 0 ? prev : 0));
+      setEnginePlaying((prev) => (prev === false ? prev : false));
+      setEngineReciterLabel((prev) => (prev === reciter.name ? prev : reciter.name));
+      setActiveSyncAyahNum((prev) => (prev === null ? prev : null));
       return false;
     };
 
@@ -293,7 +413,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
       if (active && rafRef.current === null) {
         rafRef.current = window.requestAnimationFrame(tick);
       }
-    }, 100);
+    }, 300);
 
     return () => {
       mounted = false;
@@ -303,7 +423,17 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
         rafRef.current = null;
       }
     };
-  }, [reciter.name, isPlaying, surahNum, ayahNum, ayahTiming?.startSec, ayahTiming?.endSec]);
+  }, [
+    reciter.name,
+    isPlaying,
+    surahNum,
+    ayahNum,
+    selectedEndAyah,
+    selectedAyahCount,
+    hasCardTimings,
+    ayahTiming?.startSec,
+    ayahTiming?.endSec,
+  ]);
 
   // المدة المعروضة في البطاقة: أثناء تسجيل الفيديو نعرض مدة الفيديو الفعلية، وإلا مدة المشغّل أو المدة الحقيقية المحسوبة مسبقاً
   const displayDuration = useMemo(() => {
@@ -390,18 +520,14 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
   };
 
   const triggerBlobDownload = (blob: Blob, filename: string) => {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.rel = 'noopener';
-    a.style.display = 'none';
-    document.body.appendChild(a);
-    a.click();
-    window.setTimeout(() => {
-      a.remove();
-      URL.revokeObjectURL(url);
-    }, 5000);
+    setActionNotice('جارٍ بدء تنزيل الفيديو...');
+    const res = downloadBlobToDevice(blob, filename);
+    if (res.ok) {
+      setActionNotice('تم إرسال الفيديو إلى مجلد التنزيلات (Downloads) في جهازك.');
+      onNotify('تم بدء تنزيل الفيديو إلى مجلد التنزيلات');
+    } else {
+      setActionNotice(res.error || 'تعذّر بدء تنزيل الفيديو.');
+    }
   };
 
   // الخطوة 2: بدء توليد/تسجيل الفيديو المسموع (صوت التلاوة يعمل مسموعاً عبر السماعات مع التسجيل)
@@ -443,6 +569,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
         reciter,
         reciterLabel: reciter.name,
         logoUrl: '/logo.png',
+        themeId: videoThemeId,
         signal: controller.signal,
         onProgress: (p) => {
           if (controller.signal.aborted) return;
@@ -506,36 +633,27 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
   const handleShareGeneratedVideo = async () => {
     if (!generatedVideo) return;
     setActionNotice(null);
-    const nav = navigator as Navigator & {
-      canShare?: (data: ShareData) => boolean;
-      share?: (data: ShareData) => Promise<void>;
-    };
 
-    if (nav.share && (!nav.canShare || nav.canShare({ files: [generatedVideo.file] }))) {
-      try {
-        await nav.share({
-          files: [generatedVideo.file],
-          title: `${surahDisplay} — ${rangeLabel}`,
-          text: `${surahDisplay} — ${rangeLabel}\nبواسطة روح وريحان`,
-        });
-        onNotify('تمت مشاركة الفيديو المسموع بنجاح');
-        return;
-      } catch (err) {
-        if (err instanceof Error && err.name === 'AbortError') {
-          return;
-        }
-      }
+    const shareRes = await shareFileNatively(generatedVideo.file);
+    if (shareRes === 'shared') {
+      onNotify('تمت مشاركة الفيديو المسموع بنجاح');
+      return;
+    }
+    if (shareRes === 'aborted') {
+      return;
     }
 
-    setActionNotice('مشاركة ملفات الفيديو مباشرة غير مدعومة في هذا المتصفح — اضغط «تنزيل» لحفظه ومشاركته.');
+    if (shareRes === 'unsupported') {
+      setActionNotice('مشاركة ملفات الفيديو مباشرة غير مدعومة في هذا المتصفح — اضغط «تنزيل» لحفظه في مجلد التنزيلات ومشاركته.');
+    } else {
+      setActionNotice('تعذّر فتح قائمة المشاركة حالياً — اضغط «تنزيل» لحفظ الفيديو في مجلد التنزيلات ومشاركته.');
+    }
   };
 
   // الخطوة 3 (ب): تنزيل الملف فقط عندما يضغط المستخدم «تنزيل» بنفسه
   const handleDownloadGeneratedVideo = () => {
     if (!generatedVideo) return;
     triggerBlobDownload(generatedVideo.blob, generatedVideo.fileName);
-    setActionNotice('تم تنزيل الفيديو على جهازك.');
-    onNotify('تم تنزيل الفيديو المسموع بنجاح');
   };
 
   // الخطوة 3 (ج): إعادة التوليد — تلغي النتيجة السابقة وتعيد الخطوة 2 من جديد
@@ -577,6 +695,15 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
     return 'clamp(0.95rem, 3.2vw, 1.25rem)';
   }, [selectedAyahCount]);
 
+  // الآية المضيئة فعلياً في المعاينة: أثناء تسجيل فيديو متعدد الآيات تتبع الآية المسجّلة، وإلا التوقيت الحقيقي للتلاوة
+  const displayedSyncAyahNum = useMemo(() => {
+    if (selectedAyahCount <= 1) return null;
+    if (videoStep === 'generating' && videoProgress.phase === 'recording') {
+      return videoProgress.currentAyah;
+    }
+    return activeSyncAyahNum;
+  }, [selectedAyahCount, videoStep, videoProgress.phase, videoProgress.currentAyah, activeSyncAyahNum]);
+
   const hasGlyphError =
     !isLoadingGlyphs &&
     glyphResults.length > 0 &&
@@ -592,6 +719,179 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
     glyphResults.length > 0 &&
     glyphResults.every((g) => g.status === 'crop');
 
+  // تجهيز ملف صورة البطاقة (PNG) بنفس السمة المختارة مسبقاً للحفاظ على user activation عند الضغط على «مشاركة البطاقة»
+  useEffect(() => {
+    if (isLoadingGlyphs || isLoadingTranslation || glyphResults.length === 0 || hasGlyphError) {
+      setPreparedCardImage(null);
+      return;
+    }
+    let cancelled = false;
+    setIsPreparingCardImage(true);
+    const timer = window.setTimeout(() => {
+      void renderShamarliCardBlob({
+        surahNumber: surahNum,
+        surahName: ayah.surah.name,
+        ayahNumber: ayahNum,
+        endAyahNumber: selectedEndAyah,
+        reciterName: activeReciterLabel,
+        glyphResult: glyphResults[0],
+        glyphResults,
+        translationText: combinedTranslation,
+        progress: 0,
+        currentTime: 0,
+        duration: displayDuration,
+        resolution: '1080x1920',
+        logoUrl: '/logo.png',
+        themeId: videoThemeId,
+      })
+        .then((blob) => {
+          if (cancelled) return;
+          const baseName =
+            selectedEndAyah > ayahNum
+              ? `rooh-wa-rayhan-${surahNum}-${ayahNum}-to-${selectedEndAyah}-${videoThemeId}`
+              : `rooh-wa-rayhan-${surahNum}-${ayahNum}-${videoThemeId}`;
+          const fileName = buildSafeMediaFileName(baseName, 'png');
+          const file = new File([blob], fileName, { type: 'image/png' });
+          setPreparedCardImage({ file, blob, fileName });
+        })
+        .catch(() => {
+          if (!cancelled) setPreparedCardImage(null);
+        })
+        .finally(() => {
+          if (!cancelled) setIsPreparingCardImage(false);
+        });
+    }, 120);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [
+    isLoadingGlyphs,
+    isLoadingTranslation,
+    glyphResults,
+    hasGlyphError,
+    surahNum,
+    ayah.surah.name,
+    ayahNum,
+    selectedEndAyah,
+    activeReciterLabel,
+    combinedTranslation,
+    displayDuration,
+    videoThemeId,
+  ]);
+
+  const handleShareCardImage = async () => {
+    if (preparedCardImage) {
+      const shareRes = await shareFileNatively(preparedCardImage.file);
+      if (shareRes === 'shared') {
+        onNotify('تمت مشاركة بطاقة الآية بنجاح');
+        return;
+      }
+      if (shareRes === 'aborted') return;
+      const dlRes = downloadBlobToDevice(preparedCardImage.blob, preparedCardImage.fileName);
+      if (dlRes.ok) {
+        setActionNotice('تم تنزيل صورة البطاقة في مجلد التنزيلات (Downloads) لمشاركتها.');
+        onNotify('تم بدء تنزيل صورة البطاقة');
+      } else {
+        setActionNotice(dlRes.error || 'تعذّرت مشاركة صورة البطاقة.');
+      }
+      return;
+    }
+    if (glyphResults.length === 0 || hasGlyphError) {
+      setActionNotice('يرجى انتظار اكتمال تحميل البطاقة أولاً.');
+      return;
+    }
+    setIsPreparingCardImage(true);
+    try {
+      const blob = await renderShamarliCardBlob({
+        surahNumber: surahNum,
+        surahName: ayah.surah.name,
+        ayahNumber: ayahNum,
+        endAyahNumber: selectedEndAyah,
+        reciterName: activeReciterLabel,
+        glyphResult: glyphResults[0],
+        glyphResults,
+        translationText: combinedTranslation,
+        progress: 0,
+        currentTime: 0,
+        duration: displayDuration,
+        resolution: '1080x1920',
+        logoUrl: '/logo.png',
+        themeId: videoThemeId,
+      });
+      const baseName =
+        selectedEndAyah > ayahNum
+          ? `rooh-wa-rayhan-${surahNum}-${ayahNum}-to-${selectedEndAyah}-${videoThemeId}`
+          : `rooh-wa-rayhan-${surahNum}-${ayahNum}-${videoThemeId}`;
+      const fileName = buildSafeMediaFileName(baseName, 'png');
+      const file = new File([blob], fileName, { type: 'image/png' });
+      setPreparedCardImage({ file, blob, fileName });
+      const shareRes = await shareFileNatively(file);
+      if (shareRes === 'shared') {
+        onNotify('تمت مشاركة بطاقة الآية بنجاح');
+      } else if (shareRes !== 'aborted') {
+        const dlRes = downloadBlobToDevice(blob, fileName);
+        if (dlRes.ok) {
+          setActionNotice('تم تنزيل صورة البطاقة في مجلد التنزيلات (Downloads).');
+        }
+      }
+    } catch {
+      setActionNotice('تعذّر تجهيز صورة البطاقة حالياً.');
+    } finally {
+      setIsPreparingCardImage(false);
+    }
+  };
+
+  const handleDownloadCardImage = async () => {
+    if (preparedCardImage) {
+      const res = downloadBlobToDevice(preparedCardImage.blob, preparedCardImage.fileName);
+      if (res.ok) {
+        setActionNotice('تم إرسال صورة البطاقة إلى مجلد التنزيلات (Downloads).');
+        onNotify('تم بدء تنزيل صورة البطاقة');
+      } else {
+        setActionNotice(res.error || 'تعذّر تنزيل صورة البطاقة.');
+      }
+      return;
+    }
+    if (glyphResults.length === 0 || hasGlyphError) return;
+    setIsPreparingCardImage(true);
+    try {
+      const blob = await renderShamarliCardBlob({
+        surahNumber: surahNum,
+        surahName: ayah.surah.name,
+        ayahNumber: ayahNum,
+        endAyahNumber: selectedEndAyah,
+        reciterName: activeReciterLabel,
+        glyphResult: glyphResults[0],
+        glyphResults,
+        translationText: combinedTranslation,
+        progress: 0,
+        currentTime: 0,
+        duration: displayDuration,
+        resolution: '1080x1920',
+        logoUrl: '/logo.png',
+        themeId: videoThemeId,
+      });
+      const baseName =
+        selectedEndAyah > ayahNum
+          ? `rooh-wa-rayhan-${surahNum}-${ayahNum}-to-${selectedEndAyah}-${videoThemeId}`
+          : `rooh-wa-rayhan-${surahNum}-${ayahNum}-${videoThemeId}`;
+      const fileName = buildSafeMediaFileName(baseName, 'png');
+      const file = new File([blob], fileName, { type: 'image/png' });
+      setPreparedCardImage({ file, blob, fileName });
+      const res = downloadBlobToDevice(blob, fileName);
+      if (res.ok) {
+        setActionNotice('تم إرسال صورة البطاقة إلى مجلد التنزيلات (Downloads).');
+        onNotify('تم بدء تنزيل صورة البطاقة');
+      }
+    } catch {
+      setActionNotice('تعذّر تجهيز صورة البطاقة حالياً.');
+    } finally {
+      setIsPreparingCardImage(false);
+    }
+  };
+
   const cropStripMaxHeight = useMemo(() => {
     if (selectedAyahCount <= 1) return '220px';
     if (selectedAyahCount === 2) return '160px';
@@ -601,12 +901,13 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
 
   return (
     <div className="space-y-3">
-      {/* البطاقة الفاخرة ذات خلفية الشوكولاتة الداكنة والإطار الذهبي الرفيع */}
+      {/* البطاقة الفاخرة بالسمة الداكنة المختارة والإطار الذهبي الرفيع */}
       <div
-        className="relative w-full mx-auto max-w-[400px] rounded-[24px] p-3.5 sm:p-4 overflow-hidden shadow-[0_24px_55px_-20px_rgba(12,6,3,0.75)] select-none"
+        data-testid="shamarli-preview-card"
+        data-theme-id={videoThemeId}
+        className="relative w-full mx-auto max-w-[400px] rounded-[24px] p-3.5 sm:p-4 overflow-hidden shadow-[0_24px_55px_-20px_rgba(12,6,3,0.75)] select-none transition-colors duration-300"
         style={{
-          background:
-            'radial-gradient(circle at 50% 38%, rgba(201,162,75,0.16) 0%, rgba(130,82,42,0.05) 45%, rgba(18,10,6,0) 75%), linear-gradient(155deg, #2B1A12 0%, #1F130D 48%, #120A06 100%)',
+          background: `radial-gradient(circle at 50% 38%, ${themeSpec.glow} 0%, ${themeSpec.glowMid} 45%, rgba(0,0,0,0) 75%), linear-gradient(155deg, ${themeSpec.bgTop} 0%, ${themeSpec.bgMid} 48%, ${themeSpec.bgBottom} 100%)`,
           border: '1.5px solid rgba(201,162,75,0.72)',
         }}
       >
@@ -688,9 +989,22 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
                   fontSize: previewGlyphFontSize,
                 }}
               >
-                {glyphResults.map((res, rIdx) =>
-                  res.status === 'ready' ? (
-                    <React.Fragment key={res.key || rIdx}>
+                {glyphResults.map((res, rIdx) => {
+                  if (res.status !== 'ready') return null;
+                  const itemAyahNum = ayahNum + rIdx;
+                  const hasSync = displayedSyncAyahNum !== null;
+                  const isSyncActive = hasSync && displayedSyncAyahNum === itemAyahNum;
+                  return (
+                    <span
+                      key={res.key || rIdx}
+                      data-ayah-num={itemAyahNum}
+                      data-sync-state={hasSync ? (isSyncActive ? 'active' : 'dimmed') : 'idle'}
+                      style={{
+                        color: hasSync ? (isSyncActive ? '#FFFFFF' : 'rgba(247,238,219,0.42)') : '#F7EEDB',
+                        opacity: hasSync ? (isSyncActive ? 1 : 0.36) : 1,
+                        transition: 'color 220ms ease, opacity 220ms ease',
+                      }}
+                    >
                       {res.segments.map((seg, sIdx) => (
                         <span
                           key={`${seg.fontFile}-${sIdx}`}
@@ -700,24 +1014,34 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
                         </span>
                       ))}
                       {rIdx < glyphResults.length - 1 && ' '}
-                    </React.Fragment>
-                  ) : null
-                )}
+                    </span>
+                  );
+                })}
               </div>
             ) : allCropGlyphs ? (
               <div data-no-safe-scroll-pad="true" className="w-full flex flex-col items-center justify-center gap-1.5 px-1 py-1 max-h-[260px] overflow-y-auto">
-                {glyphResults.map((res, idx) =>
-                  res.status === 'crop' ? (
+                {glyphResults.map((res, idx) => {
+                  if (res.status !== 'crop') return null;
+                  const itemAyahNum = ayahNum + idx;
+                  const hasSync = displayedSyncAyahNum !== null;
+                  const isSyncActive = hasSync && displayedSyncAyahNum === itemAyahNum;
+                  return (
                     <img
                       key={res.key || idx}
                       src={res.crop.dataUrl}
                       alt={`${surahDisplay} — الآية ${toArabicDigits(ayahNumbers[idx])}`}
+                      data-ayah-num={itemAyahNum}
+                      data-sync-state={hasSync ? (isSyncActive ? 'active' : 'dimmed') : 'idle'}
                       draggable={false}
                       className="max-w-full w-auto object-contain select-none"
-                      style={{ maxHeight: cropStripMaxHeight }}
+                      style={{
+                        maxHeight: cropStripMaxHeight,
+                        opacity: hasSync ? (isSyncActive ? 1 : 0.36) : 1,
+                        transition: 'opacity 220ms ease',
+                      }}
                     />
-                  ) : null
-                )}
+                  );
+                })}
               </div>
             ) : hasGlyphError ? (
               <div
@@ -740,13 +1064,23 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
               </div>
             ) : (
               <div data-no-safe-scroll-pad="true" className="w-full flex flex-col items-center justify-center gap-1.5 px-1 max-h-[260px] overflow-y-auto">
-                {glyphResults.map((res, idx) =>
-                  res.status === 'ready' ? (
+                {glyphResults.map((res, idx) => {
+                  const itemAyahNum = ayahNum + idx;
+                  const hasSync = displayedSyncAyahNum !== null;
+                  const isSyncActive = hasSync && displayedSyncAyahNum === itemAyahNum;
+                  return res.status === 'ready' ? (
                     <div
                       key={res.key || idx}
                       dir="rtl"
-                      className="w-full text-center leading-[1.7] text-[#F7EEDB]"
-                      style={{ fontSize: previewGlyphFontSize }}
+                      data-ayah-num={itemAyahNum}
+                      data-sync-state={hasSync ? (isSyncActive ? 'active' : 'dimmed') : 'idle'}
+                      className="w-full text-center leading-[1.7]"
+                      style={{
+                        fontSize: previewGlyphFontSize,
+                        color: hasSync ? (isSyncActive ? '#FFFFFF' : 'rgba(247,238,219,0.42)') : '#F7EEDB',
+                        opacity: hasSync ? (isSyncActive ? 1 : 0.36) : 1,
+                        transition: 'color 220ms ease, opacity 220ms ease',
+                      }}
                     >
                       {res.segments.map((seg, sIdx) => (
                         <span
@@ -762,12 +1096,18 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
                       key={res.key || idx}
                       src={res.crop.dataUrl}
                       alt={`${surahDisplay} — الآية ${toArabicDigits(ayahNumbers[idx])}`}
+                      data-ayah-num={itemAyahNum}
+                      data-sync-state={hasSync ? (isSyncActive ? 'active' : 'dimmed') : 'idle'}
                       draggable={false}
                       className="max-w-full w-auto object-contain select-none"
-                      style={{ maxHeight: cropStripMaxHeight }}
+                      style={{
+                        maxHeight: cropStripMaxHeight,
+                        opacity: hasSync ? (isSyncActive ? 1 : 0.36) : 1,
+                        transition: 'opacity 220ms ease',
+                      }}
                     />
-                  ) : null
-                )}
+                  ) : null;
+                })}
               </div>
             )}
 
@@ -810,10 +1150,10 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
 
           {/* منطقة القارئ والموجة الصوتية الذهبية المتزامنة مع التلاوة */}
           <div
-            className="rounded-2xl border px-3.5 py-2.5 space-y-2"
+            className="rounded-2xl border px-3.5 py-2.5 space-y-2 transition-colors duration-300"
             style={{
-              backgroundColor: 'rgba(255,244,224,0.045)',
-              borderColor: 'rgba(201,162,75,0.32)',
+              backgroundColor: themeSpec.panelBg,
+              borderColor: themeSpec.panelBorder,
             }}
           >
             <div className="flex items-center justify-between gap-2">
@@ -982,6 +1322,101 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
               ))}
             </select>
           </label>
+
+          {/* سمة الفيديو (من سمات التطبيق المعتمدة): خمس سمات داكنة بالضبط */}
+          <div className="space-y-2 rounded-xl border border-[#d6c9b2]/70 dark:border-white/10 bg-black/5 dark:bg-white/5 px-3 py-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-extrabold inline-flex items-center gap-1.5">
+                <Palette className="w-3.5 h-3.5 text-[#C9A24B] shrink-0" />
+                <span>سمة الفيديو (من سمات التطبيق المعتمدة)</span>
+              </span>
+              <span
+                data-testid="selected-video-theme-label"
+                className="text-[11px] font-bold px-2 py-0.5 rounded-md border border-[#C9A24B]/45 bg-[#C9A24B]/12"
+              >
+                {themeSpec.label}
+              </span>
+            </div>
+
+            <div
+              className="grid grid-cols-5 gap-1.5"
+              role="radiogroup"
+              aria-label="سمة الفيديو (من سمات التطبيق المعتمدة)"
+            >
+              {SHAMARLI_VIDEO_THEMES.map((t) => {
+                const isSelected = videoThemeId === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    data-testid={`shamarli-theme-${t.id}`}
+                    disabled={videoStep === 'generating'}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleSelectVideoTheme(t.id);
+                    }}
+                    className="rounded-xl border p-1.5 flex flex-col items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                    style={{
+                      backgroundColor: isSelected ? t.bgMid : 'transparent',
+                      borderColor: isSelected ? '#C9A24B' : 'rgba(201,162,75,0.28)',
+                      color: isSelected ? '#F7EEDB' : undefined,
+                      boxShadow: isSelected ? '0 0 0 1px rgba(201,162,75,0.55)' : undefined,
+                    }}
+                  >
+                    <span
+                      className="w-6 h-6 rounded-full border-2 shadow-inner"
+                      style={{
+                        background: `linear-gradient(145deg, ${t.swatch} 0%, ${t.bgMid} 100%)`,
+                        borderColor: isSelected ? '#DFBA63' : 'rgba(255,255,255,0.25)',
+                      }}
+                    />
+                    <span className="text-[10.5px] font-bold leading-none">{t.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* مشاركة/حفظ صورة البطاقة بالسمة المختارة مباشرة */}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              data-testid="shamarli-share-image-btn"
+              disabled={isLoadingGlyphs || hasGlyphError || isPreparingCardImage}
+              onClick={(e) => {
+                e.stopPropagation();
+                void handleShareCardImage();
+              }}
+              className="min-h-[44px] px-2.5 py-2 rounded-xl border border-[#C9A24B]/65 text-xs font-extrabold flex items-center justify-center gap-1.5 transition active:scale-[0.98] cursor-pointer disabled:opacity-50"
+              style={{
+                backgroundColor: themeSpec.bgMid,
+                color: '#F7EEDB',
+              }}
+            >
+              {isPreparingCardImage ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#DFBA63] shrink-0" />
+              ) : (
+                <ImageIcon className="w-3.5 h-3.5 text-[#DFBA63] shrink-0" />
+              )}
+              <span>مشاركة البطاقة</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="shamarli-download-image-btn"
+              disabled={isLoadingGlyphs || hasGlyphError || isPreparingCardImage}
+              onClick={(e) => {
+                e.stopPropagation();
+                void handleDownloadCardImage();
+              }}
+              className="min-h-[44px] px-2.5 py-2 rounded-xl border border-[#C9A24B]/55 bg-white/80 dark:bg-[#1e2621] text-xs font-extrabold flex items-center justify-center gap-1.5 transition active:scale-[0.98] cursor-pointer disabled:opacity-50"
+            >
+              <Download className="w-3.5 h-3.5 text-[#C9A24B] shrink-0" />
+              <span>حفظ البطاقة</span>
+            </button>
+          </div>
 
           {/* الخطوة 1: زر «توليد الفيديو المسموع» */}
           {videoStep === 'idle' && (

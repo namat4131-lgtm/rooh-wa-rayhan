@@ -14,7 +14,10 @@ import {
   loadShamarliAyahGlyphs,
 } from './shamarliFontService';
 import {
-  drawShamarliCardToContext,
+  ShamarliVideoThemeId,
+  drawShamarliDynamicOverlayToContext,
+  drawShamarliStaticLayerToContext,
+  getShamarliDynamicAudioRegion,
   loadCardImage,
   prepareShamarliCardLayout,
 } from './shamarliShareCard';
@@ -59,6 +62,7 @@ export interface GenerateShamarliRangeVideoOptions {
   reciter: Reciter;
   reciterLabel: string;
   logoUrl?: string;
+  themeId?: ShamarliVideoThemeId;
   signal: AbortSignal;
   onProgress: (progress: AyahVideoProgress) => void;
 }
@@ -101,6 +105,16 @@ function waitAbortable(ms: number, signal: AbortSignal): Promise<void> {
     };
     signal.addEventListener('abort', onAbort, { once: true });
   });
+}
+
+function yieldToMain(): Promise<void> {
+  const navWithScheduler = globalThis as unknown as {
+    scheduler?: { yield?: () => Promise<void> };
+  };
+  if (typeof navWithScheduler.scheduler?.yield === 'function') {
+    return navWithScheduler.scheduler.yield();
+  }
+  return new Promise((resolve) => window.setTimeout(resolve, 0));
 }
 
 function pickSupportedVideoMimeType(): string {
@@ -471,57 +485,129 @@ async function probeMp3CbrStreamInfo(
   }
 }
 
-async function tryDecodeLargeMp3QuranRangeByBytes(params: {
-  audioCtx: AudioContext;
-  surahUrl: string;
-  reciter: Reciter;
-  surahNumber: number;
-  segs: AyahTimingSegment[];
-  signal: AbortSignal;
-  onStatus: (msg: string) => void;
-}): Promise<AudioBuffer[] | null> {
-  const { audioCtx, surahUrl, reciter, surahNumber, segs, signal, onStatus } = params;
-  onStatus(`جارٍ تجهيز مقطع التلاوة بصوت ${reciter.name}...`);
-
-  const cbr = await probeMp3CbrStreamInfo(surahUrl, signal);
-  if (!cbr) return null;
+async function fetchAndDecodePerAyahBuffer(
+  audioCtx: AudioContext,
+  url: string,
+  signal: AbortSignal
+): Promise<AudioBuffer> {
+  let arr: ArrayBuffer | null = await fetchArrayBufferAbortable(url, signal, 20_000);
   throwIfAborted(signal);
-
-  const bytesPerSec = (cbr.bitrateKbps * 1000) / 8;
-  const slicedBuffers: AudioBuffer[] = [];
-
-  for (let i = 0; i < segs.length; i += 1) {
-    throwIfAborted(signal);
-    const seg = segs[i];
-    const sSec = Math.max(0, seg.startMs / 1000);
-    const eSec = Math.max(sSec + 0.15, seg.endMs / 1000);
-    const rawStartByte = cbr.audioStartByte + Math.floor(sSec * bytesPerSec);
-    const rawEndByte = Math.min(cbr.totalBytes - 1, cbr.audioStartByte + Math.ceil(eSec * bytesPerSec));
-    if (rawEndByte <= rawStartByte + 256) return null;
-
-    onStatus(`جارٍ تحميل صوت الآية ${toArabicDigits(seg.ayah)} بصوت ${reciter.name}...`);
-    const chunk = await fetchRangeBytesAbortable(surahUrl, rawStartByte, rawEndByte, signal, 20_000);
-    const aligned = findMatchingMp3FrameOffset(chunk.bytes, {
-      versionBits: cbr.versionBits,
-      bitrateKbps: cbr.bitrateKbps,
-      sampleRateIdx: cbr.sampleRateIdx,
-    });
-    const cleanBytes = aligned ? chunk.bytes.subarray(aligned.offset) : chunk.bytes;
-    const copyBuf = new ArrayBuffer(cleanBytes.byteLength);
-    new Uint8Array(copyBuf).set(cleanBytes);
-
-    const decoded = await audioCtx.decodeAudioData(copyBuf);
-    if (!decoded || !Number.isFinite(decoded.duration) || decoded.duration <= 0) {
-      return null;
-    }
-    durationCache.set(`${reciter.id}|${surahNumber}:${seg.ayah}`, decoded.duration);
-    slicedBuffers.push(decoded);
+  const decoded = await audioCtx.decodeAudioData(arr);
+  arr = null;
+  if (!decoded || !Number.isFinite(decoded.duration) || decoded.duration <= 0) {
+    throw new Error('Invalid decoded audio duration');
   }
-
-  return slicedBuffers;
+  return decoded;
 }
 
-async function tryDecodeMp3QuranTimedRange(params: {
+interface StagedAudioSourcePlan {
+  resolvedReciterName: string;
+  usedFallbackReciter: boolean;
+  estimatedDurations: number[];
+  totalEstimatedDuration: number;
+  loadAyahBuffer: (index: number) => Promise<AudioBuffer>;
+  release: () => void;
+}
+
+async function decodeCbrByteRangeSegment(params: {
+  audioCtx: AudioContext;
+  surahUrl: string;
+  cbr: Mp3CbrStreamInfo;
+  seg: AyahTimingSegment;
+  signal: AbortSignal;
+}): Promise<AudioBuffer> {
+  const { audioCtx, surahUrl, cbr, seg, signal } = params;
+  const bytesPerSec = (cbr.bitrateKbps * 1000) / 8;
+  const sSec = Math.max(0, seg.startMs / 1000);
+  const eSec = Math.max(sSec + 0.15, seg.endMs / 1000);
+  const rawStartByte = cbr.audioStartByte + Math.floor(sSec * bytesPerSec);
+  const rawEndByte = Math.min(cbr.totalBytes - 1, cbr.audioStartByte + Math.ceil(eSec * bytesPerSec));
+  if (rawEndByte <= rawStartByte + 256) {
+    throw new Error('Invalid byte range for ayah segment');
+  }
+
+  const chunk = await fetchRangeBytesAbortable(surahUrl, rawStartByte, rawEndByte, signal, 20_000);
+  const aligned = findMatchingMp3FrameOffset(chunk.bytes, {
+    versionBits: cbr.versionBits,
+    bitrateKbps: cbr.bitrateKbps,
+    sampleRateIdx: cbr.sampleRateIdx,
+  });
+  const cleanBytes = aligned ? chunk.bytes.subarray(aligned.offset) : chunk.bytes;
+  const copyBuf = new ArrayBuffer(cleanBytes.byteLength);
+  new Uint8Array(copyBuf).set(cleanBytes);
+
+  const decoded = await audioCtx.decodeAudioData(copyBuf);
+  if (!decoded || !Number.isFinite(decoded.duration) || decoded.duration <= 0) {
+    throw new Error('Invalid decoded segment duration');
+  }
+  return decoded;
+}
+
+async function prepareStagedEveryAyahPlan(params: {
+  audioCtx: AudioContext;
+  urls: string[];
+  cachePrefix: string;
+  surahNumber: number;
+  ayahNumbers: number[];
+  resolvedReciterName: string;
+  usedFallbackReciter: boolean;
+  signal: AbortSignal;
+  onProbeProgress: (done: number, total: number, currentAyah: number) => void;
+}): Promise<StagedAudioSourcePlan | null> {
+  const {
+    audioCtx,
+    urls,
+    cachePrefix,
+    surahNumber,
+    ayahNumbers,
+    resolvedReciterName,
+    usedFallbackReciter,
+    signal,
+    onProbeProgress,
+  } = params;
+
+  const estimatedDurations: number[] = [];
+  for (let i = 0; i < ayahNumbers.length; i += 1) {
+    throwIfAborted(signal);
+    const n = ayahNumbers[i];
+    const cacheKey = `${cachePrefix}|${surahNumber}:${n}`;
+    let dur = durationCache.get(cacheKey) || 0;
+    if (!(dur > 0)) {
+      onProbeProgress(i, ayahNumbers.length, n);
+      const probed = await probeSingleUrlMetadataDuration(urls[i], 8000);
+      if (!probed || probed <= 0) {
+        return null;
+      }
+      dur = probed;
+      durationCache.set(cacheKey, dur);
+    }
+    estimatedDurations.push(dur);
+    if (i % 3 === 2) {
+      await yieldToMain();
+    }
+  }
+
+  const totalEstimatedDuration = estimatedDurations.reduce((sum, d) => sum + d, 0);
+  if (!(totalEstimatedDuration > 0.1)) return null;
+
+  return {
+    resolvedReciterName,
+    usedFallbackReciter,
+    estimatedDurations,
+    totalEstimatedDuration,
+    loadAyahBuffer: async (index: number) => {
+      const n = ayahNumbers[index];
+      const decoded = await fetchAndDecodePerAyahBuffer(audioCtx, urls[index], signal);
+      durationCache.set(`${cachePrefix}|${surahNumber}:${n}`, decoded.duration);
+      return decoded;
+    },
+    release: () => {
+      // لا يحتفظ هذا المسار بأي مخزن صوتي كامل في الذاكرة
+    },
+  };
+}
+
+async function prepareStagedMp3QuranPlan(params: {
   audioCtx: AudioContext;
   reciter: Reciter;
   surahNumber: number;
@@ -529,7 +615,7 @@ async function tryDecodeMp3QuranTimedRange(params: {
   endAyah: number;
   signal: AbortSignal;
   onStatus: (msg: string) => void;
-}): Promise<AudioBuffer[] | null> {
+}): Promise<StagedAudioSourcePlan | null> {
   const { audioCtx, reciter, surahNumber, startAyah, endAyah, signal, onStatus } = params;
   if (!reciter.server) return null;
 
@@ -541,7 +627,38 @@ async function tryDecodeMp3QuranTimedRange(params: {
   const surahUrl = getSurahAudioUrl(reciter.server, surahNumber);
   if (!surahUrl) return null;
 
-  // فحص الحجم عبر HEAD: للسور الكبيرة (> 25 MB) نستخدم جلب HTTP Range الدقيق لملفات CBR بدلاً من تنزيل السورة كاملة
+  const estimatedDurations = segs.map((seg) => Math.max(0.15, (seg.endMs - seg.startMs) / 1000));
+  const totalEstimatedDuration = estimatedDurations.reduce((sum, d) => sum + d, 0);
+  if (!(totalEstimatedDuration > 0.1)) return null;
+
+  // نفضّل بث أجزاء Byte-Range لملفات CBR أياً كان حجم السورة لتفادي تنزيل أو فك ترميز السورة كاملة في الذاكرة
+  const cbr = await probeMp3CbrStreamInfo(surahUrl, signal);
+  throwIfAborted(signal);
+  if (cbr) {
+    return {
+      resolvedReciterName: reciter.name,
+      usedFallbackReciter: false,
+      estimatedDurations,
+      totalEstimatedDuration,
+      loadAyahBuffer: async (index: number) => {
+        const seg = segs[index];
+        const decoded = await decodeCbrByteRangeSegment({
+          audioCtx,
+          surahUrl,
+          cbr,
+          seg,
+          signal,
+        });
+        durationCache.set(`${reciter.id}|${surahNumber}:${seg.ayah}`, decoded.duration);
+        return decoded;
+      },
+      release: () => {
+        // كل مقطع يُحمّل ويُحرر على حدة
+      },
+    };
+  }
+
+  // إن لم يدعم الخادم Range/CBR، نفحص حجم السورة ولا نحمّلها كاملة إلا إن كانت <= 25 MB ثم نفرغ السورة فوراً بعد تقطيعها
   let contentLength = 0;
   try {
     const headCtrl = new AbortController();
@@ -552,47 +669,58 @@ async function tryDecodeMp3QuranTimedRange(params: {
       contentLength = Number(headRes.headers.get('content-length') || 0);
     }
   } catch {
-    // إذا فشل HEAD نستمر بمحاولة GET العادية
+    // ignore HEAD error
   }
 
   if (contentLength > MAX_TIMED_SURAH_BYTES) {
-    try {
-      const rangeBuffers = await tryDecodeLargeMp3QuranRangeByBytes({
-        audioCtx,
-        surahUrl,
-        reciter,
-        surahNumber,
-        segs,
-        signal,
-        onStatus,
-      });
-      if (rangeBuffers && rangeBuffers.length === segs.length) {
-        return rangeBuffers;
-      }
-      return null;
-    } catch (err) {
-      if (signal.aborted) throw createAbortError();
-      console.warn('Timed MP3Quran byte-range load failed, will try fallback reciter:', err);
-      return null;
-    }
+    return null;
   }
 
-  onStatus(`جارٍ تحميل صوت السورة بصوت ${reciter.name}...`);
+  onStatus(`جارٍ تجهيز صوت السورة بصوت ${reciter.name}...`);
   try {
-    const arr = await fetchArrayBufferAbortable(surahUrl, signal, 35_000);
+    let arr: ArrayBuffer | null = await fetchArrayBufferAbortable(surahUrl, signal, 35_000);
     throwIfAborted(signal);
-    const surahBuffer = await audioCtx.decodeAudioData(arr.slice(0));
-    if (!surahBuffer || surahBuffer.duration <= 0) return null;
+    let surahBuffer: AudioBuffer | null = await audioCtx.decodeAudioData(arr);
+    arr = null;
+    if (!surahBuffer || surahBuffer.duration <= 0) {
+      surahBuffer = null;
+      return null;
+    }
 
-    const slicedBuffers: AudioBuffer[] = [];
-    for (const seg of segs) {
+    const slicedBuffers: (AudioBuffer | null)[] = new Array(segs.length).fill(null);
+    const realDurations: number[] = [];
+    for (let i = 0; i < segs.length; i += 1) {
+      const seg = segs[i];
       const sSec = Math.max(0, seg.startMs / 1000);
       const eSec = Math.min(surahBuffer.duration, Math.max(sSec + 0.15, seg.endMs / 1000));
       const sliced = sliceAudioBuffer(audioCtx, surahBuffer, sSec, eSec);
       durationCache.set(`${reciter.id}|${surahNumber}:${seg.ayah}`, sliced.duration);
-      slicedBuffers.push(sliced);
+      slicedBuffers[i] = sliced;
+      realDurations.push(sliced.duration);
+      if (i % 3 === 2) await yieldToMain();
     }
-    return slicedBuffers;
+    // تحرير AudioBuffer الخاص بالسورة الكاملة فوراً بمجرد استخراج المقاطع المطلوبة
+    surahBuffer = null;
+
+    return {
+      resolvedReciterName: reciter.name,
+      usedFallbackReciter: false,
+      estimatedDurations: realDurations,
+      totalEstimatedDuration: realDurations.reduce((sum, d) => sum + d, 0),
+      loadAyahBuffer: async (index: number) => {
+        const buf = slicedBuffers[index];
+        slicedBuffers[index] = null;
+        if (!buf) {
+          throw new Error('Missing audio segment buffer');
+        }
+        return buf;
+      },
+      release: () => {
+        for (let i = 0; i < slicedBuffers.length; i += 1) {
+          slicedBuffers[i] = null;
+        }
+      },
+    };
   } catch (err) {
     if (signal.aborted) throw createAbortError();
     console.warn('Timed MP3Quran range load failed, will try fallback reciter:', err);
@@ -600,27 +728,13 @@ async function tryDecodeMp3QuranTimedRange(params: {
   }
 }
 
-async function fetchAndDecodePerAyahBuffer(
-  audioCtx: AudioContext,
-  url: string,
-  signal: AbortSignal
-): Promise<AudioBuffer> {
-  const arr = await fetchArrayBufferAbortable(url, signal, 20_000);
-  throwIfAborted(signal);
-  const decoded = await audioCtx.decodeAudioData(arr.slice(0));
-  if (!decoded || !Number.isFinite(decoded.duration) || decoded.duration <= 0) {
-    throw new Error('Invalid decoded audio duration');
-  }
-  return decoded;
-}
-
 /**
  * توليد فيديو 1080×1920 كامل ومسموع لآية أو مدى آيات بهوية «روح وريحان» فقط:
- * - يستخدم نفس القارئ عبر everyayah.com (CORS *) أو MP3Quran + ayat_timing (CORS *)،
- *   وإن لم يتوفر، ينتقل تلقائياً لمصدر everyayah.com/data/Alafasy_128kbps مع إظهار الاسم الفعلي بوضوح.
- * - يحمّل الخطوط والشعار والترجمة ويفك ترميز جميع الأصوات قبل بدء التسجيل.
- * - يوجّه صوت التلاوة إلى مسار التسجيل وإلى سماعات الجهاز معاً (بلا كتم).
- * - يعيد الملف في الذاكرة فقط دون أي تنزيل تلقائي.
+ * - معالجة مرحلية: يفك ترميز آية واحدة في كل مرة (مع استباق آية واحدة فقط) ويحرر الذاكرة فوراً بعد تشغيل كل آية.
+ * - يحمّل الخطوط والشعار والترجمة ويرسم الطبقات الثابتة مرة واحدة على لوحة مخزنة مؤقتاً (Static Layer Cache).
+ * - يعيد رسم الموجة الصوتية وشريط التقدم والوقت فقط في كل إطار عبر حلقة requestAnimationFrame واحدة.
+ * - يحرر اللوحات والمقاطع والمسارات وchunks فوراً عند النجاح أو الفشل أو الإلغاء.
+ * - يعيد الملف في الذاكرة فقط دون أي تخزين في IndexedDB/OPFS/Cache أو تنزيل تلقائي.
  */
 export async function generateShamarliRangeVideo(
   options: GenerateShamarliRangeVideoOptions
@@ -634,6 +748,7 @@ export async function generateShamarliRangeVideo(
     reciter,
     reciterLabel,
     logoUrl = '/logo.png',
+    themeId,
     signal,
     onProgress,
   } = options;
@@ -662,12 +777,35 @@ export async function generateShamarliRangeVideo(
     statusText: 'جارٍ تحميل خط الشمرلي والشعار والترجمة...',
   });
 
-  // 1) تحميل الخطوط والشعار ونصوص الشمرلي والترجمة قبل بدء التسجيل
-  const [logoImg, glyphResults, translations] = await Promise.all([
-    loadCardImage(logoUrl),
-    Promise.all(ayahNumbers.map((n) => loadShamarliAyahGlyphs(surahNumber, n))),
-    Promise.all(ayahNumbers.map((n) => fetchSahihInternational(surahNumber, n))),
-  ]);
+  // 1) تحميل الشعار ونصوص/صور الشمرلي والترجمة مرة واحدة قبل بدء التسجيل مع إتاحة استجابة الواجهة
+  let logoImg = await loadCardImage(logoUrl);
+  throwIfAborted(signal);
+
+  const glyphResults: ShamarliAyahLoadResult[] = [];
+  const translations: (string | null)[] = [];
+  for (let i = 0; i < ayahNumbers.length; i += 1) {
+    throwIfAborted(signal);
+    const n = ayahNumbers[i];
+    const [gRes, tRes] = await Promise.all([
+      loadShamarliAyahGlyphs(surahNumber, n),
+      fetchSahihInternational(surahNumber, n),
+    ]);
+    glyphResults.push(gRes);
+    translations.push(tRes);
+    onProgress({
+      phase: 'preparing',
+      percent: Math.round(2 + ((i + 1) / totalAyahs) * 6),
+      elapsedSec: 0,
+      totalSec: 0,
+      currentAyah: n,
+      totalAyahs,
+      statusText:
+        totalAyahs > 1
+          ? `جارٍ تجهيز رسم الآية ${toArabicDigits(n)} (${toArabicDigits(i + 1)}/${toArabicDigits(totalAyahs)})...`
+          : 'جارٍ تحميل خط الشمرلي والشعار والترجمة...',
+    });
+    if (i % 2 === 1) await yieldToMain();
+  }
 
   throwIfAborted(signal);
 
@@ -681,6 +819,11 @@ export async function generateShamarliRangeVideo(
 
   if (typeof document !== 'undefined' && document.fonts) {
     try {
+      await Promise.allSettled([
+        document.fonts.ready,
+        typeof document.fonts.load === 'function' ? document.fonts.load('700 36px "Amiri"') : Promise.resolve(),
+        typeof document.fonts.load === 'function' ? document.fonts.load('700 28px "Tajawal"') : Promise.resolve(),
+      ]);
       await document.fonts.ready;
     } catch {
       // ignore
@@ -703,21 +846,31 @@ export async function generateShamarliRangeVideo(
   let streamToClose: MediaStream | null = null;
   let recorder: MediaRecorder | null = null;
   let activeSource: AudioBufferSourceNode | null = null;
+  let masterGainNode: GainNode | null = null;
+  let canvas: HTMLCanvasElement | null = null;
+  let staticCanvas: HTMLCanvasElement | null = null;
+  let audioPlan: StagedAudioSourcePlan | null = null;
   let rafId: number | null = null;
-  let drawIntervalId: number | null = null;
+  let hiddenFallbackTimerId: number | null = null;
+  let chunks: BlobPart[] = [];
   let isCleanedUp = false;
 
-  const cleanupMedia = async () => {
-    if (isCleanedUp) return;
-    isCleanedUp = true;
+  const stopDrawLoops = () => {
     if (rafId !== null) {
       window.cancelAnimationFrame(rafId);
       rafId = null;
     }
-    if (drawIntervalId !== null) {
-      window.clearInterval(drawIntervalId);
-      drawIntervalId = null;
+    if (hiddenFallbackTimerId !== null) {
+      window.clearTimeout(hiddenFallbackTimerId);
+      hiddenFallbackTimerId = null;
     }
+  };
+
+  const cleanupMedia = async () => {
+    if (isCleanedUp) return;
+    isCleanedUp = true;
+    stopDrawLoops();
+
     if (activeSource) {
       try {
         activeSource.onended = null;
@@ -728,6 +881,16 @@ export async function generateShamarliRangeVideo(
       }
       activeSource = null;
     }
+
+    if (masterGainNode) {
+      try {
+        masterGainNode.disconnect();
+      } catch {
+        // ignore
+      }
+      masterGainNode = null;
+    }
+
     if (streamToClose) {
       streamToClose.getTracks().forEach((t) => {
         try {
@@ -738,6 +901,30 @@ export async function generateShamarliRangeVideo(
       });
       streamToClose = null;
     }
+
+    if (audioPlan) {
+      try {
+        audioPlan.release();
+      } catch {
+        // ignore
+      }
+      audioPlan = null;
+    }
+
+    // تحرير ذاكرة اللوحات الرسومية وبيانات التسجيل المؤقتة فوراً
+    if (staticCanvas) {
+      staticCanvas.width = 0;
+      staticCanvas.height = 0;
+      staticCanvas = null;
+    }
+    if (canvas) {
+      canvas.width = 0;
+      canvas.height = 0;
+      canvas = null;
+    }
+    chunks.length = 0;
+    logoImg = null;
+
     try {
       await audioCtx.close();
     } catch {
@@ -750,49 +937,41 @@ export async function generateShamarliRangeVideo(
       await audioCtx.resume();
     }
 
-    // 3) تحميل وفك ترميز صوت جميع الآيات بالكامل قبل بدء التسجيل (3 مسارات موثوقة تدعم CORS *)
-    let buffers: AudioBuffer[] | null = null;
-    let resolvedReciterName = reciterLabel || reciter.name;
-    let usedFallbackReciter = false;
+    // 3) اختيار مصدر الصوت الموحّد للمدى كله دون تحميل كل PCM في الذاكرة دفعة واحدة
+    let plan: StagedAudioSourcePlan | null = null;
 
-    // المسار 1: مجلد القارئ الدقيق آية-بآية في everyayah.com
+    // المسار 1: مجلد القارئ الدقيق آية-بآية في everyayah.com (CORS *)
     if (reciter.everyAyahFolder) {
-      const candidateBuffers: AudioBuffer[] = [];
-      let allOk = true;
-      for (let i = 0; i < ayahNumbers.length; i += 1) {
-        throwIfAborted(signal);
-        const n = ayahNumbers[i];
+      const primaryUrls = ayahNumbers.map((n) => {
         const s = String(surahNumber).padStart(3, '0');
         const a = String(n).padStart(3, '0');
-        const url = `https://everyayah.com/data/${reciter.everyAyahFolder}/${s}${a}.mp3`;
-        onProgress({
-          phase: 'preparing',
-          percent: Math.round(5 + (i / totalAyahs) * 20),
-          elapsedSec: 0,
-          totalSec: 0,
-          currentAyah: n,
-          totalAyahs,
-          statusText: `جارٍ تحميل صوت الآية ${toArabicDigits(n)} (${toArabicDigits(i + 1)}/${toArabicDigits(totalAyahs)})...`,
-        });
-        try {
-          const buf = await fetchAndDecodePerAyahBuffer(audioCtx, url, signal);
-          durationCache.set(`${reciter.everyAyahFolder}|${surahNumber}:${n}`, buf.duration);
-          candidateBuffers.push(buf);
-        } catch (err) {
-          if (signal.aborted) throw createAbortError();
-          console.warn('Primary everyayah load failed:', url, err);
-          allOk = false;
-          break;
-        }
-      }
-      if (allOk && candidateBuffers.length === ayahNumbers.length) {
-        buffers = candidateBuffers;
-      }
+        return `https://everyayah.com/data/${reciter.everyAyahFolder}/${s}${a}.mp3`;
+      });
+      plan = await prepareStagedEveryAyahPlan({
+        audioCtx,
+        urls: primaryUrls,
+        cachePrefix: reciter.everyAyahFolder,
+        surahNumber,
+        ayahNumbers,
+        resolvedReciterName: reciterLabel || reciter.name,
+        usedFallbackReciter: false,
+        signal,
+        onProbeProgress: (done, total, currentAyah) =>
+          onProgress({
+            phase: 'preparing',
+            percent: Math.round(8 + (done / total) * 6),
+            elapsedSec: 0,
+            totalSec: 0,
+            currentAyah,
+            totalAyahs,
+            statusText: `جارٍ التحقق من صوت الآية ${toArabicDigits(currentAyah)} (${toArabicDigits(done + 1)}/${toArabicDigits(total)})...`,
+          }),
+      });
     }
 
-    // المسار 2: سورة كاملة من MP3Quran + توقيتات ayat_timing الدقيقة (مثل أحمد الحواشي)
-    if (!buffers && reciter.server) {
-      const timedBuffers = await tryDecodeMp3QuranTimedRange({
+    // المسار 2: MP3Quran + توقيتات ayat_timing الدقيقة (Byte-Range CBR أولاً لتفادي تنزيل السورة كاملة)
+    if (!plan && reciter.server) {
+      plan = await prepareStagedMp3QuranPlan({
         audioCtx,
         reciter,
         surahNumber,
@@ -810,68 +989,94 @@ export async function generateShamarliRangeVideo(
             statusText,
           }),
       });
-      if (timedBuffers && timedBuffers.length === ayahNumbers.length) {
-        buffers = timedBuffers;
-        resolvedReciterName = reciter.name;
-        usedFallbackReciter = false;
-      }
     }
 
     // المسار 3: البديل الموثوق الداعم لـ CORS بالكامل (everyayah.com/data/Alafasy_128kbps)
-    if (!buffers) {
-      const fallbackBuffers: AudioBuffer[] = [];
-      for (let i = 0; i < ayahNumbers.length; i += 1) {
-        throwIfAborted(signal);
-        const n = ayahNumbers[i];
+    if (!plan) {
+      const fallbackUrls = ayahNumbers.map((n) => {
         const candidates = getAyahAudioUrlCandidates(
           reciter,
           surahNumber,
           n,
           globalStartOffset + n
         );
-        const fallbackUrl = candidates[candidates.length - 1];
-        onProgress({
-          phase: 'preparing',
-          percent: Math.round(8 + (i / totalAyahs) * 18),
-          elapsedSec: 0,
-          totalSec: 0,
-          currentAyah: n,
-          totalAyahs,
-          statusText: `جارٍ تحميل صوت الآية ${toArabicDigits(n)} (${toArabicDigits(i + 1)}/${toArabicDigits(totalAyahs)})...`,
-          resolvedReciterName: CORS_FALLBACK_RECITER_NAME,
-          usedFallbackReciter: true,
-        });
-        try {
-          const buf = await fetchAndDecodePerAyahBuffer(audioCtx, fallbackUrl, signal);
-          durationCache.set(`Alafasy_128kbps|${surahNumber}:${n}`, buf.duration);
-          fallbackBuffers.push(buf);
-        } catch (err) {
-          if (signal.aborted) throw createAbortError();
-          console.error('Failed to load/decode ayah audio (all sources):', {
-            surahNumber,
-            ayahNum: n,
-            fallbackUrl,
-            err,
-          });
-          throw new Error(
-            `تعذّر تحميل صوت الآية ${toArabicDigits(n)} — لن يتم إنشاء فيديو ناقص أو صامت. تحقّق من الاتصال بالإنترنت وحاول مرة أخرى.`
-          );
-        }
-      }
-      buffers = fallbackBuffers;
-      resolvedReciterName = CORS_FALLBACK_RECITER_NAME;
-      usedFallbackReciter = true;
+        return candidates[candidates.length - 1];
+      });
+      plan = await prepareStagedEveryAyahPlan({
+        audioCtx,
+        urls: fallbackUrls,
+        cachePrefix: 'Alafasy_128kbps',
+        surahNumber,
+        ayahNumbers,
+        resolvedReciterName: CORS_FALLBACK_RECITER_NAME,
+        usedFallbackReciter: true,
+        signal,
+        onProbeProgress: (done, total, currentAyah) =>
+          onProgress({
+            phase: 'preparing',
+            percent: Math.round(9 + (done / total) * 6),
+            elapsedSec: 0,
+            totalSec: 0,
+            currentAyah,
+            totalAyahs,
+            statusText: `جارٍ التحقق من صوت الآية ${toArabicDigits(currentAyah)} (${toArabicDigits(done + 1)}/${toArabicDigits(total)})...`,
+            resolvedReciterName: CORS_FALLBACK_RECITER_NAME,
+            usedFallbackReciter: true,
+          }),
+      });
     }
 
-    throwIfAborted(signal);
+    if (!plan) {
+      throw new Error(
+        `تعذّر تحميل صوت الآية ${toArabicDigits(startAyah)} — لن يتم إنشاء فيديو ناقص أو صامت. تحقّق من الاتصال بالإنترنت وحاول مرة أخرى.`
+      );
+    }
 
-    const totalDuration = buffers.reduce((sum, b) => sum + b.duration, 0);
+    audioPlan = plan;
+    const { resolvedReciterName, usedFallbackReciter } = plan;
+    let totalDuration = plan.totalEstimatedDuration;
     if (!Number.isFinite(totalDuration) || totalDuration <= 0.1) {
       throw new Error('مدة التلاوة المحمّلة غير صالحة؛ تم إيقاف توليد الفيديو.');
     }
 
-    // 4) تجهيز اللوحة 1080×1920 وحساب التخطيط مرة واحدة
-    const canvas = document.createElement('canvas');
+    // نفك ترميز الآية الأولى فقط قبل بدء التسجيل (آية واحدة في الذاكرة بدلاً من 10+)
+    onProgress({
+      phase: 'preparing',
+      percent: 16,
+      elapsedSec: 0,
+      totalSec: totalDuration,
+      currentAyah: startAyah,
+      totalAyahs,
+      statusText: `جارٍ تجهيز صوت الآية ${toArabicDigits(startAyah)}...`,
+      resolvedReciterName,
+      usedFallbackReciter,
+    });
+
+    let currentBufferPromise: Promise<AudioBuffer> | null = plan.loadAyahBuffer(0);
+    let firstBuffer: AudioBuffer | null;
+    try {
+      firstBuffer = await currentBufferPromise;
+    } catch (err) {
+      if (signal.aborted) throw createAbortError();
+      console.error('Failed to load/decode first ayah audio:', {
+        surahNumber,
+        ayahNum: startAyah,
+        err,
+      });
+      throw new Error(
+        `تعذّر تحميل صوت الآية ${toArabicDigits(startAyah)} — لن يتم إنشاء فيديو ناقص أو صامت. تحقّق من الاتصال بالإنترنت وحاول مرة أخرى.`
+      );
+    }
+    currentBufferPromise = null;
+    throwIfAborted(signal);
+
+    // تحديث المدة المتوقعة بالمدة الفعلية المفكوكة للآية الأولى
+    const actualPerAyah = [...plan.estimatedDurations];
+    actualPerAyah[0] = firstBuffer.duration;
+    totalDuration = actualPerAyah.reduce((sum, d) => sum + d, 0);
+
+    // 4) تجهيز اللوحة الثابتة 1080×1920 مرة واحدة فقط + لوحة الإخراج السريعة
+    canvas = document.createElement('canvas');
     canvas.width = VIDEO_WIDTH;
     canvas.height = VIDEO_HEIGHT;
     const ctx = canvas.getContext('2d');
@@ -879,7 +1084,15 @@ export async function generateShamarliRangeVideo(
       throw new Error('تعذّر إنشاء لوحة الرسم لتوليد الفيديو.');
     }
 
-    const layout = prepareShamarliCardLayout(ctx, {
+    staticCanvas = document.createElement('canvas');
+    staticCanvas.width = VIDEO_WIDTH;
+    staticCanvas.height = VIDEO_HEIGHT;
+    const staticCtx = staticCanvas.getContext('2d');
+    if (!staticCtx) {
+      throw new Error('تعذّر إنشاء طبقة الخلفية الثابتة لتوليد الفيديو.');
+    }
+
+    const layout = prepareShamarliCardLayout(staticCtx, {
       surahNumber,
       surahName,
       ayahNumber: startAyah,
@@ -892,22 +1105,51 @@ export async function generateShamarliRangeVideo(
       duration: totalDuration,
       resolution: '1080x1920',
       logoUrl,
+      themeId,
     });
 
+    const renderStaticForAyah = (activeAyah: number | null) => {
+      if (!ctx || !staticCanvas || !staticCtx) return;
+      drawShamarliStaticLayerToContext(staticCtx, layout, {
+        reciterName: resolvedReciterName,
+        logoImg,
+        translationText: combinedTranslation || null,
+        activeAyahNumber: activeAyah,
+      });
+      ctx.drawImage(staticCanvas, 0, 0);
+    };
+
+    // رسم الطبقات الثابتة مرة واحدة فقط (تدرج، إطار ذهبي، شعار، آيات الشمرلي، الترجمة، اسم القارئ)
+    let lastRenderedStaticAyah: number | null = totalAyahs > 1 ? startAyah : null;
+    renderStaticForAyah(lastRenderedStaticAyah);
+
+    const dynRegion = getShamarliDynamicAudioRegion(layout);
+
     const drawFrame = (elapsedSec: number) => {
+      if (!ctx || !staticCanvas) return;
       const clamped = Math.max(0, Math.min(totalDuration, elapsedSec));
       const ratio = totalDuration > 0 ? clamped / totalDuration : 0;
-      drawShamarliCardToContext(ctx, layout, {
-        reciterName: resolvedReciterName,
+      // إعادة رسم مستطيل لوحة الصوت فقط بدلاً من إعادة رسم 1080×1920 كاملة كل إطار
+      ctx.drawImage(
+        staticCanvas,
+        dynRegion.x,
+        dynRegion.y,
+        dynRegion.w,
+        dynRegion.h,
+        dynRegion.x,
+        dynRegion.y,
+        dynRegion.w,
+        dynRegion.h
+      );
+      drawShamarliDynamicOverlayToContext(ctx, layout, {
         progress: ratio,
         currentTime: clamped,
         duration: totalDuration,
-        logoImg,
-        translationText: combinedTranslation || null,
       });
     };
 
     drawFrame(0);
+    await yieldToMain();
 
     // 5) توجيه الصوت معاً إلى: وجهة التسجيل + سماعات الجهاز (بلا كتم)
     const recordDest = audioCtx.createMediaStreamDestination();
@@ -915,6 +1157,7 @@ export async function generateShamarliRangeVideo(
     masterGain.gain.value = 1.0;
     masterGain.connect(recordDest);
     masterGain.connect(audioCtx.destination);
+    masterGainNode = masterGain;
 
     const captureStreamFn = (canvas as HTMLCanvasElement & {
       captureStream?: (frameRate?: number) => MediaStream;
@@ -943,7 +1186,7 @@ export async function generateShamarliRangeVideo(
         : undefined
     );
 
-    const chunks: BlobPart[] = [];
+    chunks = [];
     recorder.ondataavailable = (ev) => {
       if (ev.data && ev.data.size > 0) {
         chunks.push(ev.data);
@@ -971,50 +1214,116 @@ export async function generateShamarliRangeVideo(
     let accumulatedBeforeCurrent = 0;
     let currentSegmentStartCtxTime = audioCtx.currentTime;
     let isInTail = false;
+    let isPausedForPrefetch = false;
+    let lastProgressReportMs = 0;
 
     const updateTick = () => {
-      if (signal.aborted) return;
+      if (signal.aborted || isCleanedUp) return;
       if (isInTail) {
         drawFrame(totalDuration);
         return;
       }
-      const segElapsed = Math.max(0, audioCtx.currentTime - currentSegmentStartCtxTime);
+      const segElapsed = isPausedForPrefetch
+        ? 0
+        : Math.max(0, audioCtx.currentTime - currentSegmentStartCtxTime);
       currentElapsed = Math.min(totalDuration, accumulatedBeforeCurrent + segElapsed);
       drawFrame(currentElapsed);
 
-      const percent = Math.min(99, Math.round((currentElapsed / totalDuration) * 100));
-      onProgress({
-        phase: 'recording',
-        percent,
-        elapsedSec: currentElapsed,
-        totalSec: totalDuration,
-        currentAyah: activeAyahNumber,
-        totalAyahs,
-        statusText:
-          totalAyahs > 1
-            ? `جارٍ تسجيل الفيديو مع صوت التلاوة (الآية ${toArabicDigits(activeAyahNumber)})...`
-            : 'جارٍ تسجيل الفيديو مع صوت التلاوة...',
-        resolvedReciterName,
-        usedFallbackReciter,
-      });
+      const nowMs = performance.now();
+      if (nowMs - lastProgressReportMs >= 80) {
+        lastProgressReportMs = nowMs;
+        const recRatio = totalDuration > 0 ? currentElapsed / totalDuration : 0;
+        const percent = Math.min(97, Math.max(18, Math.round(18 + recRatio * 79)));
+        onProgress({
+          phase: 'recording',
+          percent,
+          elapsedSec: currentElapsed,
+          totalSec: totalDuration,
+          currentAyah: activeAyahNumber,
+          totalAyahs,
+          statusText:
+            totalAyahs > 1
+              ? `جارٍ تسجيل الفيديو مع صوت التلاوة (الآية ${toArabicDigits(activeAyahNumber)})...`
+              : 'جارٍ تسجيل الفيديو مع صوت التلاوة...',
+          resolvedReciterName,
+          usedFallbackReciter,
+        });
+      }
     };
 
-    const rafLoop = () => {
+    const scheduleNextTick = () => {
       if (signal.aborted || isCleanedUp) return;
-      updateTick();
-      rafId = window.requestAnimationFrame(rafLoop);
+      if (typeof document !== 'undefined' && document.hidden) {
+        hiddenFallbackTimerId = window.setTimeout(() => {
+          hiddenFallbackTimerId = null;
+          updateTick();
+          scheduleNextTick();
+        }, 120);
+      } else {
+        rafId = window.requestAnimationFrame(() => {
+          rafId = null;
+          updateTick();
+          scheduleNextTick();
+        });
+      }
     };
-    rafId = window.requestAnimationFrame(rafLoop);
-    drawIntervalId = window.setInterval(updateTick, 50);
+    scheduleNextTick();
 
-    // 6) تشغيل كل آية بالترتيب وانتظار نهايتها الفعلية قبل الانتقال للتالية
-    for (let i = 0; i < buffers.length; i += 1) {
+    // 6) تشغيل كل آية على حدة مع استباق آية واحدة فقط وتحرير كل AudioBuffer فور انتهاء تشغيله
+    let nextBufferPromise: Promise<AudioBuffer> | null =
+      ayahNumbers.length > 1 ? plan.loadAyahBuffer(1) : null;
+    // نمنع unhandled rejection لو أُلغي أو فشلت الآية السابقة قبل انتظار التالية
+    nextBufferPromise?.catch(() => {});
+
+    let currentBuffer: AudioBuffer | null = firstBuffer;
+    firstBuffer = null;
+    for (let i = 0; i < ayahNumbers.length; i += 1) {
       throwIfAborted(signal);
-      const buffer = buffers[i];
       activeAyahNumber = ayahNumbers[i];
 
+      if (!currentBuffer) {
+        isPausedForPrefetch = true;
+        try {
+          currentBuffer = await (nextBufferPromise || plan.loadAyahBuffer(i));
+        } catch (err) {
+          if (signal.aborted) throw createAbortError();
+          console.error('Failed to load/decode ayah audio during staged recording:', {
+            surahNumber,
+            ayahNum: activeAyahNumber,
+            err,
+          });
+          throw new Error(
+            `تعذّر تحميل صوت الآية ${toArabicDigits(activeAyahNumber)} — لن يتم إنشاء فيديو ناقص أو صامت. تحقّق من الاتصال بالإنترنت وحاول مرة أخرى.`
+          );
+        }
+        isPausedForPrefetch = false;
+        throwIfAborted(signal);
+
+        actualPerAyah[i] = currentBuffer.duration;
+        totalDuration = actualPerAyah.reduce((sum, d) => sum + d, 0);
+
+        // بدء استباق الآية التالية فور بدء تشغيل الحالية (بحد أقصى آية واحدة مسبقة في الذاكرة)
+        if (i + 1 < ayahNumbers.length) {
+          nextBufferPromise = plan.loadAyahBuffer(i + 1);
+          nextBufferPromise.catch(() => {});
+        } else {
+          nextBufferPromise = null;
+        }
+      } else if (i === 0 && ayahNumbers.length > 1) {
+        // تم بدء استباق الآية 1 بالفعل أعلاه
+      }
+
+      const bufferToPlay = currentBuffer;
+      const playDuration = bufferToPlay.duration;
+
+      if (totalAyahs > 1 && lastRenderedStaticAyah !== activeAyahNumber) {
+        lastRenderedStaticAyah = activeAyahNumber;
+        renderStaticForAyah(activeAyahNumber);
+        drawFrame(accumulatedBeforeCurrent);
+      }
+
       const src = audioCtx.createBufferSource();
-      src.buffer = buffer;
+      src.buffer = bufferToPlay;
       src.connect(masterGain);
       activeSource = src;
 
@@ -1030,6 +1339,7 @@ export async function generateShamarliRangeVideo(
           src.onended = null;
           if (activeSource === src) activeSource = null;
           try {
+            src.buffer = null;
             src.disconnect();
           } catch {
             // ignore
@@ -1049,7 +1359,7 @@ export async function generateShamarliRangeVideo(
 
         const safetyTimer = window.setTimeout(
           () => finish(),
-          Math.ceil(buffer.duration * 1000) + 1500
+          Math.ceil(playDuration * 1000) + 1500
         );
 
         signal.addEventListener('abort', onAbort, { once: true });
@@ -1057,7 +1367,9 @@ export async function generateShamarliRangeVideo(
         src.start(0);
       });
 
-      accumulatedBeforeCurrent += buffer.duration;
+      // تحرير مرجع الصوت المنتهي فوراً من الذاكرة قبل الانتقال للآية التالية
+      currentBuffer = null;
+      accumulatedBeforeCurrent += playDuration;
       drawFrame(accumulatedBeforeCurrent);
     }
 
@@ -1066,25 +1378,18 @@ export async function generateShamarliRangeVideo(
     drawFrame(totalDuration);
     onProgress({
       phase: 'finalizing',
-      percent: 99,
+      percent: 98,
       elapsedSec: totalDuration,
       totalSec: totalDuration,
       currentAyah: endAyah,
       totalAyahs,
-      statusText: 'جارٍ إنهاء وحفظ الفيديو...',
+      statusText: 'جارٍ إنهاء وتجهيز الفيديو...',
       resolvedReciterName,
       usedFallbackReciter,
     });
     await waitAbortable(TAIL_MARGIN_MS, signal);
 
-    if (rafId !== null) {
-      window.cancelAnimationFrame(rafId);
-      rafId = null;
-    }
-    if (drawIntervalId !== null) {
-      window.clearInterval(drawIntervalId);
-      drawIntervalId = null;
-    }
+    stopDrawLoops();
 
     recorder.stop();
     await stoppedPromise;
@@ -1092,8 +1397,11 @@ export async function generateShamarliRangeVideo(
     throwIfAborted(signal);
 
     const finalMime = recorder.mimeType || mimeType || 'video/webm';
-    const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
+    const ext = finalMime.toLowerCase().includes('mp4') ? 'mp4' : 'webm';
     const blob = new Blob(chunks, { type: finalMime });
+    // تفريغ مصفوفة الشظايا المؤقتة فوراً لتقليص استهلاك الذاكرة إلى النصف
+    chunks.length = 0;
+
     if (blob.size < 1024) {
       throw new Error('لم ينتج ملف فيديو صالح عن التسجيل؛ يرجى إعادة المحاولة.');
     }
@@ -1103,6 +1411,18 @@ export async function generateShamarliRangeVideo(
         ? `rooh-wa-rayhan-${surahNumber}-${startAyah}-to-${endAyah}.${ext}`
         : `rooh-wa-rayhan-${surahNumber}-${startAyah}.${ext}`;
     const file = new File([blob], fileName, { type: finalMime });
+
+    onProgress({
+      phase: 'finalizing',
+      percent: 100,
+      elapsedSec: totalDuration,
+      totalSec: totalDuration,
+      currentAyah: endAyah,
+      totalAyahs,
+      statusText: 'اكتمل توليد الفيديو بنجاح',
+      resolvedReciterName,
+      usedFallbackReciter,
+    });
 
     await cleanupMedia();
 

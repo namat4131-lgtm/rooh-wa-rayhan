@@ -193,8 +193,8 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
         }
         className={`shrink-0 overflow-hidden transition-all duration-200 flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 sm:gap-2 ${
           isControlsVisible
-            ? 'min-h-[44px] py-1.5 px-2.5 sm:px-3.5 mx-2 sm:mx-4 mt-1 mb-0.5 rounded-2xl border opacity-100 pointer-events-auto shadow-xs'
-            : 'h-0 min-h-0 p-0 m-0 border-0 opacity-0 pointer-events-none'
+            ? 'min-h-[44px] py-1.5 px-2.5 sm:px-3.5 mx-2 sm:mx-4 mt-1 mb-0.5 rounded-2xl border opacity-100 visible pointer-events-auto shadow-xs'
+            : 'h-0 min-h-0 p-0 m-0 border-0 opacity-0 invisible pointer-events-none'
         }`}
       >
         {/* اليمين: الجزء الحالي + اسم السورة ورقم ترتيبها */}
@@ -202,6 +202,7 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
           <button
             type="button"
             data-testid="mushaf-top-juz-corner"
+            tabIndex={isControlsVisible ? 0 : -1}
             onClick={(e) => {
               e.stopPropagation();
               onOpenJuzModal();
@@ -220,6 +221,7 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
           <button
             type="button"
             data-testid="mushaf-top-surah-corner"
+            tabIndex={isControlsVisible ? 0 : -1}
             onClick={(e) => {
               e.stopPropagation();
               onOpenSurahModal();
@@ -250,6 +252,7 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
           <button
             type="button"
             data-testid="mushaf-hizb-badge"
+            tabIndex={isControlsVisible ? 0 : -1}
             onClick={(e) => {
               e.stopPropagation();
               onOpenHizb();
@@ -271,6 +274,7 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
           <button
             type="button"
             data-testid="mushaf-top-virtue-btn"
+            tabIndex={isControlsVisible ? 0 : -1}
             onClick={(e) => {
               e.stopPropagation();
               onOpenVirtue();
@@ -291,6 +295,7 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
           <button
             type="button"
             data-testid="mushaf-top-reason-btn"
+            tabIndex={isControlsVisible ? 0 : -1}
             onClick={(e) => {
               e.stopPropagation();
               onOpenReason();
@@ -546,8 +551,8 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
         }
         className={`shrink-0 overflow-hidden transition-all duration-200 grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 sm:gap-2 ${
           isControlsVisible
-            ? 'min-h-[48px] py-1.5 px-2.5 sm:px-4 mx-2 sm:mx-4 mb-1 mt-0.5 rounded-2xl border opacity-100 pointer-events-auto shadow-sm'
-            : 'h-0 min-h-0 p-0 m-0 border-0 opacity-0 pointer-events-none'
+            ? 'min-h-[48px] py-1.5 px-2.5 sm:px-4 mx-2 sm:mx-4 mb-1 mt-0.5 rounded-2xl border opacity-100 visible pointer-events-auto shadow-sm'
+            : 'h-0 min-h-0 p-0 m-0 border-0 opacity-0 invisible pointer-events-none'
         }`}
       >
         {/* اليمين: سهم الرجوع + الميكروفون + الصوت */}
@@ -555,6 +560,7 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
           <button
             type="button"
             data-testid="mushaf-back-btn"
+            tabIndex={isControlsVisible ? 0 : -1}
             onClick={(e) => {
               e.stopPropagation();
               onBack();
@@ -574,6 +580,7 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
           <button
             type="button"
             data-testid="tarteel-mic-btn"
+            tabIndex={isControlsVisible ? 0 : -1}
             onClick={(e) => {
               e.stopPropagation();
               onToggleTarteel();
@@ -606,6 +613,7 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
           <button
             type="button"
             data-testid="mushaf-audio-btn"
+            tabIndex={isControlsVisible ? 0 : -1}
             onClick={(e) => {
               e.stopPropagation();
               onOpenAudio();
@@ -636,6 +644,7 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
         <button
           type="button"
           data-testid="mushaf-page-oval"
+          tabIndex={isControlsVisible ? 0 : -1}
           onClick={(e) => {
             e.stopPropagation();
             onOpenJumpModal();
@@ -669,6 +678,7 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
           <button
             type="button"
             data-testid="mushaf-tafsir-btn"
+            tabIndex={isControlsVisible ? 0 : -1}
             onClick={(e) => {
               e.stopPropagation();
               onOpenTafsir();
@@ -688,6 +698,7 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
           <button
             type="button"
             data-testid="mushaf-theme-btn"
+            tabIndex={isControlsVisible ? 0 : -1}
             onClick={(e) => {
               e.stopPropagation();
               onOpenThemesModal();

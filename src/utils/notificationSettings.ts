@@ -83,11 +83,45 @@ export function saveNotificationPrefs(prefs: AppNotificationPrefs): void {
   }
 }
 
+export type PrayerNotificationState = 'enabled' | 'denied' | 'unset';
+
+const PRAYER_NOTIF_STATE_KEY = 'rwr_prayer_notif_state_v1';
+
 export function getBrowserNotificationPermission(): NotificationPermission | 'unsupported' {
   if (typeof window === 'undefined' || !('Notification' in window)) {
     return 'unsupported';
   }
   return Notification.permission;
+}
+
+export function getPrayerNotificationState(): PrayerNotificationState {
+  const browserPerm = getBrowserNotificationPermission();
+  if (browserPerm === 'denied') {
+    return 'denied';
+  }
+  let stored: string | null = null;
+  try {
+    stored = localStorage.getItem(PRAYER_NOTIF_STATE_KEY);
+  } catch {
+    stored = null;
+  }
+  if (stored === 'denied') return 'denied';
+  if (stored === 'enabled' && browserPerm === 'granted') return 'enabled';
+  if (browserPerm === 'granted' && getNotificationPrefs().prayerAdhan && stored !== 'disabled') {
+    return 'enabled';
+  }
+  return 'unset';
+}
+
+export function setPrayerNotificationState(state: PrayerNotificationState): void {
+  try {
+    localStorage.setItem(PRAYER_NOTIF_STATE_KEY, state);
+  } catch {
+    // ignore storage errors
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('rwr-prayer-notif-state-changed', { detail: state }));
+  }
 }
 
 export async function requestAppNotificationPermissionOnce(): Promise<
@@ -99,11 +133,36 @@ export async function requestAppNotificationPermissionOnce(): Promise<
   if (typeof window === 'undefined' || !('Notification' in window)) {
     return 'unsupported';
   }
+  if (Notification.permission === 'denied') {
+    setPrayerNotificationState('denied');
+    return 'denied';
+  }
   try {
     const res = await Notification.requestPermission();
+    if (res === 'granted') {
+      setPrayerNotificationState('enabled');
+      saveNotificationPrefs({ ...current, prayerAdhan: true, permissionAskedOnce: true });
+    } else if (res === 'denied') {
+      setPrayerNotificationState('denied');
+    }
     return res;
   } catch {
-    return Notification.permission;
+    const fallback = Notification.permission as NotificationPermission;
+    if (fallback === 'denied') setPrayerNotificationState('denied');
+    return fallback;
+  }
+}
+
+export function disablePrayerNotificationsByUser(): void {
+  const current = getNotificationPrefs();
+  saveNotificationPrefs({ ...current, prayerAdhan: false, permissionAskedOnce: true });
+  try {
+    localStorage.setItem(PRAYER_NOTIF_STATE_KEY, 'unset');
+  } catch {
+    // ignore
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('rwr-prayer-notif-state-changed', { detail: 'unset' }));
   }
 }
 

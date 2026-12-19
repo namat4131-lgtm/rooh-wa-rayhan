@@ -21,6 +21,11 @@ import {
   toEasternArabicDigits,
 } from '../utils/shareCardGenerator';
 import { buildAyahRangeAudioFile } from '../utils/ayahAudioShare';
+import {
+  buildSafeMediaFileName,
+  downloadBlobToDevice,
+  shareFileNatively,
+} from '../utils/mediaDownload';
 import { ShamarliAudioCard, ShamarliAudioCardAyah } from './ShamarliAudioCard';
 import { Clapperboard } from 'lucide-react';
 
@@ -88,6 +93,7 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [cardBlob, setCardBlob] = useState<Blob | null>(null);
+  const [cardFile, setCardFile] = useState<File | null>(null);
   const [isGeneratingCard, setIsGeneratingCard] = useState<boolean>(false);
 
   const [isPreparingAudio, setIsPreparingAudio] = useState<boolean>(false);
@@ -203,7 +209,7 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
     ]
   );
 
-  // توليد ومعاينة البطاقة فوراً عند تغير السمة أو النطاق أو تفعيل عبارة التطبيق
+  // توليد ومعاينة البطاقة وتجهيز كائن File مسبقاً للحفاظ على تفعيل المستخدم (user-activation) عند الضغط على مشاركة
   useEffect(() => {
     if (!isOpen || shareMode !== 'image') return;
 
@@ -215,11 +221,15 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
         if (cancelled) return;
         setCardBlob(blob);
         if (blob) {
+          const safeName = buildSafeMediaFileName(cardPayload.fileName || 'ayah_card', 'png');
+          setCardFile(new File([blob], safeName, { type: 'image/png' }));
           const url = URL.createObjectURL(blob);
           setPreviewUrl((prev) => {
             if (prev) URL.revokeObjectURL(prev);
             return url;
           });
+        } else {
+          setCardFile(null);
         }
       })
       .finally(() => {
@@ -231,15 +241,26 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
     };
   }, [isOpen, shareMode, cardPayload]);
 
-  // تنظيف رابط المعاينة عند الإغلاق
+  // تنظيف رابط المعاينة وكائنات الصورة من الذاكرة عند الإغلاق أو إلغاء التركيب
   useEffect(() => {
     if (!isOpen) {
+      setCardBlob(null);
+      setCardFile(null);
       setPreviewUrl((prev) => {
         if (prev) URL.revokeObjectURL(prev);
         return null;
       });
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    return () => {
+      setPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+    };
+  }, []);
 
   if (!isOpen) return null;
 
@@ -250,12 +271,11 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
   ].join('\n\n');
 
   const triggerDownloadBlob = (blob: Blob, fileName: string) => {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    const res = downloadBlobToDevice(blob, fileName);
+    if (!res.ok) {
+      setStatusNotice(res.error || 'تعذّر بدء تنزيل الملف.');
+    }
+    return res.ok;
   };
 
   const handleSaveCardOnly = async () => {
@@ -264,43 +284,50 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
       setStatusNotice('تعذّر تجهيز صورة البطاقة.');
       return;
     }
-    triggerDownloadBlob(blob, `${cardPayload.fileName || 'ayah_card'}.png`);
-    onNotify('تم حفظ بطاقة الآيات على جهازك بنجاح');
+    const fileName = buildSafeMediaFileName(cardPayload.fileName || 'ayah_card', 'png');
+    if (triggerDownloadBlob(blob, fileName)) {
+      setStatusNotice('تم إرسال صورة البطاقة إلى مجلد التنزيلات (Downloads).');
+      onNotify('تم حفظ بطاقة الآيات على جهازك بنجاح');
+    }
   };
 
   const handleExecutePrimaryShare = async () => {
     setStatusNotice(null);
 
-    // 1. مشاركة صورة (البطاقة الاحترافية)
+    // 1. مشاركة صورة (البطاقة الاحترافية) عبر قائمة مشاركة النظام مباشرة دون await مسبق يكسر user-activation
     if (shareMode === 'image') {
-      const blob = cardBlob || (await renderShareCardBlob(cardPayload));
-      if (!blob) {
-        setStatusNotice('تعذّر تجهيز صورة البطاقة حالياً.');
+      let fileToShare = cardFile;
+      let blobToFallback = cardBlob;
+      if (!fileToShare) {
+        const rendered = await renderShareCardBlob(cardPayload);
+        if (!rendered) {
+          setStatusNotice('تعذّر تجهيز صورة البطاقة حالياً.');
+          return;
+        }
+        blobToFallback = rendered;
+        const safeName = buildSafeMediaFileName(cardPayload.fileName || 'ayah_card', 'png');
+        fileToShare = new File([rendered], safeName, { type: 'image/png' });
+        setCardBlob(rendered);
+        setCardFile(fileToShare);
+      }
+
+      const shareResult = await shareFileNatively(fileToShare);
+      if (shareResult === 'shared') {
+        onClose();
+        return;
+      }
+      if (shareResult === 'aborted') {
         return;
       }
 
-      const fileName = `${cardPayload.fileName || 'ayah_card'}.png`;
-      const file = new File([blob], fileName, { type: 'image/png' });
-
-      if (typeof navigator !== 'undefined' && navigator.share) {
-        try {
-          if (!navigator.canShare || navigator.canShare({ files: [file] })) {
-            await navigator.share({
-              title: fullRangeRef,
-              text: formattedPlainShareText,
-              files: [file],
-            });
-            onClose();
-            return;
-          }
-        } catch (err) {
-          if (err instanceof DOMException && err.name === 'AbortError') return;
-        }
+      if (shareResult === 'unsupported') {
+        setStatusNotice('مشاركة الصور مباشرة غير مدعومة في هذا المتصفح — اضغط «حفظ» لتنزيل البطاقة ومشاركتها.');
+      } else {
+        setStatusNotice('تعذّر فتح قائمة المشاركة حالياً — اضغط «حفظ» لتنزيل البطاقة ومشاركتها.');
       }
-
-      triggerDownloadBlob(blob, fileName);
-      onNotify('تم حفظ البطاقة المصممة على جهازك لتشاركها بسهولة');
-      onClose();
+      if (blobToFallback && shareResult === 'failed') {
+        // نبقي زر الحفظ واضحاً دون إجبار تنزيل صامت يخفي السبب
+      }
       return;
     }
 
@@ -369,26 +396,18 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
           type: 'audio/mpeg',
         });
 
-        if (typeof navigator !== 'undefined' && navigator.share) {
-          try {
-            if (!navigator.canShare || navigator.canShare({ files: [audioFile] })) {
-              await navigator.share({
-                title: `${fullRangeRef} — ${selectedReciter.name}`,
-                text: audioCaption,
-                files: [audioFile],
-              });
-              onClose();
-              return;
-            }
-          } catch (err) {
-            if (err instanceof DOMException && err.name === 'AbortError') {
-              return;
-            }
-          }
+        const audioShareRes = await shareFileNatively(audioFile);
+        if (audioShareRes === 'shared') {
+          onClose();
+          return;
+        }
+        if (audioShareRes === 'aborted') {
+          return;
         }
 
-        triggerDownloadBlob(result.blob, result.fileName);
-        onNotify('تم تجهيز وحفظ ملف التلاوة الصوتي (MP3) للمشاركة');
+        if (triggerDownloadBlob(result.blob, result.fileName)) {
+          onNotify('تم تجهيز وحفظ ملف التلاوة الصوتي (MP3) للمشاركة');
+        }
         onClose();
         return;
       }

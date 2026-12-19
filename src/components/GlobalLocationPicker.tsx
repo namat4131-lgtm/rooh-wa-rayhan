@@ -155,9 +155,11 @@ export const GlobalLocationPicker: React.FC<GlobalLocationPickerProps> = ({
     if (!countryDetail || !selectedState) return [];
     const base = getEnrichedCitiesForState(countryDetail.iso2, selectedState);
     if (geoNamesCities.length === 0) return base;
+    const stateCodeStr = String(selectedState.id);
+    const stateGeoCities = geoNamesCities.filter((gn) => gn.admin1Code === stateCodeStr);
+    const sourceGeo = stateGeoCities.length > 0 ? stateGeoCities : geoNamesCities;
     const mergedBase = base.map((city) => {
-      // مطابقة جغرافية قريبة (أقل من ~12 كم) مع GeoNames cities5000 لجلب الاسم العربي الرسمي وIANA timezone وadmin2
-      const gnMatch = geoNamesCities.find(
+      const gnMatch = sourceGeo.find(
         (gn) => Math.abs(gn.lat - city.lat) < 0.11 && Math.abs(gn.lng - city.lng) < 0.11
       );
       if (!gnMatch) return city;
@@ -168,7 +170,8 @@ export const GlobalLocationPicker: React.FC<GlobalLocationPickerProps> = ({
         admin2Name: gnMatch.admin2Name || city.admin2Name,
       };
     });
-  const seen = new Set(mergedBase.map((c) => `${c.nameEn.toLowerCase()}|${c.lat.toFixed(2)}|${c.lng.toFixed(2)}`)); const geoAll = geoNamesCities.filter((gn) => !seen.has(`${gn.nameEn.toLowerCase()}|${gn.lat.toFixed(2)}|${gn.lng.toFixed(2)}`)).map((gn) => ({ nameEn: gn.nameEn, nameAr: gn.nameAr || gn.nameEn, lat: gn.lat, lng: gn.lng, timezone: gn.timezone, admin2Name: gn.admin2Name })); return [...mergedBase, ...geoAll]; }, [countryDetail, selectedState, geoNamesCities]);
+    return mergedBase;
+  }, [countryDetail, selectedState, geoNamesCities]);
 
   const filteredCities = useMemo(() => {
     const q = normalizeLocationSearch(citySearch);
@@ -208,7 +211,15 @@ export const GlobalLocationPicker: React.FC<GlobalLocationPickerProps> = ({
     setGpsError(getLocationErrorGuidance(res.reason));
   };
 
-  const handleSaveManual = (cityOverride?: any) => { const cityToSave = cityOverride && cityOverride.nameEn ? cityOverride : selectedCity;
+  const handleSaveManual = (cityOverride?: {
+    nameEn: string;
+    nameAr?: string;
+    lat: number;
+    lng: number;
+    timezone?: string;
+    admin2Name?: string;
+  }) => {
+    const cityToSave = cityOverride && cityOverride.nameEn ? cityOverride : selectedCity;
     if (!countryDetail) return;
     const countryName = countryDetail.nameAr || countryDetail.nameEn;
 
@@ -228,6 +239,7 @@ export const GlobalLocationPicker: React.FC<GlobalLocationPickerProps> = ({
         lat: cityToSave.lat,
         lng: cityToSave.lng,
         timezone: cityToSave.timezone || fallbackTz,
+        source: 'manual',
       });
       onResolved(saved);
       return;
@@ -244,6 +256,7 @@ export const GlobalLocationPicker: React.FC<GlobalLocationPickerProps> = ({
         cityName: selectedCounty.nameAr || selectedCounty.nameEn,
         lat: selectedCounty.lat,
         lng: selectedCounty.lng,
+        source: 'manual',
       });
       onResolved(saved);
       return;
@@ -258,6 +271,7 @@ export const GlobalLocationPicker: React.FC<GlobalLocationPickerProps> = ({
         cityName: selectedState.nameAr || selectedState.nameEn,
         lat: selectedState.lat,
         lng: selectedState.lng,
+        source: 'manual',
       });
       onResolved(saved);
       return;
@@ -269,11 +283,233 @@ export const GlobalLocationPicker: React.FC<GlobalLocationPickerProps> = ({
       cityName: countryName,
       lat: countryDetail?.lat || 24.7136,
       lng: countryDetail?.lng || 46.6753,
+      source: 'manual',
     });
     onResolved(saved);
   };
 
-  const activeCountrySummary = countries.find((c) => c.iso2 === selectedCountryCode); const currentCityName = selectedCity ? (selectedCity.nameAr || selectedCity.nameEn) : (countryDetail?.nameAr || countryDetail?.nameEn || activeCountrySummary?.nameAr || ''); const q = citySearch.trim().toLowerCase(); const searchCountries = q ? countries.filter((c: any) => (c.nameAr || '').includes(citySearch.trim()) || (c.nameEn || '').toLowerCase().includes(q)).slice(0, 6) : []; if (compact) { return (<div dir="rtl" className="w-full rounded-2xl border p-3 space-y-2 text-right" style={{ backgroundColor: 'var(--theme-card)', borderColor: 'var(--theme-border)', color: 'var(--theme-text)' }}><div className="flex items-center gap-2"><MapPin className="w-4 h-4 shrink-0" /><span className="text-sm font-bold truncate">{currentCityName || 'المدينة الحالية'}</span>{selectedCity && countryDetail ? <span className="text-[11px] truncate" style={{ color: 'var(--theme-text-muted)' }}>{countryDetail.nameAr || countryDetail.nameEn}</span> : null}</div><div className="flex items-center gap-2"><div className="relative flex-1"><Search className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" /><input value={citySearch} onChange={(e) => setCitySearch(e.target.value)} placeholder="ابحث عن مدينة أو دولة…" className="w-full rounded-xl border pr-9 pl-3 py-2.5 text-sm outline-none" style={{ backgroundColor: 'var(--theme-bg)', borderColor: 'var(--theme-border)', color: 'var(--theme-text)' }} /></div>{showGpsButton ? <button type="button" onClick={handleUseGps} disabled={isLoadingGps} aria-label="الموقع الدقيق GPS" className="shrink-0 min-h-[44px] px-3 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-60" style={{ backgroundColor: 'var(--theme-primary)', color: 'var(--theme-primary-text)' }}>{isLoadingGps ? <Loader2 className="w-4 h-4 animate-spin" /> : <LocateFixed className="w-4 h-4" />}GPS</button> : null}</div>{q ? <div className="max-h-56 overflow-y-auto overscroll-contain space-y-1">{searchCountries.map((c: any) => <button key={c.iso2} type="button" onClick={() => { setSelectedCountryCode(c.iso2); setCitySearch(''); }} className="w-full text-right rounded-xl px-3 py-2.5 text-sm cursor-pointer" style={{ backgroundColor: 'var(--theme-bg)' }}>{c.nameAr || c.nameEn}</button>)}{filteredCities.slice(0, 40).map((ci: any) => <button key={`${ci.nameEn}|${ci.lat}|${ci.lng}`} type="button" onClick={() => { setSelectedCityKey(`${ci.nameEn}|${ci.lat}|${ci.lng}`); setCitySearch(''); handleSaveManual(ci); }} className="w-full text-right rounded-xl px-3 py-2.5 text-sm cursor-pointer" style={{ backgroundColor: 'var(--theme-bg)' }}>{ci.nameAr && ci.nameAr !== ci.nameEn ? `${ci.nameAr} – ${ci.nameEn}` : ci.nameEn}</button>)}{!searchCountries.length && !filteredCities.length ? <p className="text-xs px-1 py-2" style={{ color: 'var(--theme-text-muted)' }}>لا نتائج مطابقة</p> : null}</div> : null}{gpsError ? <p className="text-[11px] leading-relaxed" style={{ color: 'var(--theme-text-muted)' }}>{gpsError?.title}: {gpsError?.summary}</p> : null}</div>); }
+  const activeCountrySummary = countries.find((c) => c.iso2 === selectedCountryCode);
+
+  if (compact) {
+    // في الوضع المضغوط نعرض اختيار الدولة/المحافظة/المدينة مباشرة بخط واضح وسريع
+    const q = normalizeLocationSearch(citySearch);
+    const searchCountries = q
+      ? countries
+          .filter(
+            (c) =>
+              normalizeLocationSearch(c.nameAr).includes(q) ||
+              normalizeLocationSearch(c.nameEn).includes(q) ||
+              c.iso2.toLowerCase() === q
+          )
+          .slice(0, 6)
+      : [];
+    const matchingInCountry = q
+      ? geoNamesCities
+          .filter(
+            (gn) =>
+              normalizeLocationSearch(gn.nameEn).includes(q) ||
+              normalizeLocationSearch(gn.nameAr).includes(q)
+          )
+          .slice(0, 40)
+      : [];
+
+    return (
+      <div
+        dir="rtl"
+        className="w-full rounded-2xl border p-3 space-y-2.5 text-right"
+        style={{
+          backgroundColor: 'var(--theme-surface)',
+          borderColor: 'var(--theme-border)',
+          color: 'var(--theme-text)',
+        }}
+      >
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none opacity-60" />
+            <input
+              value={citySearch}
+              onChange={(e) => setCitySearch(e.target.value)}
+              placeholder="ابحث باسم دولة أو مدينة داخلها..."
+              className="w-full rounded-xl border pr-9 pl-3 py-2.5 text-xs sm:text-sm outline-none"
+              style={{
+                backgroundColor: 'var(--theme-bg)',
+                borderColor: 'var(--theme-border)',
+                color: 'var(--theme-text)',
+              }}
+            />
+          </div>
+          {showGpsButton ? (
+            <button
+              type="button"
+              onClick={handleUseGps}
+              disabled={isLoadingGps}
+              aria-label="الموقع الدقيق GPS"
+              className="shrink-0 min-h-[42px] px-3 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              style={{
+                backgroundColor: 'var(--theme-primary)',
+                color: 'var(--theme-primary-text)',
+              }}
+            >
+              {isLoadingGps ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <LocateFixed className="w-4 h-4" />
+              )}
+              <span>GPS</span>
+            </button>
+          ) : null}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <select
+            aria-label="الدولة"
+            value={selectedCountryCode}
+            onChange={(e) => setSelectedCountryCode(e.target.value)}
+            className="w-full rounded-xl border px-3 py-2 text-xs font-medium outline-none"
+            style={{
+              backgroundColor: 'var(--theme-bg)',
+              borderColor: 'var(--theme-border)',
+              color: 'var(--theme-text)',
+            }}
+          >
+            {countries.map((c) => (
+              <option key={c.iso2} value={c.iso2}>
+                {c.nameAr !== c.nameEn ? `${c.nameAr} — ${c.nameEn}` : c.nameEn}
+              </option>
+            ))}
+          </select>
+
+          {countryDetail && countryDetail.states.length > 0 && (
+            <select
+              aria-label="الولاية أو المحافظة"
+              value={selectedStateId ?? ''}
+              onChange={(e) => {
+                const nextId = Number(e.target.value);
+                setSelectedStateId(Number.isFinite(nextId) ? nextId : null);
+                setSelectedCountyId(null);
+                setSelectedCityKey(null);
+              }}
+              className="w-full rounded-xl border px-3 py-2 text-xs font-medium outline-none"
+              style={{
+                backgroundColor: 'var(--theme-bg)',
+                borderColor: 'var(--theme-border)',
+                color: 'var(--theme-text)',
+              }}
+            >
+              {countryDetail.states.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.nameAr !== s.nameEn ? `${s.nameAr} — ${s.nameEn}` : s.nameEn}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+
+        {q ? (
+          <div className="max-h-56 overflow-y-auto overscroll-contain space-y-1">
+            {searchCountries.map((c) => (
+              <button
+                key={c.iso2}
+                type="button"
+                onClick={() => {
+                  setSelectedCountryCode(c.iso2);
+                  setCitySearch('');
+                }}
+                className="w-full text-right rounded-xl px-3 py-2 text-xs font-bold border flex items-center justify-between cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--theme-bg)',
+                  borderColor: 'var(--theme-border)',
+                }}
+              >
+                <span>{c.nameAr !== c.nameEn ? `${c.nameAr} — ${c.nameEn}` : c.nameEn}</span>
+                <span className="text-[10px] opacity-70">دولة</span>
+              </button>
+            ))}
+            {matchingInCountry.map((ci) => (
+              <button
+                key={`${ci.admin1Code}|${ci.nameEn}|${ci.lat}|${ci.lng}`}
+                type="button"
+                onClick={() => {
+                  setCitySearch('');
+                  handleSaveManual({
+                    nameEn: ci.nameEn,
+                    nameAr: ci.nameAr || undefined,
+                    lat: ci.lat,
+                    lng: ci.lng,
+                    timezone: ci.timezone,
+                  });
+                }}
+                className="w-full text-right rounded-xl px-3 py-2 text-xs border flex items-center justify-between gap-2 cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--theme-bg)',
+                  borderColor: 'var(--theme-border)',
+                }}
+              >
+                <span className="font-bold truncate">
+                  {ci.nameAr && ci.nameAr !== ci.nameEn ? `${ci.nameAr} — ${ci.nameEn}` : ci.nameEn}
+                </span>
+                <span className="text-[10px] opacity-70 shrink-0">{ci.timezone}</span>
+              </button>
+            ))}
+            {!searchCountries.length && !matchingInCountry.length && (
+              <p className="text-xs px-1 py-2" style={{ color: 'var(--theme-text-muted)' }}>
+                لا نتائج مطابقة داخل {activeCountrySummary?.nameAr || 'الدولة المختارة'}
+              </p>
+            )}
+          </div>
+        ) : (
+          enrichedCities.length > 0 && (
+            <div className="space-y-2">
+              <select
+                aria-label="المدينة"
+                value={
+                  selectedCity
+                    ? `${selectedCity.nameEn}|${selectedCity.lat}|${selectedCity.lng}`
+                    : ''
+                }
+                onChange={(e) => setSelectedCityKey(e.target.value)}
+                className="w-full rounded-xl border px-3 py-2 text-xs font-medium outline-none"
+                style={{
+                  backgroundColor: 'var(--theme-bg)',
+                  borderColor: 'var(--theme-border)',
+                  color: 'var(--theme-text)',
+                }}
+              >
+                {filteredCities.map((ci) => {
+                  const key = `${ci.nameEn}|${ci.lat}|${ci.lng}`;
+                  return (
+                    <option key={key} value={key}>
+                      {ci.nameAr && ci.nameAr !== ci.nameEn
+                        ? `${ci.nameAr} — ${ci.nameEn}`
+                        : ci.nameEn}
+                    </option>
+                  );
+                })}
+              </select>
+              <button
+                type="button"
+                onClick={() => handleSaveManual()}
+                className="w-full py-2.5 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--theme-primary)',
+                  color: 'var(--theme-primary-text)',
+                }}
+              >
+                <Check className="w-4 h-4" />
+                <span>{saveButtonLabel}</span>
+              </button>
+            </div>
+          )
+        )}
+
+        {gpsError ? (
+          <p className="text-[11px] leading-relaxed" style={{ color: 'var(--theme-text-muted)' }}>
+            {gpsError.title}: {gpsError.summary}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
 
   return (
     <div dir="rtl" className="space-y-3 text-right">
@@ -548,7 +784,7 @@ export const GlobalLocationPicker: React.FC<GlobalLocationPickerProps> = ({
 
             <button
               type="button"
-              onClick={handleSaveManual}
+              onClick={() => handleSaveManual()}
               className={`w-full rounded-xl font-bold flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer ${
                 compact ? 'py-2.5 px-3 text-xs sm:text-sm' : 'py-3 px-4 text-sm'
               }`}

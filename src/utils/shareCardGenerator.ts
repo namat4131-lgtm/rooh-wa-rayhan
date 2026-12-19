@@ -531,6 +531,15 @@ export async function renderShareCardBlob(payload: ShareCardPayload): Promise<Bl
 
   try {
     if (document.fonts) {
+      const fontLoads: Promise<unknown>[] = [document.fonts.ready];
+      if (typeof document.fonts.load === 'function') {
+        if (payload.useUthmaniFont) {
+          fontLoads.push(document.fonts.load('400 48px "UthmanicHafs"'));
+        }
+        fontLoads.push(document.fonts.load('600 42px "Amiri"'));
+        fontLoads.push(document.fonts.load('600 28px "Cairo"'));
+      }
+      await Promise.allSettled(fontLoads);
       await document.fonts.ready;
     }
   } catch {

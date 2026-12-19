@@ -1,6 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { X, Download, Share2, Copy, Check } from 'lucide-react';
 import { toArabicDigits } from '../views/MushafView';
+import {
+  buildSafeMediaFileName,
+  downloadBlobToDevice,
+  shareFileNatively,
+} from '../utils/mediaDownload';
 
 export interface SharedAyahItem {
   numberInSurah: number;
@@ -58,11 +63,18 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
 }) => {
   const [isCopied, setIsCopied] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [shareNotice, setShareNotice] = useState<string | null>(null);
+  const [preparedFile, setPreparedFile] = useState<File | null>(null);
+  const preparedBlobRef = useRef<Blob | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (isOpen) {
       void ensureUthmaniMushafFontLoaded();
+    } else {
+      preparedBlobRef.current = null;
+      setPreparedFile(null);
+      setShareNotice(null);
     }
   }, [isOpen]);
 
@@ -293,23 +305,59 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
     });
   };
 
+  const ensurePreparedImage = async (): Promise<{ blob: Blob; file: File } | null> => {
+    if (preparedBlobRef.current && preparedFile) {
+      return { blob: preparedBlobRef.current, file: preparedFile };
+    }
+    const blob = await buildMushafImageBlob();
+    if (!blob) return null;
+    const fileName = buildSafeMediaFileName(
+      `Ayah_${surahName}_${firstAyahNum}${lastAyahNum !== firstAyahNum ? `-${lastAyahNum}` : ''}`,
+      'png'
+    );
+    const file = new File([blob], fileName, { type: 'image/png' });
+    preparedBlobRef.current = blob;
+    setPreparedFile(file);
+    return { blob, file };
+  };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    setShareNotice(null);
+    preparedBlobRef.current = null;
+    setPreparedFile(null);
+    void buildMushafImageBlob().then((blob) => {
+      if (cancelled || !blob) return;
+      const fileName = buildSafeMediaFileName(
+        `Ayah_${surahName}_${firstAyahNum}${lastAyahNum !== firstAyahNum ? `-${lastAyahNum}` : ''}`,
+        'png'
+      );
+      preparedBlobRef.current = blob;
+      setPreparedFile(new File([blob], fileName, { type: 'image/png' }));
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, surahName, firstAyahNum, lastAyahNum, pageNumber, includeAppAttribution, effectiveAyahs.length]);
+
   const handleDownloadImage = async () => {
     if (isGenerating) return;
     setIsGenerating(true);
+    setShareNotice(null);
     try {
-      const blob = await buildMushafImageBlob();
-      if (!blob) {
-        setIsGenerating(false);
+      const prepared = await ensurePreparedImage();
+      if (!prepared) {
+        setShareNotice('تعذّر تجهيز صورة الآية.');
         return;
       }
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `Ayah_${surahName}_${firstAyahNum}${
-        lastAyahNum !== firstAyahNum ? `-${lastAyahNum}` : ''
-      }.png`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      const res = downloadBlobToDevice(prepared.blob, prepared.file.name);
+      if (res.ok) {
+        setShareNotice('تم إرسال الصورة إلى مجلد التنزيلات (Downloads).');
+      } else {
+        setShareNotice(res.error || 'تعذّر حفظ الصورة.');
+      }
     } finally {
       setIsGenerating(false);
     }
@@ -317,39 +365,33 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
 
   const handleShareImageOrText = async () => {
     if (isGenerating) return;
-    setIsGenerating(true);
-    try {
-      const blob = await buildMushafImageBlob();
-      if (blob && navigator.share) {
-        const file = new File(
-          [blob],
-          `Ayah_${surahName}_${firstAyahNum}.png`,
-          { type: 'image/png' }
-        );
-        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
-          try {
-            await navigator.share({
-              title: `${formattedSurahTitle} — ${rangeLabel}`,
-              text: `${effectiveAyahs.map((a) => `${a.text.trim()} ﴿${toArabicDigits(a.numberInSurah)}﴾`).join(' ')}\n[سورة ${surahName}: ${rangeLabel}]`,
-              files: [file]
-            });
-            setIsGenerating(false);
-            return;
-          } catch {
-            // Fallback to downloading the PNG if file sharing is cancelled or blocked in iframe
-          }
+    setShareNotice(null);
+
+    // استخدام الملف الجاهز مسبقاً للحفاظ على user-activation داخل نقرة المستخدم
+    let fileToShare = preparedFile;
+    if (!fileToShare) {
+      setIsGenerating(true);
+      try {
+        const prepared = await ensurePreparedImage();
+        if (!prepared) {
+          setShareNotice('تعذّر تجهيز صورة الآية.');
+          return;
         }
+        fileToShare = prepared.file;
+      } finally {
+        setIsGenerating(false);
       }
-      if (blob) {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `Ayah_${surahName}_${firstAyahNum}.png`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
-      }
-    } finally {
-      setIsGenerating(false);
+    }
+
+    const shareRes = await shareFileNatively(fileToShare);
+    if (shareRes === 'shared' || shareRes === 'aborted') {
+      return;
+    }
+
+    if (shareRes === 'unsupported') {
+      setShareNotice('مشاركة الصور مباشرة غير مدعومة في هذا المتصفح — اضغط «حفظ كصورة (PNG)» لتنزيلها ومشاركتها.');
+    } else {
+      setShareNotice('تعذّر فتح قائمة المشاركة حالياً — اضغط «حفظ كصورة (PNG)» لتنزيلها ومشاركتها.');
     }
   };
 
@@ -467,6 +509,12 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
             </div>
           </div>
         </div>
+
+        {shareNotice && (
+          <p className="text-xs font-bold text-center px-3 py-2 rounded-xl bg-amber-500/15 text-amber-800 dark:text-amber-200 border border-amber-500/35">
+            {shareNotice}
+          </p>
+        )}
 
         {/* Action Buttons */}
         <div className="grid grid-cols-3 gap-2.5 pt-2 border-t border-stone-200 dark:border-white/10">

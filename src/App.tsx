@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, startTransition } from 'react';
+import React, { useState, useEffect, useRef, useCallback, startTransition, lazy, Suspense } from 'react';
 import { Sun, Moon, Palette, Check } from 'lucide-react';
 import { backStack } from './utils/backStack';
 import { getLastViewedPage, saveLastViewedPage } from './utils/quranStorage';
@@ -13,13 +13,10 @@ import {
   applyThemeToDocument,
 } from './utils/themeSystem';
 import {
-  POPULAR_CITIES,
-  LocationCity,
-  CalculationMethodId,
-  AsrMethodId,
   calculatePrayerTimes,
   formatTime12HourAr,
 } from './utils/prayerTimes';
+import { getSavedPrayerSettings } from './utils/locationManager';
 import {
   PrayerKey,
   AdhanConfig,
@@ -37,22 +34,66 @@ import {
   saveNotificationPrefs,
   buildUpcomingAzkarSchedule,
 } from './utils/notificationSettings';
-import { Dashboard } from './components/Dashboard';
-import { AzkarView, AzkarCategoryId } from './components/AzkarView';
-import { SeerahView } from './components/SeerahView';
-import { QiblaView } from './components/QiblaView';
-import { HadithBookView } from './components/HadithBookView';
-import { TasbihView } from './components/TasbihView';
-import { AdhanView } from './components/AdhanView';
-import { AsmaAllahView } from './components/AsmaAllahView';
-import { DuasView } from './components/DuasView';
-import { AboutAppView } from './components/AboutAppView';
+import type { AzkarCategoryId } from './components/AzkarView';
 import { SplashScreen } from './components/SplashScreen';
-import { ShareCardModal } from './components/ShareCardModal';
-import { NotificationSettingsModal } from './components/NotificationSettingsModal';
-import { FullScreenAdhanOverlay } from './components/FullScreenAdhanOverlay';
-import { PrayerTimesModal } from './components/PrayerTimesModal';
 import { MushafView } from './views/MushafView';
+
+const Dashboard = lazy(() =>
+  import('./components/Dashboard').then((m) => ({ default: m.Dashboard }))
+);
+const AzkarView = lazy(() =>
+  import('./components/AzkarView').then((m) => ({ default: m.AzkarView }))
+);
+const SeerahView = lazy(() =>
+  import('./components/SeerahView').then((m) => ({ default: m.SeerahView }))
+);
+const QiblaView = lazy(() =>
+  import('./components/QiblaView').then((m) => ({ default: m.QiblaView }))
+);
+const HadithBookView = lazy(() =>
+  import('./components/HadithBookView').then((m) => ({ default: m.HadithBookView }))
+);
+const TasbihView = lazy(() =>
+  import('./components/TasbihView').then((m) => ({ default: m.TasbihView }))
+);
+const AdhanView = lazy(() =>
+  import('./components/AdhanView').then((m) => ({ default: m.AdhanView }))
+);
+const AsmaAllahView = lazy(() =>
+  import('./components/AsmaAllahView').then((m) => ({ default: m.AsmaAllahView }))
+);
+const DuasView = lazy(() =>
+  import('./components/DuasView').then((m) => ({ default: m.DuasView }))
+);
+const AboutAppView = lazy(() =>
+  import('./components/AboutAppView').then((m) => ({ default: m.AboutAppView }))
+);
+const ShareCardModal = lazy(() =>
+  import('./components/ShareCardModal').then((m) => ({ default: m.ShareCardModal }))
+);
+const NotificationSettingsModal = lazy(() =>
+  import('./components/NotificationSettingsModal').then((m) => ({
+    default: m.NotificationSettingsModal,
+  }))
+);
+const FullScreenAdhanOverlay = lazy(() =>
+  import('./components/FullScreenAdhanOverlay').then((m) => ({
+    default: m.FullScreenAdhanOverlay,
+  }))
+);
+const PrayerTimesModal = lazy(() =>
+  import('./components/PrayerTimesModal').then((m) => ({ default: m.PrayerTimesModal }))
+);
+
+const LazySectionFallback: React.FC = () => (
+  <div
+    dir="rtl"
+    className="flex-1 flex items-center justify-center py-16 text-sm font-semibold opacity-70"
+    style={{ color: 'var(--theme-text-muted)' }}
+  >
+    جارٍ التحميل...
+  </div>
+);
 
 type AppView =
   | 'dashboard'
@@ -91,47 +132,7 @@ interface ActiveAdhanAlert {
   volume: number;
 }
 
-function readCurrentPrayerSettings(): {
-  city: LocationCity;
-  methodId: CalculationMethodId;
-  asrMethodId: AsrMethodId;
-} {
-  let city = POPULAR_CITIES[0];
-  let methodId: CalculationMethodId = 'umm_al_qura';
-  let asrMethodId: AsrMethodId = 'standard';
 
-  try {
-    const savedCity = localStorage.getItem('rwr_selected_city_v2');
-    if (savedCity) {
-      const parsed = JSON.parse(savedCity);
-      if (parsed && typeof parsed.lat === 'number' && typeof parsed.lng === 'number') {
-        city = parsed;
-      }
-    }
-    const savedMethod = localStorage.getItem('rwr_calc_method_v1') as CalculationMethodId | null;
-    if (savedMethod) methodId = savedMethod;
-    const savedAsr = localStorage.getItem('rwr_asr_method_v1') as AsrMethodId | null;
-    if (savedAsr) asrMethodId = savedAsr;
-  } catch {
-    // ignore storage errors
-  }
-
-  return { city, methodId, asrMethodId };
-}
-
-function buildPrayerDate(baseDate: Date, timeStr: string): number {
-  const [hStr, mStr] = timeStr.split(':');
-  const d = new Date(
-    baseDate.getFullYear(),
-    baseDate.getMonth(),
-    baseDate.getDate(),
-    Number(hStr) || 0,
-    Number(mStr) || 0,
-    0,
-    0
-  );
-  return d.getTime();
-}
 
 export default function App() {
   const isOnline = useOnlineStatus();
@@ -212,12 +213,15 @@ export default function App() {
         overrideConfig?: AdhanConfig;
       }
     ) => {
+
       const config = options?.overrideConfig || getAdhanConfig();
-      const { city, methodId, asrMethodId } = readCurrentPrayerSettings();
+      const { city, methodId, asrMethodId } = getSavedPrayerSettings();
       const now = new Date();
       const summary = calculatePrayerTimes(city.lat, city.lng, now, {
         methodId,
+        countryCode: city.countryCode,
         asrMethodId,
+        timeZone: city.timezone,
       });
       const matchedPrayer = summary.prayers.find((p) => p.id === prayerKey);
       const prayerName = matchedPrayer?.nameAr || PRAYER_NAMES_AR[prayerKey];
@@ -366,17 +370,24 @@ export default function App() {
 
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
 
-    const { city, methodId, asrMethodId } = readCurrentPrayerSettings();
+    const { city, methodId, asrMethodId } = getSavedPrayerSettings();
     const today = new Date();
-    const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+    const tomorrow = new Date(today.getTime() + 24 * 60 * 60 * 1000);
 
-    const todaySummary = calculatePrayerTimes(city.lat, city.lng, today, { methodId, asrMethodId });
+    const todaySummary = calculatePrayerTimes(city.lat, city.lng, today, {
+      methodId,
+      countryCode: city.countryCode,
+      asrMethodId,
+      timeZone: city.timezone,
+    });
     const tomorrowSummary = calculatePrayerTimes(city.lat, city.lng, tomorrow, {
       methodId,
+      countryCode: city.countryCode,
       asrMethodId,
+      timeZone: city.timezone,
     });
 
-    const mapDayPrayers = (dayDate: Date, summary: ReturnType<typeof calculatePrayerTimes>) =>
+    const mapDayPrayers = (summary: ReturnType<typeof calculatePrayerTimes>) =>
       ADHAN_PRAYER_KEYS.map((key) => {
         const prayer = summary.prayers.find((p) => p.id === key);
         const voice = resolveAdhanVoiceForPrayer(config, key);
@@ -384,7 +395,7 @@ export default function App() {
           key,
           nameAr: prayer?.nameAr || PRAYER_NAMES_AR[key],
           time12Ar: prayer ? formatTime12HourAr(prayer.timeStr) : '',
-          timestamp: prayer ? buildPrayerDate(dayDate, prayer.timeStr) : 0,
+          timestamp: prayer?.timestamp || 0,
           enabled: Boolean(config.masterEnabled && config[key]?.enabled),
           voiceName: voice.name,
         };
@@ -393,9 +404,10 @@ export default function App() {
     const payload = {
       masterEnabled: config.masterEnabled,
       cityName: city.name,
+      timezone: city.timezone || '',
       prayers: [
-        ...mapDayPrayers(today, todaySummary),
-        ...mapDayPrayers(tomorrow, tomorrowSummary),
+        ...mapDayPrayers(todaySummary),
+        ...mapDayPrayers(tomorrowSummary),
       ],
     };
 
@@ -428,9 +440,30 @@ export default function App() {
       .catch(() => {});
   }, [notificationPrefs]);
 
-  // مزامنة الجدول عند التشغيل وتغير إعدادات المدينة أو الأذان أو التنبيهات
+  // مزامنة الجدول بعد خمول الإقلاع الأول وعند أي تغيير في الموقع أو طريقة الحساب
   useEffect(() => {
-    syncAdhanScheduleToServiceWorker();
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    let timerId: number | null = null;
+    let idleId: number | null = null;
+    if (typeof win.requestIdleCallback === 'function') {
+      idleId = win.requestIdleCallback(() => syncAdhanScheduleToServiceWorker(), { timeout: 2500 });
+    } else {
+      timerId = window.setTimeout(() => syncAdhanScheduleToServiceWorker(), 1200);
+    }
+    const handleLocationChanged = () => {
+      setPrayerSettingsVersion((v) => v + 1);
+    };
+    window.addEventListener('rwr-location-changed', handleLocationChanged);
+    return () => {
+      window.removeEventListener('rwr-location-changed', handleLocationChanged);
+      if (idleId !== null && typeof win.cancelIdleCallback === 'function') {
+        win.cancelIdleCallback(idleId);
+      }
+      if (timerId !== null) window.clearTimeout(timerId);
+    };
   }, [prayerSettingsVersion, adhanConfigVersion, notificationPrefs, syncAdhanScheduleToServiceWorker]);
 
   // مراقبة مواعيد أذكار الصباح والمساء والنوم في الواجهة أيضاً وإرسال إشعار بشعار التطبيق
@@ -599,9 +632,9 @@ export default function App() {
         if (!config.masterEnabled) return;
 
         const now = new Date();
-        const { city, methodId, asrMethodId } = readCurrentPrayerSettings();
-        const dateKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
-        const cacheKey = `${dateKey}|${city.lat}|${city.lng}|${methodId}|${asrMethodId}`;
+        const { city, methodId, asrMethodId } = getSavedPrayerSettings();
+        const dateKey = `${now.getUTCFullYear()}-${now.getUTCMonth() + 1}-${now.getUTCDate()}`;
+        const cacheKey = `${dateKey}|${city.lat}|${city.lng}|${city.timezone || ''}|${methodId}|${asrMethodId}`;
 
         let summary: ReturnType<typeof calculatePrayerTimes>;
         if (prayerSummaryCacheRef.current?.key === cacheKey) {
@@ -609,7 +642,9 @@ export default function App() {
         } else {
           summary = calculatePrayerTimes(city.lat, city.lng, now, {
             methodId,
+            countryCode: city.countryCode,
             asrMethodId,
+            timeZone: city.timezone,
           });
           prayerSummaryCacheRef.current = { key: cacheKey, summary };
         }
@@ -619,10 +654,9 @@ export default function App() {
         for (const key of ADHAN_PRAYER_KEYS) {
           if (!config[key]?.enabled) continue;
           const prayer = summary.prayers.find((p) => p.id === key);
-          if (!prayer) continue;
+          if (!prayer || !prayer.timestamp) continue;
 
-          const prayerMs = buildPrayerDate(now, prayer.timeStr);
-          const diffMs = nowMs - prayerMs;
+          const diffMs = nowMs - prayer.timestamp;
           // نافذة 75 ثانية لضمان إطلاق الأذان حتى لو استيقظ الهاتف بعد ثوانٍ من دخول الوقت
           if (diffMs < 0 || diffMs > 75 * 1000) continue;
 
@@ -857,17 +891,19 @@ export default function App() {
 
       {/* شاشة تنبيه الأذان الكاملة عند دخول وقت الصلاة */}
       {activeAdhanAlert && (
-        <FullScreenAdhanOverlay
-          prayerName={activeAdhanAlert.prayerName}
-          prayerTimeAr={activeAdhanAlert.prayerTimeAr}
-          cityName={activeAdhanAlert.cityName}
-          voiceName={activeAdhanAlert.voiceName}
-          countryGroup={activeAdhanAlert.countryGroup}
-          isPlaying={isAlertAudioPlaying}
-          autoplayBlocked={isAutoplayBlocked}
-          onStop={handleDismissAdhanAlert}
-          onReplay={handleReplayAlertAudio}
-        />
+        <Suspense fallback={null}>
+          <FullScreenAdhanOverlay
+            prayerName={activeAdhanAlert.prayerName}
+            prayerTimeAr={activeAdhanAlert.prayerTimeAr}
+            cityName={activeAdhanAlert.cityName}
+            voiceName={activeAdhanAlert.voiceName}
+            countryGroup={activeAdhanAlert.countryGroup}
+            isPlaying={isAlertAudioPlaying}
+            autoplayBlocked={isAutoplayBlocked}
+            onStop={handleDismissAdhanAlert}
+            onReplay={handleReplayAlertAudio}
+          />
+        </Suspense>
       )}
 
       {/* العرض النشط */}
@@ -882,6 +918,7 @@ export default function App() {
         </div>
       ) : (
         <main className="flex-1 w-full max-w-full flex flex-col pb-[var(--rwr-safe-bottom,0px)]">
+          <Suspense fallback={<LazySectionFallback />}>
           {currentView === 'dashboard' && (
             <Dashboard
               currentPage={currentPage}
@@ -961,28 +998,37 @@ export default function App() {
           {currentView === 'about' && (
             <AboutAppView onBack={() => navigateTo('dashboard')} />
           )}
+          </Suspense>
         </main>
       )}
 
       {/* نافذة تفاصيل مواقيت الصلاة والمدن */}
       {isPrayerTimesOpen && (
-        <PrayerTimesModal
-          isOpen={isPrayerTimesOpen}
-          onClose={handleClosePrayerTimes}
-          isOnline={isOnline}
-        />
+        <Suspense fallback={null}>
+          <PrayerTimesModal
+            isOpen={isPrayerTimesOpen}
+            onClose={handleClosePrayerTimes}
+            isOnline={isOnline}
+          />
+        </Suspense>
       )}
 
       {/* نافذة إعدادات تنبيهات الأذان والأذكار */}
-      <NotificationSettingsModal
-        isOpen={isNotificationSettingsOpen}
-        prefs={notificationPrefs}
-        onUpdatePrefs={handleUpdateNotificationPrefs}
-        onClose={() => setIsNotificationSettingsOpen(false)}
-      />
+      {isNotificationSettingsOpen && (
+        <Suspense fallback={null}>
+          <NotificationSettingsModal
+            isOpen={isNotificationSettingsOpen}
+            prefs={notificationPrefs}
+            onUpdatePrefs={handleUpdateNotificationPrefs}
+            onClose={() => setIsNotificationSettingsOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* نافذة مشاركة البطاقات المصممة والنصوص لجميع أقسام التطبيق */}
-      <ShareCardModal />
+      <Suspense fallback={null}>
+        <ShareCardModal />
+      </Suspense>
     </div>
   );
 }

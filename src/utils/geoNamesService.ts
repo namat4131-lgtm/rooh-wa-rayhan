@@ -1,40 +1,12 @@
 /**
- * خدمة GeoNames cities5000 المحلية المحمّلة عند الطلب (CC BY 4.0)
- * - 70,246 مدينة، 14,121 اسماً عربياً رسمياً من alternateNamesV2 (ar)
- * - منطقة زمنية IANA لكل مدينة، مع admin1 (المحافظة/الولاية) وadmin2 (القضاء/المقاطعة)
- * - مجزّأة إلى 267 رُقعة مكانية (10°×10°) تُحمَّل عند الطلب فقط وتُخزَّن في Cache API للعمل دون إنترنت
- * - البحث عن أقرب مدينة يتم محلياً بالكامل بمعادلة Haversine دون أي اتصال خارجي أو IP geolocation
+ * خدمة تحديد أقرب مدينة محلياً بالكامل بمعادلة Haversine دون أي اتصال خارجي أو IP geolocation.
+ * تعتمد على قاعدة البيانات المحلية المضمنة (/data/locations/ + المدن العربية والعالمية الرئيسية)
+ * مع تعيين المنطقة الزمنية IANA الدقيقة لكل دولة وإحداثيات.
  */
-
-const CACHE_NAME = 'rwr-geonames-v1';
-const META_URL = '/data/geonames/meta.json';
-const TILE_URL_PREFIX = '/data/geonames/tiles/';
-const COUNTRY_URL_PREFIX = '/data/geonames/by-country/';
-
-interface GeoNamesMeta {
-  source: string;
-  license: string;
-  totalCities: number;
-  withArabicNames: number;
-  countries: Array<[string, string, string]>; // [iso2, nameEn, nameAr]
-  timezones: string[];
-  tiles: string[];
-}
-
-interface GeoNamesTilePayload {
-  a1: string[];
-  a2: string[];
-  // [nameEn, nameAr, lat, lng, ccIdx, tzIdx, a1Idx, a2Idx]
-  c: Array<[string, string, number, number, number, number, number, number]>;
-}
-
-export interface GeoNamesCountryPayload {
-  cc: string;
-  a1: Record<string, string>;
-  a2: Record<string, string>;
-  // [nameEn, nameAr, lat, lng, tzIdx, a1Code, a2Code]
-  c: Array<[string, string, number, number, number, string, string]>;
-}
+import { POPULAR_CITIES } from './prayerTimes';
+import { ARAB_COUNTRIES } from '../data/arabLocations';
+import { loadGlobalCountriesIndex, loadGlobalCountryDetail } from './globalLocationService';
+import { resolveTimezoneForCoords } from './timezoneResolver';
 
 export interface NearestCityResult {
   nameEn: string;
@@ -63,77 +35,6 @@ export interface GeoNamesCityEntry {
   admin2Name: string;
 }
 
-let metaCache: GeoNamesMeta | null = null;
-let metaPromise: Promise<GeoNamesMeta | null> | null = null;
-let tileSetCache: Set<string> | null = null;
-
-const tileCache = new Map<string, GeoNamesTilePayload>();
-const countryCache = new Map<string, GeoNamesCountryPayload>();
-
-async function fetchJsonWithOfflineCache<T>(url: string): Promise<T | null> {
-  // 1) قراءة من Cache API أولاً للعمل الفوري دون إنترنت بعد أول تنزيل
-  if (typeof caches !== 'undefined') {
-    try {
-      const cache = await caches.open(CACHE_NAME);
-      const cachedResp = await cache.match(url);
-      if (cachedResp && cachedResp.ok) {
-        return (await cachedResp.json()) as T;
-      }
-    } catch {
-      // ignore Cache API access issues
-    }
-  }
-
-  // 2) جلب عند الطلب وتخزين نسخة محلية للعمل دون إنترنت لاحقاً
-  try {
-    const resp = await fetch(url);
-    if (!resp.ok) return null;
-    if (typeof caches !== 'undefined') {
-      try {
-        const cache = await caches.open(CACHE_NAME);
-        await cache.put(url, resp.clone());
-      } catch {
-        // ignore quota errors
-      }
-    }
-    return (await resp.json()) as T;
-  } catch {
-    return null;
-  }
-}
-
-export async function loadGeoNamesMeta(): Promise<GeoNamesMeta | null> {
-  if (metaCache) return metaCache;
-  if (metaPromise) return metaPromise;
-
-  metaPromise = fetchJsonWithOfflineCache<GeoNamesMeta>(META_URL).then((data) => {
-    if (data && Array.isArray(data.countries) && Array.isArray(data.timezones)) {
-      metaCache = data;
-      tileSetCache = new Set(data.tiles || []);
-      return data;
-    }
-    metaPromise = null;
-    return null;
-  });
-
-  return metaPromise;
-}
-
-async function loadTile(tileId: string): Promise<GeoNamesTilePayload | null> {
-  const cached = tileCache.get(tileId);
-  if (cached) return cached;
-  if (tileSetCache && !tileSetCache.has(tileId)) return null;
-
-  const payload = await fetchJsonWithOfflineCache<GeoNamesTilePayload>(
-    `${TILE_URL_PREFIX}${tileId}.json`
-  );
-  if (payload && Array.isArray(payload.c)) {
-    tileCache.set(tileId, payload);
-    return payload;
-  }
-  return null;
-}
-
 /**
  * معادلة Haversine لحساب المسافة السطحية بالكيلومتر بين نقطتين على الأرض
  */
@@ -157,146 +58,207 @@ export function haversineDistanceKm(
   return R * c;
 }
 
-function wrapLngTile(lngBucket: number): number {
-  let v = lngBucket;
-  while (v < -180) v += 360;
-  while (v >= 180) v -= 360;
-  return v;
+function findArabicKnownCityNear(
+  lat: number,
+  lng: number,
+  maxDistKm: number = 25
+): { name: string; countryName?: string; region?: string; countryCode?: string; timezone?: string; dist: number } | null {
+  let best: {
+    name: string;
+    countryName?: string;
+    region?: string;
+    countryCode?: string;
+    timezone?: string;
+    dist: number;
+  } | null = null;
+
+  for (const p of POPULAR_CITIES) {
+    const dist = haversineDistanceKm(lat, lng, p.lat, p.lng);
+    if (dist <= maxDistKm && (!best || dist < best.dist)) {
+      best = {
+        name: p.name,
+        countryName: p.country,
+        region: p.region,
+        countryCode: p.countryCode,
+        timezone: p.timezone,
+        dist,
+      };
+    }
+  }
+
+  for (const country of ARAB_COUNTRIES) {
+    const cc = country.id.toUpperCase();
+    for (const gov of country.governorates) {
+      for (const ct of gov.cities) {
+        const dist = haversineDistanceKm(lat, lng, ct.lat, ct.lng);
+        if (dist <= maxDistKm && (!best || dist < best.dist)) {
+          best = {
+            name: ct.name,
+            countryName: country.name,
+            region: gov.name,
+            countryCode: cc,
+            timezone: resolveTimezoneForCoords(cc, ct.lat, ct.lng),
+            dist,
+          };
+        }
+      }
+    }
+  }
+
+  return best;
 }
 
 /**
- * إيجاد أقرب مدينة لإحداثيات GPS من قاعدة cities5000 المحلية بمعادلة Haversine
- * - يحمّل فقط الرقعة المكانية المحيطة (10°×10°) وتُخزَّن للعمل دون إنترنت بعد أول تنزيل
+ * إيجاد أقرب مدينة لإحداثيات GPS من البيانات المحلية المضمنة (دون أي طلبات 404 خارجية أو داخلية).
  */
 export async function findNearestCityOffline(
   lat: number,
   lng: number
 ): Promise<NearestCityResult | null> {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  const meta = await loadGeoNamesMeta();
-  if (!meta) return null;
 
-  const baseLat = Math.floor(lat / 10) * 10;
-  const baseLng = Math.floor(lng / 10) * 10;
+  let bestResult: NearestCityResult | null = null;
 
-  // نحدد الرقعة الأساسية، وإن كانت النقطة قريبة من حافة الرقعة (< 1.5 درجة) نضيف الجوار لتجنب إغفال مدينة أقرب عبر الحد
-  const candidateIds = new Set<string>();
-  const primaryId = `${baseLat}_${wrapLngTile(baseLng)}`;
-  candidateIds.add(primaryId);
-
-  const nearSouth = lat - baseLat < 1.5;
-  const nearNorth = baseLat + 10 - lat < 1.5;
-  const nearWest = lng - baseLng < 1.5;
-  const nearEast = baseLng + 10 - lng < 1.5;
-
-  const latOffsets = [0];
-  if (nearSouth) latOffsets.push(-10);
-  if (nearNorth) latOffsets.push(10);
-
-  const lngOffsets = [0];
-  if (nearWest) lngOffsets.push(-10);
-  if (nearEast) lngOffsets.push(10);
-
-  for (const dl of latOffsets) {
-    for (const dg of lngOffsets) {
-      const id = `${baseLat + dl}_${wrapLngTile(baseLng + dg)}`;
-      if (!tileSetCache || tileSetCache.has(id)) {
-        candidateIds.add(id);
-      }
-    }
+  // 1) مطابقة سريعة مع المدن المعروفة والمدن العربية (أسماء عربية دقيقة ومناطق زمنية مضمونة)
+  const localKnown = findArabicKnownCityNear(lat, lng, 35);
+  if (localKnown && localKnown.dist <= 20 && localKnown.countryCode) {
+    return {
+      nameEn: localKnown.name,
+      nameAr: localKnown.name,
+      displayName: localKnown.name,
+      lat,
+      lng,
+      countryCode: localKnown.countryCode,
+      countryNameEn: localKnown.countryName || '',
+      countryNameAr: localKnown.countryName || '',
+      admin1Name: localKnown.region || '',
+      admin2Name: '',
+      timezone:
+        localKnown.timezone || resolveTimezoneForCoords(localKnown.countryCode, lat, lng) || 'UTC',
+      distanceKm: Math.round(localKnown.dist * 10) / 10,
+    };
   }
 
-  let loadedTiles = (
-    await Promise.all(Array.from(candidateIds).map((id) => loadTile(id)))
-  ).filter((t): t is GeoNamesTilePayload => t !== null);
+  // 2) البحث في قاعدة الدول والمدن العالمية (/data/locations/index.json + أقرب دولتين)
+  try {
+    const countries = await loadGlobalCountriesIndex();
+    const ranked = countries
+      .map((c) => ({
+        country: c,
+        dist: haversineDistanceKm(lat, lng, c.lat, c.lng),
+      }))
+      .sort((a, b) => a.dist - b.dist)
+      .slice(0, 4);
 
-  // إذا كانت الرقعة خالية (مثلاً وسط بحر أو صحراء شاسعة)، نوسّع للرقع الـ 8 المجاورة
-  if (loadedTiles.length === 0) {
-    const neighborIds: string[] = [];
-    for (const dl of [-10, 0, 10]) {
-      for (const dg of [-10, 0, 10]) {
-        if (dl === 0 && dg === 0) continue;
-        const id = `${baseLat + dl}_${wrapLngTile(baseLng + dg)}`;
-        if (!tileSetCache || tileSetCache.has(id)) {
-          neighborIds.push(id);
+    // إذا كان لدينا تطابق عربي قريب، نضمن فحص دولته أيضاً حتى لو كان مركز دولته أبعد
+    const candidateCodes = new Set(ranked.map((r) => r.country.iso2));
+    if (localKnown?.countryCode) candidateCodes.add(localKnown.countryCode.toUpperCase());
+
+    const details = await Promise.all(
+      Array.from(candidateCodes).map((cc) => loadGlobalCountryDetail(cc))
+    );
+
+    let bestDist = Infinity;
+    for (const detail of details) {
+      if (!detail) continue;
+      for (const state of detail.states) {
+        if (state.cities && state.cities.length > 0) {
+          for (const [cityNameEn, cLat, cLng] of state.cities) {
+            const d = haversineDistanceKm(lat, lng, cLat, cLng);
+            if (d < bestDist) {
+              bestDist = d;
+              const arMatch = findArabicKnownCityNear(cLat, cLng, 18);
+              const displayName = arMatch?.name || cityNameEn;
+              bestResult = {
+                nameEn: cityNameEn,
+                nameAr: arMatch?.name || '',
+                displayName,
+                lat: cLat,
+                lng: cLng,
+                countryCode: detail.iso2,
+                countryNameEn: detail.nameEn,
+                countryNameAr: detail.nameAr || detail.nameEn,
+                admin1Name: state.nameAr || state.nameEn,
+                admin2Name: '',
+                timezone: resolveTimezoneForCoords(detail.iso2, cLat, cLng) || 'UTC',
+                distanceKm: Math.round(d * 10) / 10,
+              };
+            }
+          }
+        } else {
+          const d = haversineDistanceKm(lat, lng, state.lat, state.lng);
+          if (d < bestDist) {
+            bestDist = d;
+            bestResult = {
+              nameEn: state.nameEn,
+              nameAr: state.nameAr !== state.nameEn ? state.nameAr : '',
+              displayName: state.nameAr || state.nameEn,
+              lat: state.lat,
+              lng: state.lng,
+              countryCode: detail.iso2,
+              countryNameEn: detail.nameEn,
+              countryNameAr: detail.nameAr || detail.nameEn,
+              admin1Name: state.nameAr || state.nameEn,
+              admin2Name: '',
+              timezone: resolveTimezoneForCoords(detail.iso2, state.lat, state.lng) || 'UTC',
+              distanceKm: Math.round(d * 10) / 10,
+            };
+          }
         }
       }
     }
-    loadedTiles = (
-      await Promise.all(neighborIds.map((id) => loadTile(id)))
-    ).filter((t): t is GeoNamesTilePayload => t !== null);
+  } catch {
+    // fallback below
   }
 
-  if (loadedTiles.length === 0) return null;
-
-  let bestDist = Infinity;
-  let bestTile: GeoNamesTilePayload | null = null;
-  let bestRow: GeoNamesTilePayload['c'][number] | null = null;
-
-  for (const tile of loadedTiles) {
-    for (const row of tile.c) {
-      const d = haversineDistanceKm(lat, lng, row[2], row[3]);
-      if (d < bestDist) {
-        bestDist = d;
-        bestTile = tile;
-        bestRow = row;
-      }
-    }
+  if (localKnown && (!bestResult || localKnown.dist <= bestResult.distanceKm)) {
+    return {
+      nameEn: localKnown.name,
+      nameAr: localKnown.name,
+      displayName: localKnown.name,
+      lat,
+      lng,
+      countryCode: localKnown.countryCode || '',
+      countryNameEn: localKnown.countryName || '',
+      countryNameAr: localKnown.countryName || '',
+      admin1Name: localKnown.region || '',
+      admin2Name: '',
+      timezone:
+        localKnown.timezone || resolveTimezoneForCoords(localKnown.countryCode, lat, lng) || 'UTC',
+      distanceKm: Math.round(localKnown.dist * 10) / 10,
+    };
   }
 
-  if (!bestTile || !bestRow) return null;
-
-  const [nameEn, nameAr, cLat, cLng, ccIdx, tzIdx, a1Idx, a2Idx] = bestRow;
-  const countryTuple = meta.countries[ccIdx] || ['', '', ''];
-  const tz = meta.timezones[tzIdx] || 'UTC';
-  const admin1Name = a1Idx >= 0 ? bestTile.a1[a1Idx] || '' : '';
-  const admin2Name = a2Idx >= 0 ? bestTile.a2[a2Idx] || '' : '';
-  const displayName = nameAr || nameEn;
-
-  return {
-    nameEn,
-    nameAr,
-    displayName,
-    lat: cLat,
-    lng: cLng,
-    countryCode: countryTuple[0],
-    countryNameEn: countryTuple[1],
-    countryNameAr: countryTuple[2] || countryTuple[1],
-    admin1Name,
-    admin2Name,
-    timezone: tz,
-    distanceKm: Math.round(bestDist * 10) / 10,
-  };
+  return bestResult;
 }
 
 /**
- * تحميل مدن دولة واحدة من GeoNames (مع الأسماء العربية وadmin1/admin2 وIANA timezone) عند الطلب فقط
+ * تحميل مدن دولة واحدة مع المنطقة الزمنية IANA المحسوبة محلياً
  */
 export async function loadGeoNamesCountryCities(
   countryCode: string
 ): Promise<GeoNamesCityEntry[]> {
   const cc = countryCode.toUpperCase();
-  const meta = await loadGeoNamesMeta();
-  if (!meta) return [];
+  const detail = await loadGlobalCountryDetail(cc);
+  if (!detail) return [];
 
-  let payload = countryCache.get(cc) || null;
-  if (!payload) {
-    payload = await fetchJsonWithOfflineCache<GeoNamesCountryPayload>(
-      `${COUNTRY_URL_PREFIX}${cc}.json`
-    );
-    if (!payload) return [];
-    countryCache.set(cc, payload);
+  const entries: GeoNamesCityEntry[] = [];
+  for (const state of detail.states) {
+    for (const [nameEn, lat, lng] of state.cities || []) {
+      const arMatch = findArabicKnownCityNear(lat, lng, 12);
+      entries.push({
+        nameEn,
+        nameAr: arMatch?.name || '',
+        lat,
+        lng,
+        timezone: resolveTimezoneForCoords(cc, lat, lng) || 'UTC',
+        admin1Code: String(state.id),
+        admin1Name: state.nameAr || state.nameEn,
+        admin2Code: '',
+        admin2Name: '',
+      });
+    }
   }
-
-  return payload.c.map(([nameEn, nameAr, lat, lng, tzIdx, a1Code, a2Code]) => ({
-    nameEn,
-    nameAr,
-    lat,
-    lng,
-    timezone: meta.timezones[tzIdx] || 'UTC',
-    admin1Code: a1Code,
-    admin1Name: a1Code ? payload!.a1[a1Code] || '' : '',
-    admin2Code: a2Code,
-    admin2Name: a2Code ? payload!.a2[a2Code] || '' : '',
-  }));
+  return entries;
 }
+

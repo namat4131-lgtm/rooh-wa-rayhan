@@ -30,13 +30,11 @@ import {
   stopAdhanPreview,
 } from '../utils/adhanManager';
 import {
-  POPULAR_CITIES,
-  LocationCity,
-  CalculationMethodId,
-  AsrMethodId,
   calculatePrayerTimes,
   formatTime12HourAr,
 } from '../utils/prayerTimes';
+import { getSavedPrayerSettings } from '../utils/locationManager';
+import { requestAppNotificationPermissionOnce } from '../utils/notificationSettings';
 
 interface AdhanViewProps {
   onBack: () => void;
@@ -57,33 +55,7 @@ const PRAYER_META: {
   { key: 'isha', label: 'العشاء', Icon: MoonStar },
 ];
 
-function readSavedPrayerSettings(): {
-  city: LocationCity;
-  methodId: CalculationMethodId;
-  asrMethodId: AsrMethodId;
-} {
-  let city = POPULAR_CITIES[0];
-  let methodId: CalculationMethodId = 'umm_al_qura';
-  let asrMethodId: AsrMethodId = 'standard';
 
-  try {
-    const savedCity = localStorage.getItem('rwr_selected_city_v2');
-    if (savedCity) {
-      const parsed = JSON.parse(savedCity);
-      if (parsed && typeof parsed.lat === 'number' && typeof parsed.lng === 'number') {
-        city = parsed;
-      }
-    }
-    const savedMethod = localStorage.getItem('rwr_calc_method_v1') as CalculationMethodId | null;
-    if (savedMethod) methodId = savedMethod;
-    const savedAsr = localStorage.getItem('rwr_asr_method_v1') as AsrMethodId | null;
-    if (savedAsr) asrMethodId = savedAsr;
-  } catch {
-    // defaults
-  }
-
-  return { city, methodId, asrMethodId };
-}
 
 export const AdhanView: React.FC<AdhanViewProps> = ({
   onBack,
@@ -134,7 +106,7 @@ export const AdhanView: React.FC<AdhanViewProps> = ({
   }, [isDropdownOpen]);
 
   const prayerSettings = useMemo(
-    () => readSavedPrayerSettings(),
+    () => getSavedPrayerSettings(),
     [prayerSettingsVersion]
   );
 
@@ -142,7 +114,9 @@ export const AdhanView: React.FC<AdhanViewProps> = ({
     () =>
       calculatePrayerTimes(prayerSettings.city.lat, prayerSettings.city.lng, new Date(), {
         methodId: prayerSettings.methodId,
+        countryCode: prayerSettings.city.countryCode,
         asrMethodId: prayerSettings.asrMethodId,
+        timeZone: prayerSettings.city.timezone,
       }),
     [prayerSettings]
   );
@@ -251,13 +225,8 @@ export const AdhanView: React.FC<AdhanViewProps> = ({
   };
 
   const handleRequestNotifications = async () => {
-    if (typeof window === 'undefined' || !('Notification' in window)) return;
-    try {
-      const result = await Notification.requestPermission();
-      setNotificationState(result);
-    } catch {
-      // ignore permission errors
-    }
+    const result = await requestAppNotificationPermissionOnce();
+    setNotificationState(result);
   };
 
   const enabledCount = config.masterEnabled

@@ -171,6 +171,26 @@ export async function fetchSurahAyahTimings(
   return promise;
 }
 
+// كاش مرتبط بمرجع المصفوفة لتجنّب تخصيص مصفوفة جديدة في كل تحديث زمني (O(log n) بلا allocations)
+const versesOnlyCache = new WeakMap<AyahTimingSegment[], AyahTimingSegment[]>();
+
+function getVersesOnly(timings: AyahTimingSegment[]): AyahTimingSegment[] {
+  const cached = versesOnlyCache.get(timings);
+  if (cached) return cached;
+  const filtered = timings.filter((t) => t.ayah >= 1);
+  versesOnlyCache.set(timings, filtered);
+  return filtered;
+}
+
+/**
+ * التحقق من وجود توقيتات حقيقية وموثوقة للآيات (ayah >= 1)
+ */
+export function hasReliableAyahTimings(
+  timings: AyahTimingSegment[] | null | undefined
+): timings is AyahTimingSegment[] {
+  return Boolean(timings && timings.length > 0 && getVersesOnly(timings).length > 0);
+}
+
 /**
  * تحديد الآية الموافقة للثانية الحالية بدقة (بما في ذلك الانتقال للأمام أو الخلف عند السحب).
  * يحافظ على ثبات التظليل أثناء السكتات القصيرة بين الآيات لتفادي الوميض.
@@ -183,7 +203,7 @@ export function findActiveAyahSegment(
     return null;
   }
 
-  const verses = timings.filter((t) => t.ayah >= 1);
+  const verses = getVersesOnly(timings);
   if (verses.length === 0) return null;
 
   const currentMs = Math.max(0, currentTimeSeconds * 1000);

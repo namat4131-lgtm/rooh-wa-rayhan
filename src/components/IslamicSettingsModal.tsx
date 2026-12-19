@@ -199,12 +199,19 @@ export const IslamicSettingsModal: React.FC<IslamicSettingsModalProps> = ({
 
   const handleSaveCalcMethod = (val: CalculationMethodId) => {
     setCalcMethod(val);
-    localStorage.setItem('rwr_calc_method_v1', val);
+    try {
+      localStorage.setItem('rwr_calc_method_v1', val);
+      localStorage.setItem('rwr_calc_method_manual_v1', '1');
+      window.dispatchEvent(new CustomEvent('rwr-location-changed'));
+    } catch {}
   };
 
   const handleSaveAsrMethod = (val: AsrMethodId) => {
     setAsrMethod(val);
-    localStorage.setItem('rwr_asr_method_v1', val);
+    try {
+      localStorage.setItem('rwr_asr_method_v1', val);
+      window.dispatchEvent(new CustomEvent('rwr-location-changed'));
+    } catch {}
   };
 
   const handleSaveHijriOffset = (delta: number) => {

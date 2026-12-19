@@ -32,16 +32,15 @@ import {
   HardDrive,
 } from 'lucide-react';
 import {
-  POPULAR_CITIES,
-  LocationCity,
-  CalculationMethodId,
-  AsrMethodId,
   calculatePrayerTimes,
   calculateNightTimes,
   formatTime12HourAr,
   formatRemainingArabic,
   formatArabicDates,
+  getTimeZoneOffsetLabel,
+  getDeviceTimeZone,
 } from '../utils/prayerTimes';
+import { getSavedPrayerSettings } from '../utils/locationManager';
 import { HadithBookId } from '../data/canonicalHadiths';
 import {
   DownloadedHadithSearchResult,
@@ -109,33 +108,7 @@ const PRAYER_ICONS: Record<string, React.FC<{ className?: string }>> = {
   isha: MoonStar,
 };
 
-function readSavedPrayerSettings(): {
-  city: LocationCity;
-  methodId: CalculationMethodId;
-  asrMethodId: AsrMethodId;
-} {
-  let city = POPULAR_CITIES[0];
-  let methodId: CalculationMethodId = 'umm_al_qura';
-  let asrMethodId: AsrMethodId = 'standard';
 
-  try {
-    const savedCity = localStorage.getItem('rwr_selected_city_v2');
-    if (savedCity) {
-      const parsed = JSON.parse(savedCity);
-      if (parsed && typeof parsed.lat === 'number' && typeof parsed.lng === 'number') {
-        city = parsed;
-      }
-    }
-    const savedMethod = localStorage.getItem('rwr_calc_method_v1') as CalculationMethodId | null;
-    if (savedMethod) methodId = savedMethod;
-    const savedAsr = localStorage.getItem('rwr_asr_method_v1') as AsrMethodId | null;
-    if (savedAsr) asrMethodId = savedAsr;
-  } catch {
-    // Fallback to Makkah & Umm Al-Qura defaults
-  }
-
-  return { city, methodId, asrMethodId };
-}
 
 export const Dashboard: React.FC<DashboardProps> = ({
   currentPage,
@@ -248,26 +221,40 @@ export const Dashboard: React.FC<DashboardProps> = ({
   }, [hadithResults, isSearchingHadith, searchedBookCount]);
 
   const prayerSettings = useMemo(
-    () => readSavedPrayerSettings(),
+    () => getSavedPrayerSettings(),
     [prayerSettingsVersion]
   );
 
+  const cityTz = prayerSettings.city.timezone;
+  const tzOffsetLabel = useMemo(
+    () => getTimeZoneOffsetLabel(now, cityTz),
+    [now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), cityTz]
+  );
+  const differsFromDeviceTz = useMemo(() => {
+    if (!cityTz) return false;
+    const deviceTz = getDeviceTimeZone();
+    if (cityTz === deviceTz) return false;
+    return getTimeZoneOffsetLabel(now, cityTz) !== getTimeZoneOffsetLabel(now, deviceTz);
+  }, [now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), cityTz]);
+
   const dateInfo = useMemo(() => {
-    const formatted = formatArabicDates(now);
+    const formatted = formatArabicDates(now, 0, cityTz);
     return {
       shortDay: formatted.dayName.replace(/^يوم\s+/, ''),
       hijriDate: formatted.hijriDate.replace(/هـ$/, ' هـ'),
       gregorianDate: formatted.gregorianDate.replace(/م$/, ' م'),
     };
-  }, [now.getFullYear(), now.getMonth(), now.getDate()]);
+  }, [now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), cityTz]);
 
   const prayerSummary = useMemo(
     () =>
       calculatePrayerTimes(prayerSettings.city.lat, prayerSettings.city.lng, now, {
         methodId: prayerSettings.methodId,
+        countryCode: prayerSettings.city.countryCode,
         asrMethodId: prayerSettings.asrMethodId,
+        timeZone: cityTz,
       }),
-    [prayerSettings, now]
+    [prayerSettings, now, cityTz]
   );
 
   // تحديد الصلاة الحالية (آخر وقت دخل بالفعل، أو العشاء بعد منتصف الليل قبل الفجر)
@@ -286,9 +273,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
     () =>
       calculateNightTimes(prayerSettings.city.lat, prayerSettings.city.lng, now, {
         methodId: prayerSettings.methodId,
+        countryCode: prayerSettings.city.countryCode,
         asrMethodId: prayerSettings.asrMethodId,
+        timeZone: cityTz,
       }),
-    [prayerSettings, now.getFullYear(), now.getMonth(), now.getDate()]
+    [prayerSettings, now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), cityTz]
   );
 
   return (
@@ -466,6 +455,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     style={{ color: 'var(--theme-primary)' }}
                   >
                     الوقت الحالي: {currentPrayer.nameAr} · {prayerSettings.city.name}
+                    {differsFromDeviceTz ? ` (${tzOffsetLabel})` : ''}
                   </p>
                 )}
               </div>

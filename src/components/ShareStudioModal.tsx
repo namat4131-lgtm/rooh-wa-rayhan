@@ -17,6 +17,11 @@ import {
   formatAyahWithMarker,
   toEasternArabicDigits,
 } from '../utils/shareCardGenerator';
+import {
+  buildSafeMediaFileName,
+  downloadBlobToDevice,
+  shareFileNatively,
+} from '../utils/mediaDownload';
 
 export type ShareCardCategory = 'ayah' | 'hadith' | 'zikr' | 'dedication';
 export type ShareCardTheme = 'emerald' | 'ivory' | 'night';
@@ -92,6 +97,8 @@ export const ShareStudioModal: React.FC<ShareStudioModalProps> = ({
   const [copiedText, setCopiedText] = useState<boolean>(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const preparedBlobRef = useRef<Blob | null>(null);
+  const preparedFileRef = useRef<File | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -120,14 +127,20 @@ export const ShareStudioModal: React.FC<ShareStudioModalProps> = ({
     );
   }, [customAyah, selectedCategory, selectedPresetId]);
 
-  // رسم البطاقة بدقة عالية على Canvas لتوليد صورة PNG صالحة للتحميل والمشاركة
+  // رسم البطاقة بدقة عالية على Canvas وتجهيز ملف PNG مسبقاً للحفاظ على user-activation عند المشاركة
   useEffect(() => {
     if (!isOpen || !canvasRef.current) return;
+    let cancelled = false;
+    preparedBlobRef.current = null;
+    preparedFileRef.current = null;
+
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const width = 1080;
+    const drawCard = () => {
+      if (cancelled) return;
+      const width = 1080;
     const height = selectedAspect === 'story' ? 1920 : 1080;
     canvas.width = width;
     canvas.height = height;
@@ -229,14 +242,40 @@ export const ShareStudioModal: React.FC<ShareStudioModalProps> = ({
     ctx.font = 'bold 30px Cairo, sans-serif';
     ctx.fillText(activeItem.source, width / 2, height - (selectedAspect === 'story' ? 220 : 155));
 
-    // التذييل الوقفي
-    ctx.fillStyle = palette.textSub;
-    ctx.font = '24px Cairo, sans-serif';
-    ctx.fillText(
-      'رَوْحٌ وَرَيْحَانٌ | وقف لوجه الله تعالى • صدقة جارية',
-      width / 2,
-      height - (selectedAspect === 'story' ? 140 : 100)
-    );
+      // التذييل الوقفي
+      ctx.fillStyle = palette.textSub;
+      ctx.font = '24px Cairo, sans-serif';
+      ctx.fillText(
+        'رَوْحٌ وَرَيْحَانٌ | وقف لوجه الله تعالى • صدقة جارية',
+        width / 2,
+        height - (selectedAspect === 'story' ? 140 : 100)
+      );
+
+      canvas.toBlob(
+        (blob) => {
+          if (cancelled || !blob) return;
+          const fileName = buildSafeMediaFileName(`ruh-wa-rayhan-${activeItem.id}-${selectedAspect}`, 'png');
+          preparedBlobRef.current = blob;
+          preparedFileRef.current = new File([blob], fileName, { type: 'image/png' });
+        },
+        'image/png',
+        0.96
+      );
+    };
+
+    if (typeof document !== 'undefined' && document.fonts) {
+      Promise.allSettled([
+        document.fonts.ready,
+        typeof document.fonts.load === 'function' ? document.fonts.load('700 46px "Amiri"') : Promise.resolve(),
+        typeof document.fonts.load === 'function' ? document.fonts.load('700 32px "Cairo"') : Promise.resolve(),
+      ]).finally(drawCard);
+    } else {
+      drawCard();
+    }
+
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen, activeItem, selectedTheme, selectedAspect]);
 
   if (!isOpen) return null;
@@ -258,49 +297,53 @@ export const ShareStudioModal: React.FC<ShareStudioModalProps> = ({
   };
 
   const handleDownloadCard = () => {
+    const fileName = buildSafeMediaFileName(`ruh-wa-rayhan-${activeItem.id}-${selectedAspect}`, 'png');
+    if (preparedBlobRef.current) {
+      const res = downloadBlobToDevice(preparedBlobRef.current, fileName);
+      setStatusNotice(
+        res.ok
+          ? 'تم إرسال بطاقة النشر عالية الدقة (PNG) إلى مجلد التنزيلات (Downloads).'
+          : res.error || 'تعذّر تنزيل البطاقة.'
+      );
+      return;
+    }
     if (!canvasRef.current) return;
-    try {
-      const dataUrl = canvasRef.current.toDataURL('image/png');
-      const link = document.createElement('a');
-      link.download = `ruh-wa-rayhan-${activeItem.id}-${selectedAspect}.png`;
-      link.href = dataUrl;
-      link.click();
-      setStatusNotice('تم تنزيل بطاقة النشر عالية الدقة (PNG) بنجاح');
-    } catch {}
+    canvasRef.current.toBlob((blob) => {
+      if (!blob) {
+        setStatusNotice('تعذّر تنزيل البطاقة.');
+        return;
+      }
+      preparedBlobRef.current = blob;
+      preparedFileRef.current = new File([blob], fileName, { type: 'image/png' });
+      const res = downloadBlobToDevice(blob, fileName);
+      setStatusNotice(
+        res.ok
+          ? 'تم إرسال بطاقة النشر عالية الدقة (PNG) إلى مجلد التنزيلات (Downloads).'
+          : res.error || 'تعذّر تنزيل البطاقة.'
+      );
+    }, 'image/png', 0.96);
   };
 
   const handleShareCard = async () => {
-    const shareText = getFormattedShareText();
-    if (canvasRef.current && typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        const blob = await new Promise<Blob | null>((resolve) =>
-          canvasRef.current!.toBlob(resolve, 'image/png')
-        );
-        if (blob) {
-          const file = new File([blob], `ruh-wa-rayhan-${activeItem.id}.png`, {
-            type: 'image/png'
-          });
-          if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            await navigator.share({
-              title: activeItem.header,
-              text: shareText,
-              files: [file]
-            });
-            setStatusNotice('تمت مشاركة البطاقة المصورة بنجاح');
-            return;
-          }
-        }
-        await navigator.share({
-          title: activeItem.header,
-          text: shareText
-        });
-        setStatusNotice('تمت المشاركة بنجاح');
+    const fileToShare = preparedFileRef.current;
+    if (fileToShare) {
+      const res = await shareFileNatively(fileToShare);
+      if (res === 'shared') {
+        setStatusNotice('تمت مشاركة البطاقة المصورة بنجاح');
         return;
-      } catch (err: any) {
-        if (err && err.name === 'AbortError') return;
       }
+      if (res === 'aborted') {
+        return;
+      }
+      if (res === 'unsupported') {
+        setStatusNotice('مشاركة الصور مباشرة غير مدعومة في هذا المتصفح — اضغط «تنزيل كصورة (PNG)» لحفظها ومشاركتها.');
+        return;
+      }
+      setStatusNotice('تعذّر فتح قائمة المشاركة حالياً — اضغط «تنزيل كصورة (PNG)» لحفظها ومشاركتها.');
+      return;
     }
-    await handleCopyText();
+
+    setStatusNotice('جارٍ تجهيز البطاقة، اضغط مرة أخرى بعد لحظة أو استخدم زر التنزيل.');
   };
 
   return (

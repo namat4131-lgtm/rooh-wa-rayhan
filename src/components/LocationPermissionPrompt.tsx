@@ -14,7 +14,7 @@ import {
   LocationErrorGuidance,
   getLocationErrorGuidance,
   requestLocalBrowserGeolocation,
-  saveGpsLocationLocally,
+  resolveAndSaveGpsLocation,
   getSavedLocationChoice,
 } from '../utils/locationManager';
 import { GlobalLocationPicker } from './GlobalLocationPicker';
@@ -54,15 +54,15 @@ export const LocationPermissionPrompt: React.FC<LocationPermissionPromptProps> =
     setErrorGuidance(null);
 
     const res = await requestLocalBrowserGeolocation();
-    setIsLoadingGps(false);
-
     if (res.ok) {
       try { localStorage.setItem('rwr_location_permission_v1', 'granted'); } catch {}
-      const saved = saveGpsLocationLocally(res.lat, res.lng, res.accuracyMeters);
+      const saved = await resolveAndSaveGpsLocation(res.lat, res.lng, res.accuracyMeters);
+      setIsLoadingGps(false);
       onLocationResolved(saved);
       return;
     }
 
+    setIsLoadingGps(false);
     try { localStorage.setItem('rwr_location_permission_v1', 'denied'); } catch {}
     setErrorGuidance(getLocationErrorGuidance(res.reason));
     setStep('error');

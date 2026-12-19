@@ -1851,14 +1851,20 @@ export const MushafView: React.FC<MushafViewProps> = ({
   const [highlightedWord, setHighlightedWord] = useState(-1);
   useEffect(() => {
     const playingThis = isPlayingAyahAudio && selectedAyah && playingAyahNumber === ((selectedAyah as any).number ?? (selectedAyah as any).numberInSurah ?? 1);
-    if (!playingThis || !selectedAyah) { setHighlightedWord(-1); return; }
+    if (!playingThis || !selectedAyah) {
+      setHighlightedWord((prev) => (prev === -1 ? prev : -1));
+      return;
+    }
     const words = (selectedAyah.text || '').trim().split(/\s+/).filter(Boolean);
     if (!words.length) return;
     const durationMs = liveAyahTiming && liveAyahTiming.endSec > liveAyahTiming.startSec ? (liveAyahTiming.endSec - liveAyahTiming.startSec) * 1000 : words.length * 650;
     const msPerWord = Math.max(180, durationMs / words.length);
     const startedAt = Date.now();
-    setHighlightedWord(0);
-    const timer = window.setInterval(() => { setHighlightedWord(Math.min(words.length - 1, Math.floor((Date.now() - startedAt) / msPerWord))); }, 100);
+    setHighlightedWord((prev) => (prev === 0 ? prev : 0));
+    const timer = window.setInterval(() => {
+      const nextIdx = Math.min(words.length - 1, Math.floor((Date.now() - startedAt) / msPerWord));
+      setHighlightedWord((prev) => (prev === nextIdx ? prev : nextIdx));
+    }, 200);
     return () => window.clearInterval(timer);
   }, [isPlayingAyahAudio, playingAyahNumber, selectedAyah, liveAyahTiming]);
   const isShareDialogOpenRef = useRef(false);
@@ -3130,24 +3136,32 @@ export const MushafView: React.FC<MushafViewProps> = ({
                 0
               );
             } else {
+              activeSurahTimingsRef.current = null;
               setIsPlayingAyahAudio(false);
               setIsPausedAyahAudio(false);
               setIsRangePlaying(false);
               setPlayingAyahNumber(null);
+              setLiveAyahTiming(null);
             }
           },
           onNext: () => seekStepAyah('next'),
           onPrev: () => seekStepAyah('prev'),
           onError: () => {
+            activeSurahTimingsRef.current = null;
             setIsPlayingAyahAudio(false);
             setIsPausedAyahAudio(false);
             setIsRangePlaying(false);
+            setPlayingAyahNumber(null);
+            setLiveAyahTiming(null);
             showToast('تعذّر تشغيل المقطع الصوتي حالياً، يرجى المحاولة مرة أخرى');
           },
           onSectionPreempted: () => {
+            activeSurahTimingsRef.current = null;
             setIsPlayingAyahAudio(false);
             setIsPausedAyahAudio(false);
             setIsRangePlaying(false);
+            setPlayingAyahNumber(null);
+            setLiveAyahTiming(null);
           }
         }
       );
@@ -3207,8 +3221,12 @@ export const MushafView: React.FC<MushafViewProps> = ({
         let nextAyah = coords.ayahNumber + delta;
         if (nextAyah > maxAyah) {
           if (coords.surahNumber >= 114) {
+            activeSurahTimingsRef.current = null;
             setIsPlayingAyahAudio(false);
+            setIsPausedAyahAudio(false);
             setIsRangePlaying(false);
+            setPlayingAyahNumber(null);
+            setLiveAyahTiming(null);
             return;
           }
           nextSurah = coords.surahNumber + 1;
@@ -3266,15 +3284,21 @@ export const MushafView: React.FC<MushafViewProps> = ({
           onNext: () => stepRelativeAyah(1),
           onPrev: () => stepRelativeAyah(-1),
           onError: () => {
+            activeSurahTimingsRef.current = null;
             setIsPlayingAyahAudio(false);
             setIsPausedAyahAudio(false);
             setIsRangePlaying(false);
+            setPlayingAyahNumber(null);
+            setLiveAyahTiming(null);
             showToast('تعذّر تشغيل المقطع الصوتي حالياً، يرجى المحاولة مرة أخرى');
           },
           onSectionPreempted: () => {
+            activeSurahTimingsRef.current = null;
             setIsPlayingAyahAudio(false);
             setIsPausedAyahAudio(false);
             setIsRangePlaying(false);
+            setPlayingAyahNumber(null);
+            setLiveAyahTiming(null);
           }
         }
       );
@@ -3804,6 +3828,25 @@ export const MushafView: React.FC<MushafViewProps> = ({
       ) {
         if (e.key === 'Escape') {
           target.blur();
+          if (hasOpenOverlayRef.current) {
+            e.preventDefault();
+            setIsMushafThemeModalOpen(false);
+            setScholarlyModalState((prev) => ({ ...prev, isOpen: false }));
+            setIsShareDialogOpen(false);
+            setIsLibraryOpen(false);
+            setIsPlayUntilOpen(false);
+            setIsNotesOpen(false);
+            setIsBookmarksSheetOpen(false);
+            setIsFavoritesModalOpen(false);
+            setIsQiraatModalOpen(false);
+            setIsAudioRecitersOpen(false);
+            setIsJumpModalOpen(false);
+            setIsJuzModalOpen(false);
+            setIsSurahModalOpen(false);
+            setIsAyahSheetOpen(false);
+            setSheetExpanded(false);
+            setIsTarteelMode(false);
+          }
         }
         return;
       }

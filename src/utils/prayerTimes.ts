@@ -206,6 +206,64 @@ export function getDefaultCalculationMethodForCountry(
   return 'mwl';
 }
 
+export function getCalculationMethodMeta(
+  methodId: CalculationMethodId
+): CalculationMethodMeta {
+  return CALCULATION_METHODS.find((m) => m.id === methodId) || CALCULATION_METHODS[0];
+}
+
+export function getDeviceTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    return 'UTC';
+  }
+}
+
+export function getTimeZoneOffsetLabel(date: Date, timeZone?: string): string {
+  const tz = timeZone || getDeviceTimeZone();
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      timeZoneName: 'shortOffset',
+    }).formatToParts(date);
+    const label = parts.find((p) => p.type === 'timeZoneName')?.value;
+    if (label) return label.replace('GMT', 'UTC');
+  } catch {
+    // ignore
+  }
+  return tz;
+}
+
+export function formatClockInTimeZone(
+  date: Date,
+  timeZone?: string
+): {
+  time24: string;
+  time12Ar: string;
+  timeZone: string;
+  offsetLabel: string;
+  differsFromDevice: boolean;
+} {
+  const deviceTz = getDeviceTimeZone();
+  const effectiveTz = timeZone || deviceTz;
+  const time24 = formatDate24InTimeZone(date, effectiveTz);
+  const offsetLabel = getTimeZoneOffsetLabel(date, effectiveTz);
+  const deviceOffsetLabel = getTimeZoneOffsetLabel(date, deviceTz);
+  const differsFromDevice = Boolean(
+    timeZone &&
+      effectiveTz !== deviceTz &&
+      offsetLabel !== deviceOffsetLabel
+  );
+  return {
+    time24,
+    time12Ar: formatTime12HourAr(time24),
+    timeZone: effectiveTz,
+    offsetLabel,
+    differsFromDevice,
+  };
+}
+
 function buildAdhanParams(
   methodId: CalculationMethodId,
   asrMethod: AsrMethodId
@@ -425,11 +483,21 @@ export function calculatePrayerTimes(
     }
   }
 
+  let tomorrowFajrOverride: PrayerTimeItem | null = null;
   if (nextIndex === -1) {
     const tomorrowCalcDate = new Date(Date.UTC(year, month - 1, day + 1, 12, 0, 0));
     const ptTomorrow = new AdhanPrayerTimes(coords, tomorrowCalcDate, params);
     minDiff = Math.max(0, ptTomorrow.fajr.getTime() - nowMs);
     nextIndex = 0;
+    tomorrowFajrOverride = {
+      id: 'fajr',
+      nameAr: 'الفجر',
+      nameEn: 'Fajr',
+      timeStr: formatDate24InTimeZone(ptTomorrow.fajr, timeZone),
+      timestamp: ptTomorrow.fajr.getTime(),
+      isNext: true,
+      isPast: false,
+    };
   }
 
   const prayers: PrayerTimeItem[] = rawPrayers.map((p, idx) => ({
@@ -444,7 +512,7 @@ export function calculatePrayerTimes(
 
   return {
     prayers,
-    nextPrayer: prayers[nextIndex],
+    nextPrayer: tomorrowFajrOverride || prayers[nextIndex],
     remainingSeconds: Math.max(0, Math.floor(minDiff / 1000)),
     methodIdUsed: methodId,
   };

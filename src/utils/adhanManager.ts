@@ -257,12 +257,18 @@ export async function precacheAdhanVoice(voiceId: string): Promise<void> {
     const cache = await window.caches.open(ADHAN_AUDIO_CACHE_NAME);
     const existing = await cache.match(voice.audioUrl);
     if (existing) return;
-    const res = await fetch(voice.audioUrl, { mode: 'cors' });
-    if (res.ok) {
-      await cache.put(voice.audioUrl, res.clone());
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
+    try {
+      const res = await fetch(voice.audioUrl, { mode: 'cors', signal: controller.signal });
+      if (res.ok) {
+        await cache.put(voice.audioUrl, res.clone());
+      }
+    } finally {
+      clearTimeout(timeoutId);
     }
   } catch {
-    // تجاهل في حال عدم توفر اتصال
+    // تجاهل في حال عدم توفر اتصال أو انتهاء المهلة
   }
 }
 

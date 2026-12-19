@@ -321,9 +321,15 @@ class UnifiedAudioEngine {
         }
       }
 
-      const res = await fetch(url, { mode: 'cors' });
-      if (res.ok) {
-        await cache.put(url, res.clone());
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
+      try {
+        const res = await fetch(url, { mode: 'cors', signal: controller.signal });
+        if (res.ok) {
+          await cache.put(url, res.clone());
+        }
+      } finally {
+        clearTimeout(timeoutId);
       }
     } catch {
       // ignore cache errors
@@ -519,6 +525,7 @@ class UnifiedAudioEngine {
     player.onerror = null;
     player.onplaying = null;
     player.onwaiting = null;
+    player.onseeked = null;
 
     // مؤقت حماية من تعليق الخادم (ينتقل تلقائياً للمرآة البديلة لنفس القارئ عند انتهاء المهلة)
     this.clearConnectionTimer();
@@ -582,6 +589,15 @@ class UnifiedAudioEngine {
     };
 
     player.ontimeupdate = () => {
+      if (this.sessionToken !== currentToken) return;
+      const cur = player.currentTime || 0;
+      const dur = Number.isFinite(player.duration) ? player.duration : 0;
+      this.resumeTimeOnReconnect = cur;
+      this.updateMediaPositionState(cur, dur);
+      this.activeCallbacks?.onTimeUpdate?.(cur, dur);
+    };
+
+    player.onseeked = () => {
       if (this.sessionToken !== currentToken) return;
       const cur = player.currentTime || 0;
       const dur = Number.isFinite(player.duration) ? player.duration : 0;
@@ -721,9 +737,21 @@ class UnifiedAudioEngine {
       this.primaryAudio.onended = null;
       this.primaryAudio.onerror = null;
       this.primaryAudio.onplaying = null;
+      this.primaryAudio.onwaiting = null;
+      this.primaryAudio.onseeked = null;
       this.primaryAudio.pause();
       try {
         this.primaryAudio.currentTime = 0;
+      } catch {
+        // ignore
+      }
+    }
+
+    if (this.preloadAudio) {
+      try {
+        this.preloadAudio.pause();
+        this.preloadAudio.removeAttribute('src');
+        this.preloadAudio.load();
       } catch {
         // ignore
       }
@@ -757,6 +785,8 @@ class UnifiedAudioEngine {
     currentTime: number;
     duration: number;
     isPlaying: boolean;
+    isPaused: boolean;
+    isEnded: boolean;
     section: AudioSectionId | null;
     reciterName: string | null;
     trackId: string | null;
@@ -769,11 +799,15 @@ class UnifiedAudioEngine {
         : this.activeTrack?.durationSeconds && this.activeTrack.durationSeconds > 0
           ? this.activeTrack.durationSeconds
           : 0;
-    const isPlaying = Boolean(audio && !audio.paused && !audio.ended);
+    const isEnded = Boolean(audio && audio.ended);
+    const isPlaying = Boolean(audio && !audio.paused && !isEnded);
+    const isPaused = Boolean(audio && this.activeTrack && audio.paused && !isEnded);
     return {
       currentTime,
       duration,
       isPlaying,
+      isPaused,
+      isEnded,
       section: this.activeSection,
       reciterName: this.activeTrack?.reciterName || null,
       trackId: this.activeTrack?.id || null,

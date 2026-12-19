@@ -5,6 +5,7 @@ import {
   AppNotificationPrefs,
   APP_NOTIFICATION_ICON,
   getBrowserNotificationPermission,
+  getPrayerNotificationState,
   requestAppNotificationPermissionOnce,
 } from '../utils/notificationSettings';
 
@@ -14,7 +15,7 @@ interface NotificationPermissionBannerProps {
 }
 
 /**
- * بطاقة طلب إذن التنبيهات مرة واحدة فقط برسالة واضحة وهادئة
+ * بطاقة اختيارية هادئة لتفعيل التنبيهات — لا تطلب الإذن تلقائياً ولا تعود بعد الرفض أو الإغلاق
  */
 export const NotificationPermissionBanner: React.FC<NotificationPermissionBannerProps> = ({
   prefs,
@@ -23,15 +24,20 @@ export const NotificationPermissionBanner: React.FC<NotificationPermissionBanner
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(() =>
     getBrowserNotificationPermission()
   );
+  const prayerNotifState = getPrayerNotificationState();
 
-  if (permission !== 'default' || prefs.permissionAskedOnce) {
+  if (permission !== 'default' || prefs.permissionAskedOnce || prayerNotifState === 'denied') {
     return null;
   }
 
   const handleAllow = async () => {
     const res = await requestAppNotificationPermissionOnce();
     setPermission(res);
-    onUpdatePrefs({ ...prefs, permissionAskedOnce: true });
+    onUpdatePrefs({
+      ...prefs,
+      prayerAdhan: res === 'granted' ? true : prefs.prayerAdhan,
+      permissionAskedOnce: true,
+    });
   };
 
   const handleDismiss = () => {

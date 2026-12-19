@@ -18,9 +18,10 @@ import {
   toEasternArabicDigits,
 } from '../utils/shareCardGenerator';
 import {
+  IMAGE_SHARE_FALLBACK_TOAST,
   buildSafeMediaFileName,
   downloadBlobToDevice,
-  shareFileNatively,
+  shareBlobWithFallback,
 } from '../utils/mediaDownload';
 
 export type ShareCardCategory = 'ayah' | 'hadith' | 'zikr' | 'dedication';
@@ -99,6 +100,26 @@ export const ShareStudioModal: React.FC<ShareStudioModalProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const preparedBlobRef = useRef<Blob | null>(null);
   const preparedFileRef = useRef<File | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showTransientToast = (msg: string) => {
+    setStatusNotice(msg);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setStatusNotice((curr) => (curr === msg ? null : curr));
+      toastTimerRef.current = null;
+    }, 3600);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
@@ -325,37 +346,40 @@ export const ShareStudioModal: React.FC<ShareStudioModalProps> = ({
   };
 
   const handleShareCard = async () => {
-    const fileToShare = preparedFileRef.current;
-    if (fileToShare) {
-      const res = await shareFileNatively(fileToShare);
+    const blobToShare = preparedBlobRef.current;
+    const fileName =
+      preparedFileRef.current?.name ||
+      buildSafeMediaFileName(`ruh-wa-rayhan-${activeItem.id}-${selectedAspect}`, 'png');
+    if (blobToShare) {
+      const res = await shareBlobWithFallback({
+        blob: blobToShare,
+        fileName,
+        mimeType: 'image/png',
+        title: activeItem.header,
+        text: `${activeItem.body}\n[${activeItem.source}]\nبواسطة روح وريحان`,
+        fallbackToast: IMAGE_SHARE_FALLBACK_TOAST,
+        onToast: showTransientToast,
+      });
       if (res === 'shared') {
-        setStatusNotice('تمت مشاركة البطاقة المصورة بنجاح');
-        return;
+        showTransientToast('تمت مشاركة البطاقة المصورة بنجاح');
       }
-      if (res === 'aborted') {
-        return;
-      }
-      if (res === 'unsupported') {
-        setStatusNotice('مشاركة الصور مباشرة غير مدعومة في هذا المتصفح — اضغط «تنزيل كصورة (PNG)» لحفظها ومشاركتها.');
-        return;
-      }
-      setStatusNotice('تعذّر فتح قائمة المشاركة حالياً — اضغط «تنزيل كصورة (PNG)» لحفظها ومشاركتها.');
       return;
     }
 
-    setStatusNotice('جارٍ تجهيز البطاقة، اضغط مرة أخرى بعد لحظة أو استخدم زر التنزيل.');
+    showTransientToast('جارٍ تجهيز البطاقة، اضغط مرة أخرى بعد لحظة أو استخدم زر التنزيل.');
   };
 
   return (
     <div
       dir="rtl"
-      className="fixed inset-0 z-50 bg-[#F6F2E9] dark:bg-[#0C1815] text-[#1C1B18] dark:text-[#F6F2E9] overflow-y-auto overflow-x-hidden flex flex-col animate-fade-in"
+      data-safe-area-managed="true"
+      className="fixed inset-0 z-50 bg-[#F6F2E9] dark:bg-[#0C1815] text-[#1C1B18] dark:text-[#F6F2E9] overflow-y-auto overflow-x-hidden flex flex-col pb-[max(1.5rem,var(--rwr-safe-bottom,0px))] animate-fade-in"
       role="dialog"
       aria-modal="true"
       aria-labelledby="share-studio-title"
     >
       {/* الترويسة الثابتة */}
-      <header className="sticky top-0 z-30 px-3 sm:px-6 py-3 bg-[#0F2E26]/95 dark:bg-[#10201C]/95 backdrop-blur-md border-b border-[#D8D1C0] shadow-md text-[#F6F2E9]">
+      <header className="sticky top-0 z-30 px-3 sm:px-6 pt-[max(0.75rem,var(--rwr-safe-top,0px))] pb-3 pl-[max(0.75rem,var(--rwr-safe-left,0px))] pr-[max(0.75rem,var(--rwr-safe-right,0px))] bg-[#0F2E26]/95 dark:bg-[#10201C]/95 backdrop-blur-md border-b border-[#D8D1C0] shadow-md text-[#F6F2E9]">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <button

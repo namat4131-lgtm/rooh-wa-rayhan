@@ -8,6 +8,7 @@ import {
   getPrayerNotificationState,
   requestAppNotificationPermissionOnce,
 } from '../utils/notificationSettings';
+import { stopAdhanPreview } from '../utils/adhanManager';
 
 interface NotificationPermissionBannerProps {
   prefs: AppNotificationPrefs;
@@ -35,7 +36,7 @@ export const NotificationPermissionBanner: React.FC<NotificationPermissionBanner
     setPermission(res);
     onUpdatePrefs({
       ...prefs,
-      prayerAdhan: res === 'granted' ? true : prefs.prayerAdhan,
+      prayerAdhan: res === 'granted',
       permissionAskedOnce: true,
     });
   };
@@ -168,13 +169,27 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
     onUpdatePrefs({ ...prefs, permissionAskedOnce: true });
   };
 
-  const toggleField = (
+  const toggleField = async (
     field: 'prayerAdhan' | 'morningAzkar' | 'eveningAzkar' | 'sleepAzkar'
   ) => {
-    onUpdatePrefs({
+    const nextValue = !prefs[field];
+    if (!nextValue && field === 'prayerAdhan') {
+      stopAdhanPreview();
+    }
+    const nextPrefs: AppNotificationPrefs = {
       ...prefs,
-      [field]: !prefs[field],
-    });
+      [field]: nextValue,
+    };
+    onUpdatePrefs(nextPrefs);
+
+    if (nextValue && permission === 'default') {
+      const res = await requestAppNotificationPermissionOnce();
+      setPermission(res);
+      onUpdatePrefs({
+        ...nextPrefs,
+        permissionAskedOnce: true,
+      });
+    }
   };
 
   const updateTime = (field: 'morningTime' | 'eveningTime' | 'sleepTime', value: string) => {
@@ -223,15 +238,17 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
   return (
     <div
       dir="rtl"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/45 backdrop-blur-[2px] animate-fade-in"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 pt-[max(0.75rem,var(--rwr-safe-top,0px))] pb-[var(--rwr-safe-bottom,0px)] sm:p-4 sm:pt-[max(1rem,var(--rwr-safe-top,0px))] sm:pb-[max(1rem,var(--rwr-safe-bottom,0px))] bg-black/45 backdrop-blur-[2px] animate-fade-in"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="notif-settings-title"
       data-testid="notification-settings-modal"
+      data-safe-area-managed="true"
     >
       <div
-        className="w-full sm:max-w-md max-h-[88vh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] border p-5 sm:p-6 space-y-4 shadow-2xl"
+        data-no-safe-scroll-pad="true"
+        className="w-full sm:max-w-md max-h-[calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-1.25rem)] overflow-y-auto overscroll-contain rounded-t-[28px] sm:rounded-[28px] border p-5 pb-[calc(1.25rem_+_var(--rwr-safe-bottom,0px))] sm:p-6 space-y-4 shadow-2xl"
         style={{
           backgroundColor: 'var(--theme-surface)',
           borderColor: 'var(--theme-border)',
@@ -382,7 +399,7 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
                     aria-checked={enabled}
                     aria-label={label}
                     data-testid={`notif-toggle-${key}`}
-                    onClick={() => toggleField(key)}
+                    onClick={() => void toggleField(key)}
                     className="w-12 h-7 rounded-full p-0.5 transition-colors shrink-0 cursor-pointer rwr-focus flex items-center"
                     style={{
                       backgroundColor: enabled ? 'var(--theme-primary)' : 'var(--theme-border)',

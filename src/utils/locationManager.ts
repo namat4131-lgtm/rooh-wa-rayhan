@@ -248,11 +248,23 @@ export function saveGpsLocationLocally(
       ? `دقة ~${Math.round(accuracyMeters)} م`
       : '';
 
+  const approxOffsetHours = Math.max(-12, Math.min(14, Math.round(lng / 15)));
+  const deviceTz =
+    typeof Intl !== 'undefined'
+      ? Intl.DateTimeFormat().resolvedOptions().timeZone || undefined
+      : undefined;
+  const fallbackEtcTz =
+    approxOffsetHours === 0
+      ? 'UTC'
+      : `Etc/GMT${approxOffsetHours > 0 ? `-${approxOffsetHours}` : `+${Math.abs(approxOffsetHours)}`}`;
+
   const tz =
     nearestCity?.timezone ||
     (nearestCity?.countryCode
       ? resolveTimezoneForCoords(nearestCity.countryCode, lat, lng)
-      : undefined);
+      : undefined) ||
+    deviceTz ||
+    fallbackEtcTz;
 
   let label = accuracyPart ? `موقعي الحالي (${accuracyPart})` : 'موقعي الحالي (GPS)';
   if (nearestCity) {
@@ -547,3 +559,45 @@ export async function requestLocalBrowserGeolocation(): Promise<
     }
   }
 }
+
+export type DetectGpsLocationResult =
+  | { ok: true; choice: SavedLocationChoice }
+  | { ok: false; reason: LocationErrorReason; guidance: LocationErrorGuidance };
+
+/**
+ * دالة موحدة لتحديد الموقع الدقيق عبر GPS الجهاز فقط (دون أي IP geolocation)
+ * ثم إيجاد أقرب مدينة من قاعدة GeoNames المحلية وحفظ الموقع وحساب المنطقة الزمنية تلقائياً.
+ */
+export async function detectHighAccuracyGpsLocation(): Promise<DetectGpsLocationResult> {
+  const res = await requestLocalBrowserGeolocation();
+  if (!res.ok) {
+    return {
+      ok: false,
+      reason: res.reason,
+      guidance: getLocationErrorGuidance(res.reason),
+    };
+  }
+  const choice = await resolveAndSaveGpsLocation(res.lat, res.lng, res.accuracyMeters);
+  return { ok: true, choice };
+}
+
+/**
+ * تنسيق وصف واضح للموقع المحدد عبر GPS مع المدينة والدولة والمسافة والدقة بالمتر
+ */
+export function formatGpsDisplayLabel(choice: SavedLocationChoice): string {
+  const cityPart = choice.nearestCityName || choice.cityName || '';
+  const countryPart = choice.countryName ? ` (${choice.countryName})` : '';
+  const nearestText = cityPart
+    ? `${cityPart}${countryPart}${
+        typeof choice.nearestCityDistanceKm === 'number' && choice.nearestCityDistanceKm > 0.5
+          ? ` · على بُعد ${choice.nearestCityDistanceKm} كم`
+          : ''
+      }`
+    : `${choice.lat.toFixed(4)}, ${choice.lng.toFixed(4)}`;
+  const accuracyText =
+    typeof choice.accuracyMeters === 'number' && Number.isFinite(choice.accuracyMeters) && choice.accuracyMeters > 0
+      ? ` · الدقة ~${Math.round(choice.accuracyMeters)} م`
+      : '';
+  return `${nearestText}${accuracyText}`;
+}
+

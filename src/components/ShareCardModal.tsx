@@ -10,9 +10,10 @@ import {
   renderShareCardBlob,
 } from '../utils/shareCardGenerator';
 import {
+  IMAGE_SHARE_FALLBACK_TOAST,
   buildSafeMediaFileName,
   downloadBlobToDevice,
-  shareFileNatively,
+  shareBlobWithFallback,
 } from '../utils/mediaDownload';
 
 const CARD_THEME_STORAGE_KEY = 'rwr_share_card_theme_v1';
@@ -162,29 +163,31 @@ export const ShareCardModal: React.FC = () => {
   };
 
   const handleShareAsImage = async () => {
-    let fileToShare = cardFile;
-    if (!fileToShare) {
+    let blobToShare = cardBlob;
+    let fileName = cardFile?.name || buildSafeMediaFileName(safeBaseName, 'png');
+    if (!blobToShare) {
       const rendered = await renderShareCardBlob(effectivePayload);
       if (!rendered) {
         showStatus('تعذّر تجهيز صورة البطاقة.');
         return;
       }
-      const fileName = buildSafeMediaFileName(safeBaseName, 'png');
-      fileToShare = new File([rendered], fileName, { type: 'image/png' });
+      blobToShare = rendered;
+      fileName = buildSafeMediaFileName(safeBaseName, 'png');
+      const nextFile = new File([rendered], fileName, { type: 'image/png' });
       setCardBlob(rendered);
-      setCardFile(fileToShare);
+      setCardFile(nextFile);
     }
 
-    const shareRes = await shareFileNatively(fileToShare);
-    if (shareRes === 'shared' || shareRes === 'aborted') {
-      return;
-    }
-
-    if (shareRes === 'unsupported') {
-      showStatus('مشاركة الصور مباشرة غير مدعومة في هذا المتصفح — اضغط «حفظ الصورة» لتنزيلها ومشاركتها.');
-    } else {
-      showStatus('تعذّر فتح قائمة المشاركة حالياً — اضغط «حفظ الصورة» لتنزيلها ومشاركتها.');
-    }
+    const cardTitle = effectivePayload.title || effectivePayload.categoryLabel || 'روح وريحان';
+    await shareBlobWithFallback({
+      blob: blobToShare,
+      fileName,
+      mimeType: 'image/png',
+      title: cardTitle,
+      text: `${cardTitle} — بواسطة روح وريحان`,
+      fallbackToast: IMAGE_SHARE_FALLBACK_TOAST,
+      onToast: showStatus,
+    });
   };
 
   const handleShareAsText = async () => {
@@ -232,11 +235,13 @@ export const ShareCardModal: React.FC = () => {
       aria-modal="true"
       aria-labelledby="share-card-modal-title"
       data-testid="share-card-modal"
-      className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50 backdrop-blur-[2px] animate-fade-in"
+      data-safe-area-managed="true"
+      className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center p-0 pt-[max(0.75rem,var(--rwr-safe-top,0px))] pb-[var(--rwr-safe-bottom,0px)] sm:p-4 sm:pt-[max(1rem,var(--rwr-safe-top,0px))] sm:pb-[max(1rem,var(--rwr-safe-bottom,0px))] bg-black/50 backdrop-blur-[2px] animate-fade-in"
       onClick={closeModal}
     >
       <div
-        className="w-full sm:max-w-md max-h-[92vh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] border p-4 sm:p-5 space-y-4 shadow-2xl"
+        data-no-safe-scroll-pad="true"
+        className="w-full sm:max-w-md max-h-[calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-1.25rem)] overflow-y-auto overscroll-contain rounded-t-[28px] sm:rounded-[28px] border p-4 pb-[calc(1.25rem_+_var(--rwr-safe-bottom,0px))] sm:p-5 space-y-4 shadow-2xl"
         style={{
           backgroundColor: 'var(--theme-surface)',
           borderColor: 'var(--theme-border)',

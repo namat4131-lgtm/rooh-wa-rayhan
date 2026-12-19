@@ -1396,8 +1396,10 @@ export async function generateShamarliRangeVideo(
 
     throwIfAborted(signal);
 
-    const finalMime = recorder.mimeType || mimeType || 'video/webm';
-    const ext = finalMime.toLowerCase().includes('mp4') ? 'mp4' : 'webm';
+    const rawMime = recorder.mimeType || mimeType || 'video/webm';
+    const ext = rawMime.toLowerCase().includes('mp4') ? 'mp4' : 'webm';
+    const finalMime =
+      rawMime.split(';')[0].trim().toLowerCase() || (ext === 'mp4' ? 'video/mp4' : 'video/webm');
     const blob = new Blob(chunks, { type: finalMime });
     // تفريغ مصفوفة الشظايا المؤقتة فوراً لتقليص استهلاك الذاكرة إلى النصف
     chunks.length = 0;

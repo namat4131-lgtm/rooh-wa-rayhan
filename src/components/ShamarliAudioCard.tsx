@@ -44,14 +44,18 @@ import {
 } from '../utils/recitationTimingService';
 import { unifiedAudioEngine } from '../utils/unifiedAudioEngine';
 import {
+  IMAGE_SHARE_FALLBACK_TOAST,
+  VIDEO_SHARE_FALLBACK_TOAST,
   buildSafeMediaFileName,
   downloadBlobToDevice,
-  shareFileNatively,
+  shareBlobWithFallback,
 } from '../utils/mediaDownload';
+import { getSurahAyahsLocal } from '../utils/pageAyahs';
 
 export interface ShamarliAudioCardAyah {
   number: number;
   numberInSurah: number;
+  text?: string;
   surah: {
     number: number;
     name: string;
@@ -154,6 +158,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
     fileName: string;
   } | null>(null);
   const [isPreparingCardImage, setIsPreparingCardImage] = useState<boolean>(false);
+  const [preparedRangeText, setPreparedRangeText] = useState<string>('');
 
   // حالة مشغل المعاينة والمدة الحقيقية واسم القارئ الفعلي (لا تبقى 0:00)
   const [probedDuration, setProbedDuration] = useState<number>(0);
@@ -292,6 +297,26 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
       }
     );
 
+    return () => {
+      cancelled = true;
+    };
+  }, [surahNum, ayahNum, selectedEndAyah]);
+
+  // تجهيز نص الآيات المحددة محلياً من /data/quran.json بدون إنترنت للحفاظ على user-activation عند المشاركة النصية
+  useEffect(() => {
+    let cancelled = false;
+    void getSurahAyahsLocal(surahNum)
+      .then((surahAyahs) => {
+        if (cancelled) return;
+        const formatted = surahAyahs
+          .filter((a) => a.ayahNumber >= ayahNum && a.ayahNumber <= selectedEndAyah)
+          .map((a) => `${a.text} (${toArabicDigits(a.ayahNumber)})`)
+          .join(' ');
+        setPreparedRangeText(formatted);
+      })
+      .catch(() => {
+        if (!cancelled) setPreparedRangeText('');
+      });
     return () => {
       cancelled = true;
     };
@@ -629,24 +654,33 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
     setActionNotice('تم إلغاء توليد الفيديو.');
   };
 
-  // الخطوة 3 (أ): مشاركة الملف المحفوظ في الذاكرة مباشرة عند نقرة المستخدم
+  // الخطوة 3 (أ): مشاركة الملف المحفوظ في الذاكرة مباشرة عند نقرة المستخدم بالإجراء الموحّد
   const handleShareGeneratedVideo = async () => {
     if (!generatedVideo) return;
     setActionNotice(null);
 
-    const shareRes = await shareFileNatively(generatedVideo.file);
+    const rawSurahName = ayah.surah.name.replace(/^سورة\s+/, '').trim();
+    const rangeNumbers =
+      selectedEndAyah > ayahNum ? `${ayahNum}-${selectedEndAyah}` : `${ayahNum}`;
+    const shareTitle =
+      selectedEndAyah > ayahNum
+        ? `سورة ${rawSurahName} — الآيات ${rangeNumbers}`
+        : `سورة ${rawSurahName} — الآية ${ayahNum}`;
+    const shareText = `تلاوة سورة ${rawSurahName} ${
+      selectedEndAyah > ayahNum ? `الآيات ${rangeNumbers}` : `الآية ${ayahNum}`
+    } بصوت القارئ ${generatedVideo.resolvedReciterName || activeReciterLabel} — بواسطة روح وريحان`;
+
+    const shareRes = await shareBlobWithFallback({
+      blob: generatedVideo.blob,
+      fileName: generatedVideo.fileName,
+      mimeType: generatedVideo.mimeType || generatedVideo.file.type || 'video/mp4',
+      title: shareTitle,
+      text: shareText,
+      fallbackToast: VIDEO_SHARE_FALLBACK_TOAST,
+      onToast: onNotify,
+    });
     if (shareRes === 'shared') {
       onNotify('تمت مشاركة الفيديو المسموع بنجاح');
-      return;
-    }
-    if (shareRes === 'aborted') {
-      return;
-    }
-
-    if (shareRes === 'unsupported') {
-      setActionNotice('مشاركة ملفات الفيديو مباشرة غير مدعومة في هذا المتصفح — اضغط «تنزيل» لحفظه في مجلد التنزيلات ومشاركته.');
-    } else {
-      setActionNotice('تعذّر فتح قائمة المشاركة حالياً — اضغط «تنزيل» لحفظ الفيديو في مجلد التنزيلات ومشاركته.');
     }
   };
 
@@ -663,27 +697,35 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
   };
 
   const handleShareText = async () => {
-    let texts = '';
-    try {
-      const r = await fetch(`https://api.alquran.cloud/v1/surah/${surahNum}/quran-uthmani`);
-      const j = await r.json();
-      texts = ((j && j.data && j.data.ayahs) || [])
-        .filter((a: { numberInSurah: number }) => a.numberInSurah >= ayahNum && a.numberInSurah <= selectedEndAyah)
-        .map((a: { text: string; numberInSurah: number }) => `${a.text} (${toArabicDigits(a.numberInSurah)})`)
-        .join(' ');
-    } catch {
-      texts = '';
-    }
-    const shareText = `${texts || (ayah as { text?: string }).text || ''}\n${surahDisplay} — ${rangeLabel}\nبواسطة روح وريحان`;
-    try {
-      if (navigator.share) {
+    const bodyText =
+      preparedRangeText ||
+      (ayah.text ? `${ayah.text} (${toArabicDigits(ayahNum)})` : '');
+    const shareText = `${bodyText}\n${surahDisplay} — ${rangeLabel}\nبواسطة روح وريحان`.trim();
+
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
         await navigator.share({ title: 'روح وريحان', text: shareText });
-      } else {
+        return;
+      } catch (err) {
+        if (
+          (typeof DOMException !== 'undefined' && err instanceof DOMException && err.name === 'AbortError') ||
+          (err instanceof Error && err.name === 'AbortError')
+        ) {
+          return;
+        }
+      }
+    }
+
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(shareText);
         onNotify('تم نسخ النص للمشاركة');
+        setActionNotice('تم نسخ نص الآيات إلى الحافظة لمشاركته.');
+      } else {
+        setActionNotice('تعذّر فتح قائمة المشاركة حالياً في هذا المتصفح.');
       }
     } catch {
-      // cancelled by user
+      setActionNotice('تعذّر نسخ النص حالياً.');
     }
   };
 
@@ -782,19 +824,22 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
   ]);
 
   const handleShareCardImage = async () => {
+    const rawSurahName = ayah.surah.name.replace(/^سورة\s+/, '').trim();
+    const shareTitle = `سورة ${rawSurahName} — ${rangeLabel}`;
+    const shareText = `سورة ${rawSurahName} ${rangeLabel} — بواسطة روح وريحان`;
+
     if (preparedCardImage) {
-      const shareRes = await shareFileNatively(preparedCardImage.file);
+      const shareRes = await shareBlobWithFallback({
+        blob: preparedCardImage.blob,
+        fileName: preparedCardImage.fileName,
+        mimeType: 'image/png',
+        title: shareTitle,
+        text: shareText,
+        fallbackToast: IMAGE_SHARE_FALLBACK_TOAST,
+        onToast: onNotify,
+      });
       if (shareRes === 'shared') {
         onNotify('تمت مشاركة بطاقة الآية بنجاح');
-        return;
-      }
-      if (shareRes === 'aborted') return;
-      const dlRes = downloadBlobToDevice(preparedCardImage.blob, preparedCardImage.fileName);
-      if (dlRes.ok) {
-        setActionNotice('تم تنزيل صورة البطاقة في مجلد التنزيلات (Downloads) لمشاركتها.');
-        onNotify('تم بدء تنزيل صورة البطاقة');
-      } else {
-        setActionNotice(dlRes.error || 'تعذّرت مشاركة صورة البطاقة.');
       }
       return;
     }
@@ -827,14 +872,17 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
       const fileName = buildSafeMediaFileName(baseName, 'png');
       const file = new File([blob], fileName, { type: 'image/png' });
       setPreparedCardImage({ file, blob, fileName });
-      const shareRes = await shareFileNatively(file);
+      const shareRes = await shareBlobWithFallback({
+        blob,
+        fileName,
+        mimeType: 'image/png',
+        title: shareTitle,
+        text: shareText,
+        fallbackToast: IMAGE_SHARE_FALLBACK_TOAST,
+        onToast: onNotify,
+      });
       if (shareRes === 'shared') {
         onNotify('تمت مشاركة بطاقة الآية بنجاح');
-      } else if (shareRes !== 'aborted') {
-        const dlRes = downloadBlobToDevice(blob, fileName);
-        if (dlRes.ok) {
-          setActionNotice('تم تنزيل صورة البطاقة في مجلد التنزيلات (Downloads).');
-        }
       }
     } catch {
       setActionNotice('تعذّر تجهيز صورة البطاقة حالياً.');

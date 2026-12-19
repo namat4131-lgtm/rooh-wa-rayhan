@@ -1,9 +1,30 @@
-export type NativeFileShareResult = 'shared' | 'aborted' | 'unsupported' | 'failed';
+export type NativeFileShareResult = 'shared' | 'aborted' | 'downloaded' | 'unsupported' | 'failed';
 
 export interface BlobDownloadResult {
   ok: boolean;
   error?: string;
 }
+
+export interface ShareFileMeta {
+  title?: string;
+  text?: string;
+}
+
+export interface ShareBlobWithFallbackOptions {
+  blob: Blob;
+  fileName: string;
+  mimeType: string;
+  title: string;
+  text: string;
+  fallbackToast: string;
+  onToast?: (message: string) => void;
+}
+
+export const VIDEO_SHARE_FALLBACK_TOAST =
+  'المشاركة المباشرة غير مدعومة في هذا المتصفح، تم تنزيل الفيديو — يمكنك مشاركته من مجلد التنزيلات';
+
+export const IMAGE_SHARE_FALLBACK_TOAST =
+  'المشاركة المباشرة غير مدعومة في هذا المتصفح، تم تنزيل الصورة — يمكنك مشاركتها من مجلد التنزيلات';
 
 const pendingRevokeTimers = new Set<number>();
 
@@ -18,6 +39,86 @@ function scheduleRevokeObjectUrl(url: string, delayMs = 150): void {
     }
   }, delayMs);
   pendingRevokeTimers.add(timerId);
+}
+
+function isAbortError(err: unknown): boolean {
+  return (
+    (typeof DOMException !== 'undefined' && err instanceof DOMException && err.name === 'AbortError') ||
+    (err instanceof Error && err.name === 'AbortError') ||
+    (typeof err === 'object' && err !== null && (err as { name?: unknown }).name === 'AbortError')
+  );
+}
+
+function inferExtensionForMime(baseMime: string): string | null {
+  switch (baseMime) {
+    case 'video/mp4':
+      return 'mp4';
+    case 'video/webm':
+      return 'webm';
+    case 'image/png':
+      return 'png';
+    case 'image/jpeg':
+      return 'jpg';
+    case 'image/webp':
+      return 'webp';
+    case 'audio/mpeg':
+      return 'mp3';
+    case 'audio/mp4':
+      return 'm4a';
+    default:
+      return null;
+  }
+}
+
+function normalizeFileNameExtension(fileName: string, ext: string): string {
+  const cleanExt = ext.replace(/^\./, '');
+  if (!cleanExt) return fileName;
+  if (/\.[a-z0-9]+$/i.test(fileName)) {
+    return fileName.replace(/\.[a-z0-9]+$/i, `.${cleanExt}`);
+  }
+  return `${fileName}.${cleanExt}`;
+}
+
+/**
+ * يبني قائمة مرشّحي الملف للمشاركة بشكل متزامن تماماً:
+ * 1) الملف كما هو بنوع المصدر الأصلي.
+ * 2) عند وجود باراميتر codecs (مثل video/mp4;codecs=...) أو عدم تطابق الامتداد،
+ *    يُضيف نسخة مُطبَّعة بلا باراميتر وامتداد مطابق لتوافق متصفحات أندرويد.
+ */
+function buildShareFileCandidates(blob: Blob, fileName: string, mimeType: string): File[] {
+  const rawMime = (mimeType || blob.type || '').trim();
+  const primaryFile = new File([blob], fileName, { type: rawMime || undefined });
+  const candidates: File[] = [primaryFile];
+
+  const baseMime = rawMime.split(';')[0].trim().toLowerCase();
+  if (baseMime) {
+    const expectedExt = inferExtensionForMime(baseMime);
+    const normalizedName = expectedExt ? normalizeFileNameExtension(fileName, expectedExt) : fileName;
+    if (baseMime !== rawMime || normalizedName !== fileName) {
+      candidates.push(new File([blob], normalizedName, { type: baseMime }));
+    }
+  }
+
+  return candidates;
+}
+
+function pickShareableFile(candidates: File[]): File | null {
+  if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') {
+    return null;
+  }
+  if (typeof navigator.canShare !== 'function') {
+    return null;
+  }
+  for (const candidate of candidates) {
+    try {
+      if (navigator.canShare({ files: [candidate] })) {
+        return candidate;
+      }
+    } catch {
+      // ignore and try next candidate
+    }
+  }
+  return null;
 }
 
 /**
@@ -68,44 +169,83 @@ export function downloadBlobToDevice(blob: Blob | null | undefined, fileName: st
 }
 
 /**
- * فحص حقيقي لدعم مشاركة ملف معيّن عبر Web Share API.
- * يجب استدعاؤها مع { files: [file] } فقط دون خلط حقول قد ترفضها بعض إصدارات Android WebView.
+ * فحص حقيقي لدعم مشاركة ملف معيّن عبر Web Share API مع التحقق من نسخة MIME المطبّعة.
  */
 export function canShareFileNatively(file: File): boolean {
-  if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') {
-    return false;
-  }
-  if (typeof navigator.canShare !== 'function') {
-    return true;
-  }
-  try {
-    return navigator.canShare({ files: [file] });
-  } catch {
-    return false;
-  }
+  const candidates = buildShareFileCandidates(file, file.name, file.type);
+  return pickShareableFile(candidates) !== null;
 }
 
 /**
  * مشاركة ملف صورة/فيديو/صوت جاهز مسبقاً (للحفاظ على تفعيل المستخدم user-activation).
- * يُستدعى navigator.share({ files: [file] }) بشكل مباشر دون await قبل النداء.
- * يتجاهل AbortError بصمت تام ولا يعرض أي رسالة خطأ عند إلغاء المستخدم.
+ * يجرّب الملف الأصلي أولاً ثم نسخة بنوع MIME مُطبَّع بلا باراميتر codecs متزامناً قبل أي await.
+ * يتجاهل AbortError بصمت تام.
  */
-export async function shareFileNatively(file: File): Promise<NativeFileShareResult> {
-  if (!canShareFileNatively(file)) {
+export async function shareFileNatively(
+  file: File,
+  meta?: ShareFileMeta
+): Promise<NativeFileShareResult> {
+  const candidates = buildShareFileCandidates(file, file.name, file.type);
+  const selectedFile = pickShareableFile(candidates);
+  if (!selectedFile) {
     return 'unsupported';
   }
+  const shareData: ShareData = {
+    ...(meta?.title ? { title: meta.title } : {}),
+    ...(meta?.text ? { text: meta.text } : {}),
+    files: [selectedFile],
+  };
   try {
-    await navigator.share({ files: [file] });
+    await navigator.share(shareData);
     return 'shared';
   } catch (err) {
-    if (
-      (typeof DOMException !== 'undefined' && err instanceof DOMException && err.name === 'AbortError') ||
-      (err instanceof Error && err.name === 'AbortError')
-    ) {
+    if (isAbortError(err)) {
       return 'aborted';
     }
     return 'failed';
   }
+}
+
+/**
+ * الإجراء الموحّد لمشاركة بطاقة أو فيديو مسموع:
+ * يبني الملف لحظة النقر متزامناً (مع بديل MIME بلا باراميتر codecs عند الحاجة)،
+ * يستدعي navigator.canShare({ files }) ثم navigator.share({ title, text, files }) مباشرة قبل أي await،
+ * يتجاهل AbortError بصمت، وعند عدم الدعم أو الخطأ ينزّل الملف تلقائياً ويُظهر تنبيهاً عابراً (toast).
+ */
+export async function shareBlobWithFallback({
+  blob,
+  fileName,
+  mimeType,
+  title,
+  text,
+  fallbackToast,
+  onToast,
+}: ShareBlobWithFallbackOptions): Promise<'shared' | 'aborted' | 'downloaded' | 'failed'> {
+  const candidates = buildShareFileCandidates(blob, fileName, mimeType);
+  const selectedFile = pickShareableFile(candidates);
+
+  if (selectedFile) {
+    try {
+      await navigator.share({
+        title,
+        text,
+        files: [selectedFile],
+      });
+      return 'shared';
+    } catch (err) {
+      if (isAbortError(err)) {
+        return 'aborted';
+      }
+    }
+  }
+
+  const downloadName = selectedFile ? selectedFile.name : fileName;
+  const dl = downloadBlobToDevice(blob, downloadName);
+  if (dl.ok) {
+    onToast?.(fallbackToast);
+    return 'downloaded';
+  }
+  return 'failed';
 }
 
 export function buildSafeMediaFileName(baseName: string, ext: string): string {

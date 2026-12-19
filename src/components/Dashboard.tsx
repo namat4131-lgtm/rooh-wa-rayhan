@@ -54,6 +54,7 @@ import {
 } from '../services/licensedHadithService';
 import { AppNotificationPrefs } from '../utils/notificationSettings';
 import { NotificationPermissionBanner } from './NotificationSettingsModal';
+import { CompactCityLocationCard } from './CompactCityLocationCard';
 
 interface DashboardProps {
   currentPage: number;
@@ -476,6 +477,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <ChevronLeft className="w-3.5 h-3.5 shrink-0" />
             </button>
           </div>
+
+          {/* بطاقة المدينة الصغيرة (بحث فوري + GPS الجهاز فقط) */}
+          <CompactCityLocationCard prayerSettingsVersion={prayerSettingsVersion} />
 
           {/* شبكة المواقيت الستة بأيقونة كل وقت وتمييز الصلاة الحالية والقادمة */}
           <div className="grid grid-cols-3 gap-2.5 sm:gap-3 mt-5">

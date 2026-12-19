@@ -18,6 +18,7 @@ const iconSvgBytes = fs.readFileSync(path.join(rootDir, 'public/icon.svg'));
 const png192Bytes = fs.readFileSync(path.join(rootDir, 'public/pwa-192x192.png'));
 const png512Bytes = fs.readFileSync(path.join(rootDir, 'public/pwa-512x512.png'));
 const applePngBytes = fs.readFileSync(path.join(rootDir, 'public/apple-touch-icon.png'));
+const logoPngBytes = fs.readFileSync(path.join(rootDir, 'public/logo.png'));
 
 function createAssetResponse(assetPath: string, overrideBody?: Uint8Array, overrideContentType?: string, status = 200): Response {
   let body: Uint8Array;
@@ -51,6 +52,10 @@ function createAssetResponse(assetPath: string, overrideBody?: Uint8Array, overr
         break;
       case '/apple-touch-icon.png':
         body = applePngBytes;
+        contentType = 'image/png';
+        break;
+      case '/logo.png':
+        body = logoPngBytes;
         contentType = 'image/png';
         break;
       case '/data/surahs.json':

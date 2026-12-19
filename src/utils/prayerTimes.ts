@@ -331,7 +331,7 @@ function formatDate24InTimeZone(date: Date, timeZone?: string): string {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 
-function getDatePartsInTimeZone(
+export function getDatePartsInTimeZone(
   date: Date,
   timeZone?: string
 ): { year: number; month: number; day: number } {
@@ -458,8 +458,8 @@ export function calculatePrayerTimes(
   const params = buildAdhanParams(methodId, asrMethod);
   const { year, month, day } = getDatePartsInTimeZone(date, timeZone);
 
-  // نمرّر منتصف اليوم UTC للمطابقة الدقيقة لتاريخ المدينة المختارة مع Adhan JS
-  const calcDate = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+  // نمرّر تاريخ المدينة المختارة باستخدام المنشئ المحلي عند الظهر لأن Adhan JS يقرأ getFullYear/getMonth/getDate محلياً
+  const calcDate = new Date(year, month - 1, day, 12, 0, 0);
   const pt = new AdhanPrayerTimes(coords, calcDate, params);
 
   const rawPrayers = [
@@ -485,7 +485,7 @@ export function calculatePrayerTimes(
 
   let tomorrowFajrOverride: PrayerTimeItem | null = null;
   if (nextIndex === -1) {
-    const tomorrowCalcDate = new Date(Date.UTC(year, month - 1, day + 1, 12, 0, 0));
+    const tomorrowCalcDate = new Date(year, month - 1, day + 1, 12, 0, 0);
     const ptTomorrow = new AdhanPrayerTimes(coords, tomorrowCalcDate, params);
     minDiff = Math.max(0, ptTomorrow.fajr.getTime() - nowMs);
     nextIndex = 0;
@@ -626,11 +626,11 @@ export function calculateNightTimes(
   const params = buildAdhanParams(methodId, asrMethod);
   const { year, month, day } = getDatePartsInTimeZone(date, timeZone);
 
-  const calcDate = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+  const calcDate = new Date(year, month - 1, day, 12, 0, 0);
   const ptToday = new AdhanPrayerTimes(coords, calcDate, params);
   const sunnah = new SunnahTimes(ptToday);
 
-  const tomorrowCalcDate = new Date(Date.UTC(year, month - 1, day + 1, 12, 0, 0));
+  const tomorrowCalcDate = new Date(year, month - 1, day + 1, 12, 0, 0);
   const ptTomorrow = new AdhanPrayerTimes(coords, tomorrowCalcDate, params);
 
   const maghribTs = ptToday.maghrib.getTime();

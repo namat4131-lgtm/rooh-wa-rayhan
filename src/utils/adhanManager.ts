@@ -152,14 +152,14 @@ export function getAdhanVoiceById(voiceId?: string): AdhanVoiceItem {
 const ADHAN_SETTINGS_KEY = 'rwr_adhan_config_v3';
 
 export const DEFAULT_ADHAN_CONFIG: AdhanConfig = {
-  masterEnabled: true,
+  masterEnabled: false,
   selectedVoiceId: 'saudi-madinah',
   fajrVoiceId: 'same',
-  fajr: { voiceId: 'saudi-madinah', mode: 'full', enabled: true },
-  dhuhr: { voiceId: 'saudi-madinah', mode: 'full', enabled: true },
-  asr: { voiceId: 'saudi-madinah', mode: 'full', enabled: true },
-  maghrib: { voiceId: 'saudi-madinah', mode: 'full', enabled: true },
-  isha: { voiceId: 'saudi-madinah', mode: 'full', enabled: true },
+  fajr: { voiceId: 'saudi-madinah', mode: 'full', enabled: false },
+  dhuhr: { voiceId: 'saudi-madinah', mode: 'full', enabled: false },
+  asr: { voiceId: 'saudi-madinah', mode: 'full', enabled: false },
+  maghrib: { voiceId: 'saudi-madinah', mode: 'full', enabled: false },
+  isha: { voiceId: 'saudi-madinah', mode: 'full', enabled: false },
   volume: 90,
   vibrationEnabled: true,
   preAdhanReminderMinutes: 0,
@@ -196,7 +196,7 @@ export function getAdhanConfig(): AdhanConfig {
     return {
       ...DEFAULT_ADHAN_CONFIG,
       ...parsed,
-      masterEnabled: parsed.masterEnabled !== false,
+      masterEnabled: Boolean(parsed.masterEnabled),
       selectedVoiceId,
       fajrVoiceId,
       fajr: {
@@ -227,10 +227,12 @@ export function saveAdhanConfig(config: AdhanConfig): void {
   } catch (err) {
     console.error('Failed to save adhan config', err);
   }
-  // تخزين ملفات الأذان المختارة مؤقتاً لسرعة التشغيل حتى في وضع السكون
-  void precacheAdhanVoice(config.selectedVoiceId);
-  if (config.fajrVoiceId && config.fajrVoiceId !== 'same') {
-    void precacheAdhanVoice(config.fajrVoiceId);
+  // تخزين ملفات الأذان المختارة مؤقتاً فقط عند تفعيل الأذان من طرف المستخدم
+  if (config.masterEnabled) {
+    void precacheAdhanVoice(config.selectedVoiceId);
+    if (config.fajrVoiceId && config.fajrVoiceId !== 'same') {
+      void precacheAdhanVoice(config.fajrVoiceId);
+    }
   }
 }
 

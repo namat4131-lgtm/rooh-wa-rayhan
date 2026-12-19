@@ -487,15 +487,17 @@ export const AsmaAllahView: React.FC<AsmaAllahViewProps> = ({ onBack }) => {
       {/* نافذة تفاصيل الاسم (المعنى + الدليل + زر المشاركة) */}
       {selectedName && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/45 backdrop-blur-[2px] animate-fade-in"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 pt-[max(0.75rem,var(--rwr-safe-top,0px))] pb-[var(--rwr-safe-bottom,0px)] sm:p-4 sm:pt-[max(1rem,var(--rwr-safe-top,0px))] sm:pb-[max(1rem,var(--rwr-safe-bottom,0px))] bg-black/45 backdrop-blur-[2px] animate-fade-in"
           onClick={() => setSelectedName(null)}
           role="dialog"
           aria-modal="true"
           aria-labelledby="asma-detail-title"
           data-testid="asma-detail-modal"
+          data-safe-area-managed="true"
         >
           <div
-            className="w-full sm:max-w-lg max-h-[86vh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] border p-5 sm:p-6 space-y-4 shadow-2xl"
+            data-no-safe-scroll-pad="true"
+            className="w-full sm:max-w-lg max-h-[calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-1.25rem)] overflow-y-auto overscroll-contain rounded-t-[28px] sm:rounded-[28px] border p-5 pb-[calc(1.25rem_+_var(--rwr-safe-bottom,0px))] sm:p-6 space-y-4 shadow-2xl"
             style={{
               backgroundColor: 'var(--theme-surface)',
               borderColor: 'var(--theme-border)',

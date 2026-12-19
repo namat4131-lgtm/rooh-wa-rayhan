@@ -2,9 +2,10 @@ import React, { useState, useRef, useEffect } from 'react';
 import { X, Download, Share2, Copy, Check } from 'lucide-react';
 import { toArabicDigits } from '../views/MushafView';
 import {
+  IMAGE_SHARE_FALLBACK_TOAST,
   buildSafeMediaFileName,
   downloadBlobToDevice,
-  shareFileNatively,
+  shareBlobWithFallback,
 } from '../utils/mediaDownload';
 
 export interface SharedAyahItem {
@@ -66,7 +67,19 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
   const [shareNotice, setShareNotice] = useState<string | null>(null);
   const [preparedFile, setPreparedFile] = useState<File | null>(null);
   const preparedBlobRef = useRef<Blob | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
+
+  const showTransientNotice = (message: string) => {
+    setShareNotice(message);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setShareNotice((curr) => (curr === message ? null : curr));
+      toastTimerRef.current = null;
+    }, 3600);
+  };
 
   useEffect(() => {
     if (isOpen) {
@@ -75,7 +88,17 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
       preparedBlobRef.current = null;
       setPreparedFile(null);
       setShareNotice(null);
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
     }
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+    };
   }, [isOpen]);
 
   if (!isOpen) return null;
@@ -367,32 +390,43 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
     if (isGenerating) return;
     setShareNotice(null);
 
+    const rawSurahName = surahName.replace(/^سورة\s+/, '').trim();
+    const shareTitle = `سورة ${rawSurahName} — ${rangeLabel}`;
+    const shareText = `سورة ${rawSurahName} ${rangeLabel} — بواسطة روح وريحان`;
+
     // استخدام الملف الجاهز مسبقاً للحفاظ على user-activation داخل نقرة المستخدم
-    let fileToShare = preparedFile;
-    if (!fileToShare) {
+    let blobToShare = preparedBlobRef.current;
+    let fileNameToShare =
+      preparedFile?.name ||
+      buildSafeMediaFileName(
+        `Ayah_${surahName}_${firstAyahNum}${lastAyahNum !== firstAyahNum ? `-${lastAyahNum}` : ''}`,
+        'png'
+      );
+
+    if (!blobToShare) {
       setIsGenerating(true);
       try {
         const prepared = await ensurePreparedImage();
         if (!prepared) {
-          setShareNotice('تعذّر تجهيز صورة الآية.');
+          showTransientNotice('تعذّر تجهيز صورة الآية.');
           return;
         }
-        fileToShare = prepared.file;
+        blobToShare = prepared.blob;
+        fileNameToShare = prepared.file.name;
       } finally {
         setIsGenerating(false);
       }
     }
 
-    const shareRes = await shareFileNatively(fileToShare);
-    if (shareRes === 'shared' || shareRes === 'aborted') {
-      return;
-    }
-
-    if (shareRes === 'unsupported') {
-      setShareNotice('مشاركة الصور مباشرة غير مدعومة في هذا المتصفح — اضغط «حفظ كصورة (PNG)» لتنزيلها ومشاركتها.');
-    } else {
-      setShareNotice('تعذّر فتح قائمة المشاركة حالياً — اضغط «حفظ كصورة (PNG)» لتنزيلها ومشاركتها.');
-    }
+    await shareBlobWithFallback({
+      blob: blobToShare,
+      fileName: fileNameToShare,
+      mimeType: 'image/png',
+      title: shareTitle,
+      text: shareText,
+      fallbackToast: IMAGE_SHARE_FALLBACK_TOAST,
+      onToast: showTransientNotice,
+    });
   };
 
   const handleCopyText = () => {
@@ -410,12 +444,17 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="مشاركة صورة الآية بالرسم العثماني الأصلي"
+      data-safe-area-managed="true"
       onClick={onClose}
-      className="fixed inset-0 z-[70] flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-md animate-fade-in"
+      className="fixed inset-0 z-[70] flex items-center justify-center p-2 pt-[max(0.75rem,var(--rwr-safe-top,0px))] pb-[max(0.75rem,var(--rwr-safe-bottom,0px))] pl-[max(0.75rem,var(--rwr-safe-left,0px))] pr-[max(0.75rem,var(--rwr-safe-right,0px))] sm:p-4 bg-black/75 backdrop-blur-md animate-fade-in"
     >
       <div
+        data-no-safe-scroll-pad="true"
         onClick={(e) => e.stopPropagation()}
-        className="bg-[#fffdf9] dark:bg-[#181316] text-stone-900 dark:text-stone-100 border border-amber-400/60 dark:border-amber-500/30 rounded-3xl max-w-2xl w-full p-4 sm:p-5 shadow-2xl space-y-4 max-h-[95vh] flex flex-col animate-slide-up"
+        className="bg-[#fffdf9] dark:bg-[#181316] text-stone-900 dark:text-stone-100 border border-amber-400/60 dark:border-amber-500/30 rounded-3xl max-w-2xl w-full p-4 sm:p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-1.5rem)] flex flex-col animate-slide-up"
       >
         {/* Top Dialog Bar */}
         <div className="flex items-center justify-between pb-3 border-b border-stone-200 dark:border-white/10">

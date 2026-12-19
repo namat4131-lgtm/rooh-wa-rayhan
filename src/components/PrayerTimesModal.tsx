@@ -38,11 +38,9 @@ import { RuhCardEmblem } from './RuhCardEmblem';
 import {
   SavedLocationChoice,
   LocationErrorGuidance,
-  getLocationErrorGuidance,
-  getSavedLocationChoice,
   getSavedPrayerSettings,
-  requestLocalBrowserGeolocation,
-  resolveAndSaveGpsLocation,
+  detectHighAccuracyGpsLocation,
+  formatGpsDisplayLabel,
   saveManualGlobalLocationLocally,
   setManualCalculationMethod,
   resetCalculationMethodToAuto,
@@ -253,32 +251,22 @@ export const PrayerTimesModal: React.FC<PrayerTimesModalProps> = ({
       text: 'جاري تحديد موقعك بدقة عالية عبر GPS...',
     });
 
-    const res = await requestLocalBrowserGeolocation();
+    const res = await detectHighAccuracyGpsLocation();
     if (res.ok) {
-      const saved = await resolveAndSaveGpsLocation(res.lat, res.lng, res.accuracyMeters);
       setIsLocatingGps(false);
       setShowGlobalPicker(false);
       setCitySearchQuery('');
       setSearchResults([]);
-      const nearestMsg = saved.nearestCityName
-        ? `أقرب مدينة: ${saved.nearestCityName}${saved.countryName ? ` (${saved.countryName})` : ''}${
-            typeof saved.nearestCityDistanceKm === 'number' && saved.nearestCityDistanceKm > 0.5
-              ? ` · على بُعد ${saved.nearestCityDistanceKm} كم`
-              : ''
-          }`
-        : `الإحداثيات: ${saved.lat.toFixed(4)}, ${saved.lng.toFixed(4)}`;
       applyChoiceToState(
-        saved,
-        `تم تحديث المواقيت حسب موقع GPS (${nearestMsg})${
-          saved.accuracyMeters ? ` · الدقة ~${Math.round(saved.accuracyMeters)} م` : ''
-        }.`
+        res.choice,
+        `تم تحديث المواقيت حسب موقع GPS (${formatGpsDisplayLabel(res.choice)}).`
       );
       return;
     }
 
     setIsLocatingGps(false);
     setGpsStatusMessage(null);
-    setGpsGuidance(getLocationErrorGuidance(res.reason));
+    setGpsGuidance(res.guidance);
   };
 
   const handleSaveMethod = (method: CalculationMethodId) => {

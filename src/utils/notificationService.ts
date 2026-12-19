@@ -16,10 +16,10 @@ export interface AzkarNotificationSettings {
 const SETTINGS_STORAGE_KEY = 'ruh_azkar_notifications_settings_v1';
 
 export const DEFAULT_NOTIFICATION_SETTINGS: AzkarNotificationSettings = {
-  enabled: true,
-  morningEnabled: true,
+  enabled: false,
+  morningEnabled: false,
   morningTime: '06:30',
-  eveningEnabled: true,
+  eveningEnabled: false,
   eveningTime: '17:30',
   soundEnabled: true,
 };
@@ -179,14 +179,19 @@ export async function sendTestNotification(): Promise<boolean> {
  */
 let schedulerInterval: NodeJS.Timeout | null = null;
 
+export function stopNotificationScheduler() {
+  if (schedulerInterval) {
+    clearInterval(schedulerInterval);
+    schedulerInterval = null;
+  }
+}
+
 export function initNotificationScheduler(
   onTriggerNotification?: (type: 'morning' | 'evening') => void
 ) {
   if (typeof window === 'undefined') return;
 
-  if (schedulerInterval) {
-    clearInterval(schedulerInterval);
-  }
+  stopNotificationScheduler();
 
   const checkSchedule = () => {
     const settings = getNotificationSettings();
@@ -237,6 +242,6 @@ export function initNotificationScheduler(
   schedulerInterval = setInterval(checkSchedule, 25000);
 
   return () => {
-    if (schedulerInterval) clearInterval(schedulerInterval);
+    stopNotificationScheduler();
   };
 }

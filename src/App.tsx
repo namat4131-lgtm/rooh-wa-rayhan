@@ -15,6 +15,7 @@ import {
 import {
   calculatePrayerTimes,
   formatTime12HourAr,
+  getDatePartsInTimeZone,
 } from './utils/prayerTimes';
 import { getSavedPrayerSettings } from './utils/locationManager';
 import {
@@ -163,6 +164,12 @@ export default function App() {
   const themeMenuRef = useRef<HTMLDivElement | null>(null);
 
   const handleUpdateNotificationPrefs = useCallback((next: AppNotificationPrefs) => {
+    if (!next.prayerAdhan) {
+      stopAdhanPreview();
+      setIsAlertAudioPlaying(false);
+      setIsAutoplayBlocked(false);
+      setActiveAdhanAlert(null);
+    }
     setNotificationPrefs(next);
     saveNotificationPrefs(next);
     setAdhanConfigVersion((v) => v + 1);
@@ -466,8 +473,14 @@ export default function App() {
     };
   }, [prayerSettingsVersion, adhanConfigVersion, notificationPrefs, syncAdhanScheduleToServiceWorker]);
 
-  // مراقبة مواعيد أذكار الصباح والمساء والنوم في الواجهة أيضاً وإرسال إشعار بشعار التطبيق
+  // مراقبة مواعيد أذكار الصباح والمساء والنوم في الواجهة فقط عند تفعيل أي منها من المستخدم
   useEffect(() => {
+    const anyAzkarEnabled =
+      notificationPrefs.morningAzkar ||
+      notificationPrefs.eveningAzkar ||
+      notificationPrefs.sleepAzkar;
+    if (!anyAzkarEnabled) return;
+
     const checkAzkarReminders = () => {
       if (
         typeof window === 'undefined' ||
@@ -626,6 +639,9 @@ export default function App() {
   } | null>(null);
 
   useEffect(() => {
+    const initialConfig = getAdhanConfig();
+    if (!initialConfig.masterEnabled) return;
+
     const checkPrayerAdhanTrigger = () => {
       try {
         const config = getAdhanConfig();
@@ -633,7 +649,8 @@ export default function App() {
 
         const now = new Date();
         const { city, methodId, asrMethodId } = getSavedPrayerSettings();
-        const dateKey = `${now.getUTCFullYear()}-${now.getUTCMonth() + 1}-${now.getUTCDate()}`;
+        const cityDateParts = getDatePartsInTimeZone(now, city.timezone);
+        const dateKey = `${cityDateParts.year}-${cityDateParts.month}-${cityDateParts.day}`;
         const cacheKey = `${dateKey}|${city.lat}|${city.lng}|${city.timezone || ''}|${methodId}|${asrMethodId}`;
 
         let summary: ReturnType<typeof calculatePrayerTimes>;
@@ -976,6 +993,9 @@ export default function App() {
               onBack={() => navigateTo('dashboard')}
               prayerSettingsVersion={prayerSettingsVersion}
               onConfigUpdated={(cfg) => {
+                if (!cfg.masterEnabled) {
+                  handleDismissAdhanAlert();
+                }
                 setAdhanConfigVersion((v) => v + 1);
                 setNotificationPrefs((prev) => {
                   if (prev.prayerAdhan === cfg.masterEnabled) return prev;

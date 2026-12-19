@@ -397,12 +397,14 @@ export const PageActionModal: React.FC<PageActionModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={`خدمات وإجراءات صفحة ${toArabicDigits(currentPage)}`}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-2 sm:p-4 animate-fade-in select-none"
+      data-safe-area-managed="true"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-2 pt-[max(0.75rem,var(--rwr-safe-top,0px))] pb-[max(0.75rem,var(--rwr-safe-bottom,0px))] pl-[max(0.5rem,var(--rwr-safe-left,0px))] pr-[max(0.5rem,var(--rwr-safe-right,0px))] sm:p-4 animate-fade-in select-none"
       onClick={onClose}
     >
       <div
+        data-no-safe-scroll-pad="true"
         onClick={(e) => e.stopPropagation()}
-        className="bg-[#FFFDF8] dark:bg-[#071D15] border-2 border-[#059669]/45 dark:border-[#D4AF47]/65 rounded-3xl w-full max-w-md max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl text-[#0F2E26] dark:text-[#F6F2E9] animate-slide-up"
+        className="bg-[#FFFDF8] dark:bg-[#071D15] border-2 border-[#059669]/45 dark:border-[#D4AF47]/65 rounded-3xl w-full max-w-md max-h-[calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-1.5rem)] flex flex-col overflow-hidden shadow-2xl text-[#0F2E26] dark:text-[#F6F2E9] animate-slide-up"
       >
         {/* ترويسة نافذة خيارات الصفحة متوافقة مع الوضعين الفاتح والداكن */}
         <div className="px-4 py-3.5 bg-[#0F2E26] dark:bg-[#051610] border-b border-[#D8D1C0] flex items-center justify-between text-[#F6F2E9] shrink-0">

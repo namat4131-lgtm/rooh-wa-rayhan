@@ -134,16 +134,38 @@ export const AdhanView: React.FC<AdhanViewProps> = ({
     window.dispatchEvent(new Event('rwr-adhan-config-updated'));
   };
 
-  const handleToggleMaster = () => {
+  const handleToggleMaster = async () => {
     const nextEnabled = !config.masterEnabled;
     if (!nextEnabled) {
       stopAdhanPreview();
       setPlayingVoiceId(null);
+      persistConfig({
+        ...config,
+        masterEnabled: false,
+      });
+      return;
     }
-    persistConfig({
+
+    const anyPrayerEnabled = PRAYER_META.some(({ key }) => config[key].enabled);
+    const nextConfig: AdhanConfig = {
       ...config,
-      masterEnabled: nextEnabled,
-    });
+      masterEnabled: true,
+      ...(anyPrayerEnabled
+        ? {}
+        : {
+            fajr: { ...config.fajr, enabled: true },
+            dhuhr: { ...config.dhuhr, enabled: true },
+            asr: { ...config.asr, enabled: true },
+            maghrib: { ...config.maghrib, enabled: true },
+            isha: { ...config.isha, enabled: true },
+          }),
+    };
+    persistConfig(nextConfig);
+
+    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+      const result = await requestAppNotificationPermissionOnce();
+      setNotificationState(result);
+    }
   };
 
   const handleTogglePrayer = (key: PrayerKey) => {
@@ -688,31 +710,40 @@ export const AdhanView: React.FC<AdhanViewProps> = ({
         {/* إذن إشعارات الأذان والهاتف مغلق + معاينة شاشة الأذان الكاملة */}
         <div className="space-y-2.5 pt-1">
           {notificationState !== 'unsupported' && (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div
-                className="flex items-center gap-2 text-xs font-semibold"
-                style={{ color: 'var(--theme-text-muted)' }}
-              >
-                <Bell className="w-4 h-4 shrink-0" style={{ color: 'var(--theme-accent-strong)' }} />
-                <span>
-                  {notificationState === 'granted'
-                    ? 'إشعارات الأذان على شاشة القفل مفعّلة.'
-                    : 'فعّل الإشعارات ليصلك تنبيه الأذان والشاشة مطفأة.'}
-                </span>
-              </div>
-              {notificationState !== 'granted' && (
-                <button
-                  type="button"
-                  onClick={handleRequestNotifications}
-                  className="min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer rwr-focus"
-                  style={{
-                    backgroundColor: 'var(--theme-primary-soft)',
-                    borderColor: 'var(--theme-primary)',
-                    color: 'var(--theme-primary)',
-                  }}
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div
+                  className="flex items-center gap-2 text-xs font-semibold"
+                  style={{ color: 'var(--theme-text-muted)' }}
                 >
-                  تفعيل الإشعارات
-                </button>
+                  <Bell className="w-4 h-4 shrink-0" style={{ color: 'var(--theme-accent-strong)' }} />
+                  <span>
+                    {notificationState === 'granted'
+                      ? 'إشعارات الأذان على شاشة القفل مفعّلة.'
+                      : notificationState === 'denied'
+                        ? 'إشعارات المتصفح محظورة حالياً من إعدادات المتصفح أو النظام.'
+                        : 'فعّل الإشعارات ليصلك تنبيه الأذان والشاشة مطفأة.'}
+                  </span>
+                </div>
+                {notificationState === 'default' && (
+                  <button
+                    type="button"
+                    onClick={handleRequestNotifications}
+                    className="min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer rwr-focus"
+                    style={{
+                      backgroundColor: 'var(--theme-primary-soft)',
+                      borderColor: 'var(--theme-primary)',
+                      color: 'var(--theme-primary)',
+                    }}
+                  >
+                    تفعيل الإشعارات
+                  </button>
+                )}
+              </div>
+              {notificationState === 'denied' && (
+                <p className="text-[11px] leading-relaxed pr-6" style={{ color: 'var(--theme-text-muted)' }}>
+                  لإعادة التفعيل: افتح إعدادات الموقع في المتصفح (أيقونة القفل بجانب العنوان) أو إعدادات إشعارات التطبيق في النظام واختر «السماح بالإشعارات».
+                </p>
               )}
             </div>
           )}

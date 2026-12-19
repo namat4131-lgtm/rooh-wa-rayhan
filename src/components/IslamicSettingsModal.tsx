@@ -802,7 +802,7 @@ export const IslamicSettingsModal: React.FC<IslamicSettingsModalProps> = ({
                 <option value="asbab">أسباب النزول</option>
               </select>
               <p className="text-[11px] text-[#545149] dark:text-[#B8B3A6] leading-relaxed">
-                تنبيه: تفسير القرطبي معلّق حقوقياً حالياً ولا يُعرض نصه أو يُجلب حتى يثبت إذن مكتوب. جميع المصادر المتاحة منسوبة لمركز تفسير للدراسات القرآنية (https://tafsir.net) — CC BY 4.0.
+                جميع المصادر المتاحة منسوبة لمركز تفسير للدراسات القرآنية (https://tafsir.net) — CC BY 4.0. تفسير القرطبي غير مُدرج حالياً لعدم توفر مصدر مرخّص.
               </p>
             </div>
           </div>

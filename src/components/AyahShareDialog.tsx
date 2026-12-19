@@ -22,8 +22,10 @@ import {
 } from '../utils/shareCardGenerator';
 import { buildAyahRangeAudioFile } from '../utils/ayahAudioShare';
 import {
+  IMAGE_SHARE_FALLBACK_TOAST,
   buildSafeMediaFileName,
   downloadBlobToDevice,
+  shareBlobWithFallback,
   shareFileNatively,
 } from '../utils/mediaDownload';
 import { ShamarliAudioCard, ShamarliAudioCardAyah } from './ShamarliAudioCard';
@@ -294,39 +296,36 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
   const handleExecutePrimaryShare = async () => {
     setStatusNotice(null);
 
-    // 1. مشاركة صورة (البطاقة الاحترافية) عبر قائمة مشاركة النظام مباشرة دون await مسبق يكسر user-activation
+    // 1. مشاركة صورة (البطاقة الاحترافية) عبر الإجراء الموحّد دون await مسبق يكسر user-activation
     if (shareMode === 'image') {
-      let fileToShare = cardFile;
-      let blobToFallback = cardBlob;
-      if (!fileToShare) {
+      let blobToShare = cardBlob;
+      let fileNameToShare =
+        cardFile?.name || buildSafeMediaFileName(cardPayload.fileName || 'ayah_card', 'png');
+      if (!blobToShare) {
         const rendered = await renderShareCardBlob(cardPayload);
         if (!rendered) {
           setStatusNotice('تعذّر تجهيز صورة البطاقة حالياً.');
           return;
         }
-        blobToFallback = rendered;
-        const safeName = buildSafeMediaFileName(cardPayload.fileName || 'ayah_card', 'png');
-        fileToShare = new File([rendered], safeName, { type: 'image/png' });
+        blobToShare = rendered;
+        fileNameToShare = buildSafeMediaFileName(cardPayload.fileName || 'ayah_card', 'png');
+        const nextFile = new File([rendered], fileNameToShare, { type: 'image/png' });
         setCardBlob(rendered);
-        setCardFile(fileToShare);
+        setCardFile(nextFile);
       }
 
-      const shareResult = await shareFileNatively(fileToShare);
+      const rawSurahName = selectedAyah.surah.name.replace(/^سورة\s+/, '').trim();
+      const shareResult = await shareBlobWithFallback({
+        blob: blobToShare,
+        fileName: fileNameToShare,
+        mimeType: 'image/png',
+        title: `سورة ${rawSurahName} — ${ayahRangeLabel}`,
+        text: `${fullRangeRef} — بواسطة روح وريحان`,
+        fallbackToast: IMAGE_SHARE_FALLBACK_TOAST,
+        onToast: onNotify,
+      });
       if (shareResult === 'shared') {
         onClose();
-        return;
-      }
-      if (shareResult === 'aborted') {
-        return;
-      }
-
-      if (shareResult === 'unsupported') {
-        setStatusNotice('مشاركة الصور مباشرة غير مدعومة في هذا المتصفح — اضغط «حفظ» لتنزيل البطاقة ومشاركتها.');
-      } else {
-        setStatusNotice('تعذّر فتح قائمة المشاركة حالياً — اضغط «حفظ» لتنزيل البطاقة ومشاركتها.');
-      }
-      if (blobToFallback && shareResult === 'failed') {
-        // نبقي زر الحفظ واضحاً دون إجبار تنزيل صامت يخفي السبب
       }
       return;
     }

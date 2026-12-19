@@ -334,12 +334,18 @@ export const AyahActionDropdown: React.FC<AyahActionDropdownProps> = ({
 
   return (
     <div
+      dir="rtl"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`خيارات الآية ${toArabicDigits(ayah.ayahNumber)}`}
+      data-safe-area-managed="true"
       data-no-mushaf-swipe="true"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#0F2E26]/45 dark:bg-black/65 backdrop-blur-xs animate-fade-in select-none overscroll-contain"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 pt-[max(0.75rem,var(--rwr-safe-top,0px))] pb-[var(--rwr-safe-bottom,0px)] sm:p-4 sm:pt-[max(1rem,var(--rwr-safe-top,0px))] sm:pb-[max(1rem,var(--rwr-safe-bottom,0px))] bg-[#0F2E26]/45 dark:bg-black/65 backdrop-blur-xs animate-fade-in select-none overscroll-contain"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-xl bg-[#FFFDF8] dark:bg-[#142621] border-t sm:border border-[#D8D1C0] dark:border-[#243B34] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden text-[#1C1B18] dark:text-[#F6F2E9] max-h-[88dvh] transition-all"
+        data-no-safe-scroll-pad="true"
+        className="relative w-full max-w-xl bg-[#FFFDF8] dark:bg-[#142621] border-t sm:border border-[#D8D1C0] dark:border-[#243B34] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden text-[#1C1B18] dark:text-[#F6F2E9] max-h-[calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-1.25rem)] pb-[var(--rwr-safe-bottom,0px)] sm:pb-0 transition-all"
         onClick={(e) => e.stopPropagation()}
       >
         {/* مقبض السحب العلوي للهواتف على طراز مصحف المدينة */}

@@ -18,10 +18,10 @@ export interface AppNotificationPrefs {
 }
 
 export const DEFAULT_NOTIFICATION_PREFS: AppNotificationPrefs = {
-  prayerAdhan: true,
-  morningAzkar: true,
-  eveningAzkar: true,
-  sleepAzkar: true,
+  prayerAdhan: false,
+  morningAzkar: false,
+  eveningAzkar: false,
+  sleepAzkar: false,
   morningTime: '06:00',
   eveningTime: '16:30',
   sleepTime: '22:00',
@@ -48,10 +48,10 @@ export function getNotificationPrefs(): AppNotificationPrefs {
     }
     const parsed = JSON.parse(raw) as Partial<AppNotificationPrefs>;
     return {
-      prayerAdhan: parsed.prayerAdhan !== false,
-      morningAzkar: parsed.morningAzkar !== false,
-      eveningAzkar: parsed.eveningAzkar !== false,
-      sleepAzkar: parsed.sleepAzkar !== false,
+      prayerAdhan: Boolean(parsed.prayerAdhan),
+      morningAzkar: Boolean(parsed.morningAzkar),
+      eveningAzkar: Boolean(parsed.eveningAzkar),
+      sleepAzkar: Boolean(parsed.sleepAzkar),
       morningTime: sanitizeHHMM(parsed.morningTime, DEFAULT_NOTIFICATION_PREFS.morningTime),
       eveningTime: sanitizeHHMM(parsed.eveningTime, DEFAULT_NOTIFICATION_PREFS.eveningTime),
       sleepTime: sanitizeHHMM(parsed.sleepTime, DEFAULT_NOTIFICATION_PREFS.sleepTime),
@@ -73,9 +73,25 @@ export function saveNotificationPrefs(prefs: AppNotificationPrefs): void {
   try {
     const adhanCfg = getAdhanConfig();
     if (adhanCfg.masterEnabled !== prefs.prayerAdhan) {
+      const anyPrayerEnabled =
+        adhanCfg.fajr.enabled ||
+        adhanCfg.dhuhr.enabled ||
+        adhanCfg.asr.enabled ||
+        adhanCfg.maghrib.enabled ||
+        adhanCfg.isha.enabled;
+      const enableAll = prefs.prayerAdhan && !anyPrayerEnabled;
       saveAdhanConfig({
         ...adhanCfg,
         masterEnabled: prefs.prayerAdhan,
+        ...(enableAll
+          ? {
+              fajr: { ...adhanCfg.fajr, enabled: true },
+              dhuhr: { ...adhanCfg.dhuhr, enabled: true },
+              asr: { ...adhanCfg.asr, enabled: true },
+              maghrib: { ...adhanCfg.maghrib, enabled: true },
+              isha: { ...adhanCfg.isha, enabled: true },
+            }
+          : {}),
       });
     }
   } catch {

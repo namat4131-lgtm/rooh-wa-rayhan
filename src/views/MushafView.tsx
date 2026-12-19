@@ -4952,12 +4952,17 @@ export const MushafView: React.FC<MushafViewProps> = ({
          ===================================================================== */}
       {isBookmarksSheetOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="الفواصل الملونة"
+          data-safe-area-managed="true"
           onClick={() => setIsBookmarksSheetOpen(false)}
-          className="fixed inset-0 z-[60] bg-black/45 flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
+          className="fixed inset-0 z-[60] bg-black/45 flex items-end sm:items-center justify-center p-0 pt-[max(0.75rem,var(--rwr-safe-top,0px))] pb-[var(--rwr-safe-bottom,0px)] sm:p-4 sm:pt-[max(1rem,var(--rwr-safe-top,0px))] sm:pb-[max(1rem,var(--rwr-safe-bottom,0px))] animate-fade-in"
         >
           <div
+            data-no-safe-scroll-pad="true"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg bg-[#f3f2ed] text-[#1f2421] rounded-t-[26px] sm:rounded-[26px] p-5 shadow-2xl max-h-[88dvh] flex flex-col space-y-4"
+            className="w-full max-w-lg bg-[#f3f2ed] text-[#1f2421] rounded-t-[26px] sm:rounded-[26px] p-5 pb-[calc(1.25rem_+_var(--rwr-safe-bottom,0px))] sm:pb-5 shadow-2xl max-h-[calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-1.25rem)] flex flex-col space-y-4"
           >
             <div className="flex items-center justify-between pb-2.5 border-b border-[#e2e0d8]">
               <div>
@@ -5198,12 +5203,17 @@ export const MushafView: React.FC<MushafViewProps> = ({
          ===================================================================== */}
       {isPlayUntilOpen && selectedAyah && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="تشغيل إلى آية محددة"
+          data-safe-area-managed="true"
           onClick={() => setIsPlayUntilOpen(false)}
-          className="fixed inset-0 z-[60] bg-black/45 flex items-center justify-center p-4 animate-fade-in"
+          className="fixed inset-0 z-[60] bg-black/45 flex items-center justify-center p-4 pt-[max(1rem,var(--rwr-safe-top,0px))] pb-[max(1rem,var(--rwr-safe-bottom,0px))] pl-[max(1rem,var(--rwr-safe-left,0px))] pr-[max(1rem,var(--rwr-safe-right,0px))] animate-fade-in"
         >
           <div
+            data-no-safe-scroll-pad="true"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[360px] bg-[#f4f3ee] text-[#1f2421] rounded-[24px] p-5 shadow-2xl space-y-4"
+            className="w-full max-w-[360px] bg-[#f4f3ee] text-[#1f2421] rounded-[24px] p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-2rem)] overflow-y-auto"
           >
             <div className="flex items-center justify-between border-b border-[#e2e0d8] pb-2.5">
               <h3 className="text-[17px] font-bold text-[#1f2421]">تشغيل إلى آية محددة</h3>
@@ -5643,12 +5653,17 @@ export const MushafView: React.FC<MushafViewProps> = ({
          ===================================================================== */}
       {isNotesOpen && selectedAyah && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="الملاحظات"
+          data-safe-area-managed="true"
           onClick={() => setIsNotesOpen(false)}
-          className="fixed inset-0 z-[60] bg-black/45 flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
+          className="fixed inset-0 z-[60] bg-black/45 flex items-end sm:items-center justify-center p-0 pt-[max(0.75rem,var(--rwr-safe-top,0px))] pb-[var(--rwr-safe-bottom,0px)] sm:p-4 sm:pt-[max(1rem,var(--rwr-safe-top,0px))] sm:pb-[max(1rem,var(--rwr-safe-bottom,0px))] animate-fade-in"
         >
           <div
+            data-no-safe-scroll-pad="true"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg bg-[#f3f2ed] text-[#1f2421] rounded-t-[26px] sm:rounded-[26px] p-5 shadow-2xl max-h-[88dvh] flex flex-col space-y-4"
+            className="w-full max-w-lg bg-[#f3f2ed] text-[#1f2421] rounded-t-[26px] sm:rounded-[26px] p-5 pb-[calc(1.25rem_+_var(--rwr-safe-bottom,0px))] sm:pb-5 shadow-2xl max-h-[calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-1.25rem)] flex flex-col space-y-4"
           >
             <div className="flex items-center justify-between pb-2.5 border-b border-[#e2e0d8]">
               <div className="flex items-center gap-2">
@@ -5758,12 +5773,17 @@ export const MushafView: React.FC<MushafViewProps> = ({
          ===================================================================== */}
       {isFavoritesModalOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="الآيات المفضلة"
+          data-safe-area-managed="true"
           onClick={() => setIsFavoritesModalOpen(false)}
-          className="fixed inset-0 z-[60] bg-black/45 flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
+          className="fixed inset-0 z-[60] bg-black/45 flex items-end sm:items-center justify-center p-0 pt-[max(0.75rem,var(--rwr-safe-top,0px))] pb-[var(--rwr-safe-bottom,0px)] sm:p-4 sm:pt-[max(1rem,var(--rwr-safe-top,0px))] sm:pb-[max(1rem,var(--rwr-safe-bottom,0px))] animate-fade-in"
         >
           <div
+            data-no-safe-scroll-pad="true"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg bg-[#f3f2ed] text-[#1f2421] rounded-t-[26px] sm:rounded-[26px] p-5 shadow-2xl max-h-[85dvh] flex flex-col space-y-3.5"
+            className="w-full max-w-lg bg-[#f3f2ed] text-[#1f2421] rounded-t-[26px] sm:rounded-[26px] p-5 pb-[calc(1.25rem_+_var(--rwr-safe-bottom,0px))] sm:pb-5 shadow-2xl max-h-[calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-1.25rem)] flex flex-col space-y-3.5"
           >
             <div className="flex items-center justify-between pb-2.5 border-b border-[#e2e0d8]">
               <div className="flex items-center gap-2">
@@ -5967,12 +5987,17 @@ export const MushafView: React.FC<MushafViewProps> = ({
       {/* Surahs Index Modal (فهرس السور الـ ١١٤ — متوافق مع طبعة المدينة والشمرلي) */}
       {isSurahModalOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="فهرس سور القرآن الكريم"
+          data-safe-area-managed="true"
           onClick={() => setIsSurahModalOpen(false)}
-          className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/80"
+          className="fixed inset-0 z-[70] flex items-center justify-center p-4 pt-[max(1rem,var(--rwr-safe-top,0px))] pb-[max(1rem,var(--rwr-safe-bottom,0px))] pl-[max(1rem,var(--rwr-safe-left,0px))] pr-[max(1rem,var(--rwr-safe-right,0px))] bg-black/80"
         >
           <div
+            data-no-safe-scroll-pad="true"
             onClick={(e) => e.stopPropagation()}
-            className={`border rounded-3xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[85dvh] flex flex-col ${
+            className={`border rounded-3xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-2rem)] flex flex-col ${
               isDark
                 ? 'bg-[#181613] border-amber-500/30 text-[#f2ede2]'
                 : 'bg-[#fffdf9] border-amber-400/60 text-stone-900'
@@ -6080,12 +6105,17 @@ export const MushafView: React.FC<MushafViewProps> = ({
       {/* Ajzaa (30) & Hizbs (60) Index Modal (متوافق مع المدينة والشمرلي) */}
       {isJuzModalOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="فهرس الأجزاء والأحزاب"
+          data-safe-area-managed="true"
           onClick={() => setIsJuzModalOpen(false)}
-          className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/80"
+          className="fixed inset-0 z-[70] flex items-center justify-center p-4 pt-[max(1rem,var(--rwr-safe-top,0px))] pb-[max(1rem,var(--rwr-safe-bottom,0px))] pl-[max(1rem,var(--rwr-safe-left,0px))] pr-[max(1rem,var(--rwr-safe-right,0px))] bg-black/80"
         >
           <div
+            data-no-safe-scroll-pad="true"
             onClick={(e) => e.stopPropagation()}
-            className={`border rounded-3xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[85dvh] flex flex-col ${
+            className={`border rounded-3xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-2rem)] flex flex-col ${
               isDark
                 ? 'bg-[#181613] border-amber-500/30 text-[#f2ede2]'
                 : 'bg-[#fffdf9] border-amber-400/60 text-stone-900'
@@ -6252,12 +6282,17 @@ export const MushafView: React.FC<MushafViewProps> = ({
       {/* Jump To Page & Search Ayah Modal (انتقال لصفحة + البحث في الآيات) */}
       {isJumpModalOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="الانتقال إلى صفحة أو البحث في الآيات"
+          data-safe-area-managed="true"
           onClick={() => setIsJumpModalOpen(false)}
-          className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/80"
+          className="fixed inset-0 z-[70] flex items-center justify-center p-4 pt-[max(1rem,var(--rwr-safe-top,0px))] pb-[max(1rem,var(--rwr-safe-bottom,0px))] pl-[max(1rem,var(--rwr-safe-left,0px))] pr-[max(1rem,var(--rwr-safe-right,0px))] bg-black/80"
         >
           <div
+            data-no-safe-scroll-pad="true"
             onClick={(e) => e.stopPropagation()}
-            className={`border rounded-3xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[85dvh] flex flex-col ${
+            className={`border rounded-3xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-2rem)] flex flex-col ${
               isDark
                 ? 'bg-[#181613] border-amber-500/30 text-[#f2ede2]'
                 : 'bg-[#fffdf9] border-amber-400/60 text-stone-900'
@@ -6470,13 +6505,18 @@ export const MushafView: React.FC<MushafViewProps> = ({
       {/* Mushaf Themes (3) & Dual Edition Switcher Modal (سمات صفحات المصحف وطبعة المصحف) */}
       {isMushafThemeModalOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="سمات المصحف والطبعة"
+          data-safe-area-managed="true"
           onClick={() => setIsMushafThemeModalOpen(false)}
-          className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 animate-fade-in"
+          className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center p-0 pt-[max(0.75rem,var(--rwr-safe-top,0px))] pb-[var(--rwr-safe-bottom,0px)] sm:p-4 sm:pt-[max(1rem,var(--rwr-safe-top,0px))] sm:pb-[max(1rem,var(--rwr-safe-bottom,0px))] bg-black/75 animate-fade-in"
         >
           <div
             data-testid="mushaf-theme-picker"
+            data-no-safe-scroll-pad="true"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-t-[26px] sm:rounded-[26px] border p-5 shadow-2xl space-y-4 max-h-[88dvh] overflow-y-auto"
+            className="w-full max-w-md rounded-t-[26px] sm:rounded-[26px] border p-5 pb-[calc(1.25rem_+_var(--rwr-safe-bottom,0px))] sm:pb-5 shadow-2xl space-y-4 max-h-[calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-1.25rem)] overflow-y-auto"
             style={{
               backgroundColor: 'var(--mushaf-bg, #FAF5E8)',
               borderColor: 'var(--mushaf-frame-outer, #B28F46)',

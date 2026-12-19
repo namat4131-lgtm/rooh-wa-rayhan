@@ -76,6 +76,19 @@ export const AyahActionDropdown: React.FC<AyahActionDropdownProps> = ({
   const [contentError, setContentError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState<number>(0);
   const [copied, setCopied] = useState<boolean>(false);
+  const [highlightedWord, setHighlightedWord] = useState(-1);
+  useEffect(() => {
+    if (!isPlayingThisAyah) { setHighlightedWord(-1); return; }
+    const words = (ayah.text || '').trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return;
+    const startedAt = Date.now();
+    setHighlightedWord(0);
+    const timer = window.setInterval(() => {
+      const idx = Math.min(words.length - 1, Math.floor((Date.now() - startedAt) / 650));
+      setHighlightedWord(idx);
+    }, 120);
+    return () => window.clearInterval(timer);
+  }, [isPlayingThisAyah, ayah.text, ayah.ayahNumber, ayah.surahNumber]);
   const [copiedTafsir, setCopiedTafsir] = useState<boolean>(false);
   const [bookmarked, setBookmarked] = useState<boolean>(false);
 
@@ -725,6 +738,19 @@ export const AyahActionDropdown: React.FC<AyahActionDropdownProps> = ({
         {/* القوائم المنسدلة التفاعلية (Accordion Dropdowns) لعلوم الآية وتفسيرها */}
         {/* ======================================================== */}
         <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-2">
+        <div dir="rtl" className="rounded-2xl border border-[#C9A24B]/50 bg-[#0B2A20]/60 p-4 text-center shadow-inner">
+          <p className="text-[clamp(1.15rem,5vw,1.6rem)] leading-[2.2] font-bold text-[#FFF7E0]">
+            {(ayah.text || '').trim().split(/\s+/).filter(Boolean).map((word, i) => (
+              <span key={i} className={i === highlightedWord ? 'rounded-md bg-[#C9A24B] px-1 text-[#10231A] transition-colors' : 'px-0.5 transition-colors'}>{word}{' '}</span>
+            ))}
+          </p>
+          <p className="mt-2 text-[11px] font-bold text-[#C9A24B]">{ayah.surahName}: {ayah.ayahNumber} • بواسطة روح وريحان</p>
+        </div>
+        <div dir="rtl" className="grid grid-cols-3 gap-2">
+          <button type="button" onClick={(e) => { e.stopPropagation(); void handleCopy(); }} className="min-h-[44px] rounded-xl border border-[#C9A24B]/60 font-bold text-sm">نسخ الآية</button>
+          <button type="button" onClick={(e) => { e.stopPropagation(); void handleShareAyah(); }} className="min-h-[44px] rounded-xl border border-[#C9A24B]/60 font-bold text-sm">مشاركة</button>
+          <button type="button" onClick={(e) => { e.stopPropagation(); onPlayAyah(ayah); }} className="min-h-[44px] rounded-xl bg-[#1a7f4b] text-white font-bold text-sm">{isPlayingThisAyah ? 'إيقاف' : 'تلاوة'}</button>
+        </div>
           <div className="flex items-center justify-between px-1 mb-1">
             <span className="text-xs font-bold text-[#0F2E26] dark:text-[#F6F2E9] font-surah-title">
               بطاقات التفسير والبيان المنسدلة (مصحف المدينة التفاعلي):

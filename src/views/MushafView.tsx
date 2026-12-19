@@ -1848,6 +1848,19 @@ export const MushafView: React.FC<MushafViewProps> = ({
     startSec: number;
     endSec: number;
   } | null>(null);
+  const [highlightedWord, setHighlightedWord] = useState(-1);
+  useEffect(() => {
+    const playingThis = isPlayingAyahAudio && selectedAyah && playingAyahNumber === selectedAyah.ayahNumber;
+    if (!playingThis || !selectedAyah) { setHighlightedWord(-1); return; }
+    const words = (selectedAyah.text || '').trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return;
+    const durationMs = liveAyahTiming && liveAyahTiming.endSec > liveAyahTiming.startSec ? (liveAyahTiming.endSec - liveAyahTiming.startSec) * 1000 : words.length * 650;
+    const msPerWord = Math.max(180, durationMs / words.length);
+    const startedAt = Date.now();
+    setHighlightedWord(0);
+    const timer = window.setInterval(() => { setHighlightedWord(Math.min(words.length - 1, Math.floor((Date.now() - startedAt) / msPerWord))); }, 100);
+    return () => window.clearInterval(timer);
+  }, [isPlayingAyahAudio, playingAyahNumber, selectedAyah, liveAyahTiming]);
   const isShareDialogOpenRef = useRef(false);
   isShareDialogOpenRef.current = isShareDialogOpen;
   const liveAyahTimingRef = useRef<{ startSec: number; endSec: number } | null>(null);
@@ -4416,6 +4429,19 @@ export const MushafView: React.FC<MushafViewProps> = ({
 
             {/* Scrollable Sheet Content (Ordered strictly as in the attached video, enlarged +1 step) */}
             <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3">
+            <div dir="rtl" className="rounded-2xl border border-[#C9A24B]/50 bg-[#0B2A20] p-4 text-center shadow-inner">
+              <p className="text-[clamp(1.15rem,5vw,1.6rem)] leading-[2.2] font-bold text-[#FFF7E0]">
+                {(selectedAyah.text || '').trim().split(/\s+/).filter(Boolean).map((word, i) => (
+                  <span key={i} className={i === highlightedWord ? 'rounded-md bg-[#C9A24B] px-1 text-[#10231A] transition-colors' : 'px-0.5 transition-colors'}>{word}{' '}</span>
+                ))}
+              </p>
+              <p className="mt-2 text-[11px] font-bold text-[#C9A24B]">{selectedAyah.surahName}: {selectedAyah.ayahNumber} • بواسطة روح وريحان</p>
+            </div>
+            <div dir="rtl" className="grid grid-cols-3 gap-2">
+              <button type="button" onClick={() => handleCopyAyah(selectedAyah, true)} className="min-h-[44px] rounded-xl border border-[#C9A24B]/60 font-bold text-sm">نسخ الآية</button>
+              <button type="button" onClick={handleOpenShareDialog} className="min-h-[44px] rounded-xl border border-[#C9A24B]/60 font-bold text-sm">مشاركة</button>
+              <button type="button" onClick={handlePlayAyah} className="min-h-[44px] rounded-xl bg-[#1a7f4b] text-white font-bold text-sm">تلاوة</button>
+            </div>
               {/* CARD 1: الفاصل الأحمر & فاصل آخر... */}
               <div
                 className={`rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.06)] divide-y overflow-hidden ${

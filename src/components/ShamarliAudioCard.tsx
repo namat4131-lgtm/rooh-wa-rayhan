@@ -61,7 +61,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
   const [isExportingImage, setIsExportingImage] = useState<boolean>(false);
   const [isPreparingAudio, setIsPreparingAudio] = useState<boolean>(false);
   const [isExportingVideo, setIsExportingVideo] = useState<boolean>(false);
-  const [videoEndMode] = useState<'single'>('single');
+  const [endAyahSel, setEndAyahSel] = useState<number>(ayah.numberInSurah); useEffect(() => { setEndAyahSel(ayah.numberInSurah); }, [ayah.surah.number, ayah.numberInSurah]); const surahAyahCount = SURAHS_LIST.find((s) => s.number === ayah.surah.number)?.numberOfAyahs ?? ayah.numberInSurah; const selectedEndAyah = Math.max(ayah.numberInSurah, Math.min(endAyahSel, surahAyahCount));
   
   const [audioNotice, setAudioNotice] = useState<string | null>(null);
 
@@ -266,10 +266,10 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
   };
 
   const handleExportVideo = async () => {
-    setIsExportingVideo(true); setAudioNotice(videoEndMode === 'single' ? 'جارٍ إنشاء الفيديو المسموع لهذه الآية...' : 'جارٍ إنشاء الفيديو المسموع حتى نهاية السورة...');
+    setIsExportingVideo(true); setAudioNotice(selectedEndAyah === ayahNum ? 'جارٍ إنشاء الفيديو المسموع لهذه الآية...' : 'جارٍ إنشاء الفيديو المسموع للآيات المحددة فقط...');
     try {
       const surahMeta = SURAHS_LIST.find((s) => s.number === surahNum);
-      const endAyah = videoEndMode === 'single' ? ayahNum : (surahMeta?.numberOfAyahs ?? ayahNum);
+      const endAyah = selectedEndAyah; // الآيات المحددة فقط: ١ أو ٢ أو أكثر حسب اختيار «إلى الآية»
       const globalStart = SURAHS_LIST.filter((s) => s.number < surahNum).reduce((sum, s) => sum + s.numberOfAyahs, 0);
       const segments = [];
       for (let n = ayahNum; n <= endAyah; n += 1) {
@@ -620,7 +620,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
               className="text-xs font-surah-title font-bold"
               style={{ color: 'rgba(247,238,219,0.88)' }}
             >
-              رَوْحٌ وَرَيْحَانٌ
+              رَوْحٌ وَرَيْحَانٌ — بواسطة روح وريحان
             </span>
           </div>
         </div>
@@ -629,7 +629,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
       {/* خيارات الدقة والمشاركة (1080×1920 و 2160×3840 4K + مشاركة الصوت) */}
       {showExportControls && (
         <div className="space-y-2.5 max-w-[400px] mx-auto">
-          <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-black/5 dark:bg-white/5 p-1 border border-[#d6c9b2]/60 dark:border-white/10">
+          {false && (<><div className="grid grid-cols-2 gap-1.5 rounded-xl bg-black/5 dark:bg-white/5 p-1 border border-[#d6c9b2]/60 dark:border-white/10">
             <button
               type="button"
               onClick={(e) => {
@@ -710,8 +710,8 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
           </button>
 
           
-            <button type="button" disabled={isExportingVideo} style={{ backgroundColor: '#1a7f4b', color: '#ffffff' }} onClick={(e) => { e.stopPropagation(); void handleExportVideo(); }} className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[#2B1A12] hover:bg-[#3A2419] text-[#F7EEDB] border border-[#C9A24B]/70 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98] disabled:opacity-60 cursor-pointer">{isExportingVideo ? <Loader2 className="w-4 h-4 animate-spin text-[#DFBA63]" /> : <Download className="w-4 h-4 text-[#DFBA63]" />}<span>توليد الفيديو المسموع</span></button>
-        <button type="button" onClick={async (e) => { e.stopPropagation(); const shareText = `${(ayah as any).text ?? ''}\n${translation ?? ''}\n${ayah.surah.name}: ${ayahNum}\nبواسطة روح وريحان`; try { if (navigator.share) { await navigator.share({ title: 'روح وريحان', text: shareText }); } else { await navigator.clipboard.writeText(shareText); setAudioNotice('تم نسخ نص الآية للمشاركة'); } } catch { /* cancelled */ } }} className="w-full min-h-[44px] rounded-xl border border-[#C9A24B]/60 font-bold text-sm">مشاركة نصية</button>
+            </>) }<label className="flex items-center justify-between gap-3 rounded-xl border border-[#d6c9b2]/70 dark:border-white/10 bg-black/5 dark:bg-white/5 px-3 py-2"><span className="text-sm font-bold">إلى الآية <span className="text-xs font-medium opacity-70">({toArabicDigits(selectedEndAyah - ayahNum + 1)} {selectedEndAyah === ayahNum ? 'آية واحدة' : 'آيات'})</span></span><select aria-label="إلى الآية" value={selectedEndAyah} onChange={(e) => setEndAyahSel(Number(e.target.value))} onClick={(e) => e.stopPropagation()} className="min-h-[40px] rounded-lg border border-[#C9A24B]/60 bg-white dark:bg-[#1e2621] px-3 text-sm font-bold cursor-pointer">{Array.from({ length: Math.max(1, surahAyahCount - ayahNum + 1) }, (_, i) => ayahNum + i).map((n) => (<option key={n} value={n}>{toArabicDigits(n)}{n === ayahNum ? ' (آية واحدة)' : ''}</option>))}</select></label><button type="button" disabled={isExportingVideo} style={{ backgroundColor: '#1a7f4b', color: '#ffffff' }} onClick={(e) => { e.stopPropagation(); void handleExportVideo(); }} className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[#2B1A12] hover:bg-[#3A2419] text-[#F7EEDB] border border-[#C9A24B]/70 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98] disabled:opacity-60 cursor-pointer">{isExportingVideo ? <Loader2 className="w-4 h-4 animate-spin text-[#DFBA63]" /> : <Download className="w-4 h-4 text-[#DFBA63]" />}<span>توليد الفيديو المسموع</span></button>
+        <button type="button" onClick={async (e) => { e.stopPropagation(); let texts = ''; try { const r = await fetch('https://api.alquran.cloud/v1/surah/' + surahNum + '/quran-uthmani'); const j = await r.json(); texts = ((j && j.data && j.data.ayahs) || []).filter((a: any) => a.numberInSurah >= ayahNum && a.numberInSurah <= selectedEndAyah).map((a: any) => a.text + ' (' + toArabicDigits(a.numberInSurah) + ')').join(' '); } catch { texts = ''; } const rangeLabel = selectedEndAyah > ayahNum ? 'الآيات ' + toArabicDigits(ayahNum) + ' إلى ' + toArabicDigits(selectedEndAyah) : 'الآية ' + toArabicDigits(ayahNum); const nl = String.fromCharCode(10); const shareText = (texts || (ayah as any).text || '') + nl + surahDisplay + ' — ' + rangeLabel + nl + 'بواسطة روح وريحان'; try { if (navigator.share) { await navigator.share({ title: 'روح وريحان', text: shareText }); } else { await navigator.clipboard.writeText(shareText); onNotify('تم نسخ النص للمشاركة'); } } catch { /* إلغاء المستخدم */ } }} className="w-full min-h-[48px] px-3 py-2.5 rounded-xl bg-[#2B1A12] hover:bg-[#3A2419] text-[#F7EEDB] border border-[#C9A24B]/50 font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.99] cursor-pointer"><Share2 className="w-4 h-4 text-[#DFBA63]" /><span>مشاركة نصية</span></button>
             {audioNotice && (
             <p className="text-[11px] text-center text-[#5b665f] dark:text-[#d6c9b2]">
               {audioNotice}

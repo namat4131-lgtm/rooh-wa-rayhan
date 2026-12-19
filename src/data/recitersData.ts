@@ -508,6 +508,58 @@ export async function syncRecitersFromMp3QuranApi(): Promise<{
 }
 
 /**
+ * خرائط مجلدات EveryAyah الإضافية المُتحقَّق منها فعلياً على آية 4:137 (HTTP 200، audio/mpeg، CORS *).
+ */
+const VERIFIED_RECITER_EVERYAYAH_MAP: Record<string, string> = {
+  mp3q_1: 'Ibrahim_Akhdar_32kbps', // إبراهيم الأخضر (حفص مرتل)
+  mp3q_9: 'Ahmed_Neana_128kbps', // أحمد نعينع
+  mp3q_10: 'Akram_AlAlaqimy_128kbps', // أكرم العلاقمي
+  mp3q_21: 'Khaalid_Abdullaah_al-Qahtaanee_192kbps', // خالد القحطاني
+  mp3q_24: 'khalefa_al_tunaiji_64kbps', // خليفة الطنيجي
+  mp3q_32: 'Sahl_Yassin_128kbps', // سهل ياسين
+  mp3q_43: 'Salah_Al_Budair_128kbps', // صلاح البدير
+  mp3q_59: 'Abdullah_Matroud_128kbps', // عبدالله المطرود
+  mp3q_60: 'Abdullah_Basfar_192kbps', // عبدالله بصفر
+  mp3q_67: 'Muhsin_Al_Qasim_192kbps', // عبدالمحسن القاسم
+  mp3q_77: 'Ali_Hajjaj_AlSuesy_128kbps', // علي حجاج السويسي
+  mp3q_111: 'Muhammad_Jibreel_128kbps', // محمد جبريل
+  mp3q_152: 'Yaser_Salamah_128kbps', // ياسر سلامة
+};
+
+/**
+ * خرائط خاصة بمصحف محدد (رواية ورش / مجود / معلم / حفص) لضمان تطابق صوت القارئ والرواية تماماً.
+ * جميعها مُتحقَّق منها فعلياً على آية 4:137 (HTTP 200، audio/mpeg، CORS *).
+ */
+const VERIFIED_MUSHAF_EVERYAYAH_MAP: Record<string, string> = {
+  m_14_14: 'warsh/warsh_yassin_al_jazaery_64kbps', // القارئ ياسين — ورش عن نافع
+  m_178_178: 'warsh/warsh_ibrahim_aldosary_128kbps', // إبراهيم الدوسري — ورش عن نافع
+  m_51_52: 'warsh/warsh_Abdul_Basit_128kbps', // عبدالباسط عبدالصمد — ورش عن نافع
+  m_51_51: 'Abdul_Basit_Mujawwad_128kbps', // عبدالباسط عبدالصمد — حفص مجود
+  m_112_113: 'Minshawy_Mujawwad_192kbps', // محمد صديق المنشاوي — حفص مجود
+  m_118_119: 'Husary_128kbps_Mujawwad', // محمود خليل الحصري — حفص مجود
+  m_115_115: 'Muhammad_AbdulKareem_128kbps', // محمد عبدالكريم — حفص مرتل
+  m_121_121: 'mahmoud_ali_al_banna_32kbps', // محمود علي البنا — حفص مرتل
+  m_21203_10925: 'Ayman_Sowaid_64kbps', // أيمن رشدي سويد — حفص معلم
+  m_74_74: 'Hudhaify_128kbps', // علي بن عبدالرحمن الحذيفي — حفص مرتل
+};
+
+function resolveMushafEveryAyahFolder(
+  rec: FullReciterItem,
+  mushaf: ReciterMushafItem | undefined
+): string | undefined {
+  if (!mushaf) return undefined;
+  const exactMushafFolder = VERIFIED_MUSHAF_EVERYAYAH_MAP[mushaf.id];
+  if (exactMushafFolder) return exactMushafFolder;
+
+  // لا نُسند مجلد حفص مرتل إلى رواية أو أسلوب مختلف (مثل شعبة/قالون/ورش/مجود/معلم)
+  if (mushaf.rawiId === 'hafs' && mushaf.style === 'مرتل') {
+    return VERIFIED_RECITER_EVERYAYAH_MAP[rec.id] || rec.everyAyahFolder;
+  }
+
+  return undefined;
+}
+
+/**
  * القائمة المتوافقة مع بقية مكونات التطبيق (مثل المصحف الشريف وشاشة القرآن الكريم)
  * وتحتوي على جميع القراء الـ 245 بدون أي نقص
  */
@@ -518,7 +570,7 @@ export const RECITERS_LIST: Reciter[] = FULL_RECITERS_CATALOG.map(rec => {
     name: rec.name,
     style: defaultMushaf?.style || 'مرتل',
     server: defaultMushaf?.server || '',
-    everyAyahFolder: rec.everyAyahFolder,
+    everyAyahFolder: resolveMushafEveryAyahFolder(rec, defaultMushaf),
     country: rec.country,
     riwayahId: defaultMushaf?.rawiId || 'hafs',
     riwayahName: defaultMushaf?.name || 'حفص عن عاصم - مرتل',
@@ -536,7 +588,7 @@ export const ALL_RECITERS_MUSHAFS_LIST: Reciter[] = FULL_RECITERS_CATALOG.flatMa
     name: rec.name,
     style: m.style || 'مرتل',
     server: m.server || '',
-    everyAyahFolder: m.rawiId === 'hafs' && m.style !== 'معلم' ? rec.everyAyahFolder : undefined,
+    everyAyahFolder: resolveMushafEveryAyahFolder(rec, m),
     country: rec.country,
     riwayahId: m.rawiId || 'hafs',
     riwayahName: m.name || 'حفص عن عاصم - مرتل',

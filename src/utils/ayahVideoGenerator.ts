@@ -326,6 +326,201 @@ async function fetchArrayBufferAbortable(
   }
 }
 
+const MPEG1_L3_BITRATES = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0];
+const MPEG2_L3_BITRATES = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0];
+
+interface Mp3CbrStreamInfo {
+  totalBytes: number;
+  audioStartByte: number;
+  bitrateKbps: number;
+  versionBits: number;
+  sampleRateIdx: number;
+}
+
+function parseId3v2AudioOffset(headerBytes: Uint8Array): number {
+  if (
+    headerBytes.length >= 10 &&
+    headerBytes[0] === 0x49 && // 'I'
+    headerBytes[1] === 0x44 && // 'D'
+    headerBytes[2] === 0x33 // '3'
+  ) {
+    const size =
+      ((headerBytes[6] & 0x7f) << 21) |
+      ((headerBytes[7] & 0x7f) << 14) |
+      ((headerBytes[8] & 0x7f) << 7) |
+      (headerBytes[9] & 0x7f);
+    return 10 + size;
+  }
+  return 0;
+}
+
+function hasAsciiToken(bytes: Uint8Array, start: number, end: number, token: string): boolean {
+  const limit = Math.min(bytes.length, end) - token.length;
+  for (let i = start; i <= limit; i += 1) {
+    let match = true;
+    for (let j = 0; j < token.length; j += 1) {
+      if (bytes[i + j] !== token.charCodeAt(j)) {
+        match = false;
+        break;
+      }
+    }
+    if (match) return true;
+  }
+  return false;
+}
+
+function findMatchingMp3FrameOffset(
+  bytes: Uint8Array,
+  expected?: { versionBits: number; bitrateKbps: number; sampleRateIdx: number }
+): { offset: number; versionBits: number; bitrateKbps: number; sampleRateIdx: number } | null {
+  for (let i = 0; i < bytes.length - 4; i += 1) {
+    if (bytes[i] !== 0xff || (bytes[i + 1] & 0xe0) !== 0xe0) continue;
+    const versionBits = (bytes[i + 1] >> 3) & 3;
+    const layerBits = (bytes[i + 1] >> 1) & 3;
+    const bitrateIdx = (bytes[i + 2] >> 4) & 15;
+    const sampleRateIdx = (bytes[i + 2] >> 2) & 3;
+    if (versionBits === 1 || layerBits !== 1 || bitrateIdx === 0 || bitrateIdx === 15 || sampleRateIdx === 3) {
+      continue;
+    }
+    const bitrateKbps =
+      versionBits === 3 ? MPEG1_L3_BITRATES[bitrateIdx] : MPEG2_L3_BITRATES[bitrateIdx];
+    if (bitrateKbps <= 0) continue;
+    if (
+      expected &&
+      (expected.versionBits !== versionBits ||
+        expected.bitrateKbps !== bitrateKbps ||
+        expected.sampleRateIdx !== sampleRateIdx)
+    ) {
+      continue;
+    }
+    return { offset: i, versionBits, bitrateKbps, sampleRateIdx };
+  }
+  return null;
+}
+
+async function fetchRangeBytesAbortable(
+  url: string,
+  startByte: number,
+  endByte: number,
+  signal: AbortSignal,
+  timeoutMs = 15_000
+): Promise<{ bytes: Uint8Array; contentRange: string | null }> {
+  const timeoutCtrl = new AbortController();
+  const timer = window.setTimeout(() => timeoutCtrl.abort(), timeoutMs);
+  const onOuterAbort = () => timeoutCtrl.abort();
+  signal.addEventListener('abort', onOuterAbort, { once: true });
+
+  try {
+    const res = await fetch(url, {
+      mode: 'cors',
+      headers: { Range: `bytes=${startByte}-${endByte}` },
+      signal: timeoutCtrl.signal,
+    });
+    if (res.status !== 206 && res.status !== 200) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+    const arr = await res.arrayBuffer();
+    return {
+      bytes: new Uint8Array(arr),
+      contentRange: res.headers.get('content-range'),
+    };
+  } catch (err) {
+    if (signal.aborted) throw createAbortError();
+    throw err;
+  } finally {
+    window.clearTimeout(timer);
+    signal.removeEventListener('abort', onOuterAbort);
+  }
+}
+
+async function probeMp3CbrStreamInfo(
+  url: string,
+  signal: AbortSignal
+): Promise<Mp3CbrStreamInfo | null> {
+  try {
+    const head = await fetchRangeBytesAbortable(url, 0, 15, signal, 8000);
+    if (!head.contentRange) return null;
+    const totalMatch = head.contentRange.match(/\/(\d+)$/);
+    const totalBytes = totalMatch ? Number(totalMatch[1]) : 0;
+    if (!totalBytes || totalBytes < 4096) return null;
+
+    const id3Offset = parseId3v2AudioOffset(head.bytes);
+    const probeEnd = Math.min(totalBytes - 1, id3Offset + 4095);
+    const frameChunk = await fetchRangeBytesAbortable(url, id3Offset, probeEnd, signal, 8000);
+    const frame = findMatchingMp3FrameOffset(frameChunk.bytes);
+    if (!frame) return null;
+
+    // نتحقق من عدم وجود ترويسة VBR (Xing / VBRI) حتى تكون إزاحة البايت دقيقة
+    if (
+      hasAsciiToken(frameChunk.bytes, frame.offset, frame.offset + 200, 'Xing') ||
+      hasAsciiToken(frameChunk.bytes, frame.offset, frame.offset + 200, 'VBRI')
+    ) {
+      return null;
+    }
+
+    return {
+      totalBytes,
+      audioStartByte: id3Offset + frame.offset,
+      bitrateKbps: frame.bitrateKbps,
+      versionBits: frame.versionBits,
+      sampleRateIdx: frame.sampleRateIdx,
+    };
+  } catch (err) {
+    if (signal.aborted) throw createAbortError();
+    return null;
+  }
+}
+
+async function tryDecodeLargeMp3QuranRangeByBytes(params: {
+  audioCtx: AudioContext;
+  surahUrl: string;
+  reciter: Reciter;
+  surahNumber: number;
+  segs: AyahTimingSegment[];
+  signal: AbortSignal;
+  onStatus: (msg: string) => void;
+}): Promise<AudioBuffer[] | null> {
+  const { audioCtx, surahUrl, reciter, surahNumber, segs, signal, onStatus } = params;
+  onStatus(`جارٍ تجهيز مقطع التلاوة بصوت ${reciter.name}...`);
+
+  const cbr = await probeMp3CbrStreamInfo(surahUrl, signal);
+  if (!cbr) return null;
+  throwIfAborted(signal);
+
+  const bytesPerSec = (cbr.bitrateKbps * 1000) / 8;
+  const slicedBuffers: AudioBuffer[] = [];
+
+  for (let i = 0; i < segs.length; i += 1) {
+    throwIfAborted(signal);
+    const seg = segs[i];
+    const sSec = Math.max(0, seg.startMs / 1000);
+    const eSec = Math.max(sSec + 0.15, seg.endMs / 1000);
+    const rawStartByte = cbr.audioStartByte + Math.floor(sSec * bytesPerSec);
+    const rawEndByte = Math.min(cbr.totalBytes - 1, cbr.audioStartByte + Math.ceil(eSec * bytesPerSec));
+    if (rawEndByte <= rawStartByte + 256) return null;
+
+    onStatus(`جارٍ تحميل صوت الآية ${toArabicDigits(seg.ayah)} بصوت ${reciter.name}...`);
+    const chunk = await fetchRangeBytesAbortable(surahUrl, rawStartByte, rawEndByte, signal, 20_000);
+    const aligned = findMatchingMp3FrameOffset(chunk.bytes, {
+      versionBits: cbr.versionBits,
+      bitrateKbps: cbr.bitrateKbps,
+      sampleRateIdx: cbr.sampleRateIdx,
+    });
+    const cleanBytes = aligned ? chunk.bytes.subarray(aligned.offset) : chunk.bytes;
+    const copyBuf = new ArrayBuffer(cleanBytes.byteLength);
+    new Uint8Array(copyBuf).set(cleanBytes);
+
+    const decoded = await audioCtx.decodeAudioData(copyBuf);
+    if (!decoded || !Number.isFinite(decoded.duration) || decoded.duration <= 0) {
+      return null;
+    }
+    durationCache.set(`${reciter.id}|${surahNumber}:${seg.ayah}`, decoded.duration);
+    slicedBuffers.push(decoded);
+  }
+
+  return slicedBuffers;
+}
+
 async function tryDecodeMp3QuranTimedRange(params: {
   audioCtx: AudioContext;
   reciter: Reciter;
@@ -346,20 +541,40 @@ async function tryDecodeMp3QuranTimedRange(params: {
   const surahUrl = getSurahAudioUrl(reciter.server, surahNumber);
   if (!surahUrl) return null;
 
-  // فحص الحجم عبر HEAD لتفادي استهلاك الذاكرة في السور الضخمة جداً
+  // فحص الحجم عبر HEAD: للسور الكبيرة (> 25 MB) نستخدم جلب HTTP Range الدقيق لملفات CBR بدلاً من تنزيل السورة كاملة
+  let contentLength = 0;
   try {
     const headCtrl = new AbortController();
     const headTimer = window.setTimeout(() => headCtrl.abort(), 5000);
     const headRes = await fetch(surahUrl, { method: 'HEAD', mode: 'cors', signal: headCtrl.signal });
     window.clearTimeout(headTimer);
     if (headRes.ok) {
-      const len = Number(headRes.headers.get('content-length') || 0);
-      if (len > MAX_TIMED_SURAH_BYTES) {
-        return null;
-      }
+      contentLength = Number(headRes.headers.get('content-length') || 0);
     }
   } catch {
     // إذا فشل HEAD نستمر بمحاولة GET العادية
+  }
+
+  if (contentLength > MAX_TIMED_SURAH_BYTES) {
+    try {
+      const rangeBuffers = await tryDecodeLargeMp3QuranRangeByBytes({
+        audioCtx,
+        surahUrl,
+        reciter,
+        surahNumber,
+        segs,
+        signal,
+        onStatus,
+      });
+      if (rangeBuffers && rangeBuffers.length === segs.length) {
+        return rangeBuffers;
+      }
+      return null;
+    } catch (err) {
+      if (signal.aborted) throw createAbortError();
+      console.warn('Timed MP3Quran byte-range load failed, will try fallback reciter:', err);
+      return null;
+    }
   }
 
   onStatus(`جارٍ تحميل صوت السورة بصوت ${reciter.name}...`);

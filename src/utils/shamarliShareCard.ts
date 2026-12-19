@@ -194,7 +194,7 @@ export async function recordShamarliVideoFile(segments: ShamarliVideoSegment[], 
   const recorder = new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 8000000, audioBitsPerSecond: 192000 } : undefined);
   const chunks: BlobPart[] = []; recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
   const stopped = new Promise<void>((resolve) => { recorder.onstop = () => resolve(); });
-  const draw = async (blob: Blob) => { const bmp = await createImageBitmap(blob); ctx.fillStyle = '#2B1A12'; ctx.fillRect(0,0,1080,1920); const scale = Math.max(1080 / bmp.width, 1920 / bmp.height); const w = bmp.width * scale; const h = bmp.height * scale; ctx.drawImage(bmp, (1080 - w) / 2, (1920 - h) / 2, w, h); ctx.fillStyle = 'rgba(43,26,18,0.82)'; ctx.fillRect(0, 1780, 1080, 140); ctx.fillStyle = '#F7EEDB'; ctx.font = '700 44px sans-serif'; ctx.textAlign = 'center'; ctx.direction = 'rtl'; ctx.fillText('بواسطة تطبيق روح وريحان', 540, 1870); bmp.close(); };
+  const draw = async (blob: Blob) => { const bmp = await createImageBitmap(blob); ctx.fillStyle = '#2B1A12'; ctx.fillRect(0,0,1080,1920); const scale = Math.max(1080 / bmp.width, 1920 / bmp.height); const w = bmp.width * scale; const h = bmp.height * scale; ctx.drawImage(bmp, (1080 - w) / 2, (1920 - h) / 2, w, h); ctx.fillStyle = 'rgba(43,26,18,0.82)'; ctx.fillRect(0, 1780, 1080, 140); ctx.fillStyle = '#F7EEDB'; ctx.font = '700 44px sans-serif'; ctx.textAlign = 'center'; ctx.direction = 'rtl'; ctx.fillText('بواسطة روح وريحان', 540, 1870); bmp.close(); };
   await draw(segments[0].image); recorder.start(250);
   try {
     for (const segment of segments) {

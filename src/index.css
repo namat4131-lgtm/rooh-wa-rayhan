@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import "tailwindcss"; /* روح وريحان: تظليل آيات ثابت مستقر بلا اهتزاز */ .ayah-highlight-active,[class*="ayah-highlight"],[data-ayah-highlight]{animation:none!important;transition:none!important;transform:none!important;will-change:auto!important;backface-visibility:hidden;} /* روح وريحان: كتابة بطاقة المشاركة باتجاه صحيح بلا انعكاس */ [dir="rtl"]{unicode-bidi:isolate;}
 @custom-variant dark (&:where(.dark, .dark *));
 /* Safe areas: fixed bars stay clear of status/navigation bars and notches on every device size */
 [class~="fixed"][class~="top-0"]{margin-top:var(--rwr-safe-top);}

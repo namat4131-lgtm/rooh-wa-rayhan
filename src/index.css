@@ -5,7 +5,7 @@
 [class~="fixed"][class~="bottom-0"][class~="left-0"][class~="right-0"]:not([class~="inset-0"]),[class~="absolute"][class~="bottom-0"][class~="left-0"][class~="right-0"]:not([class~="inset-0"]){padding-bottom:calc(var(--rwr-safe-bottom) + 0.75rem) !important;height:auto !important;box-sizing:border-box;}[role="dialog"]{max-height:calc(100dvh - var(--rwr-safe-top) - var(--rwr-safe-bottom) - 1.5rem);}
 [class~="fixed"][class~="top-0"][class~="left-0"][class~="right-0"]:not([class~="inset-0"]),[class~="fixed"][class~="bottom-0"][class~="left-0"][class~="right-0"]:not([class~="inset-0"]),[class~="absolute"][class~="top-0"][class~="left-0"][class~="right-0"]:not([class~="inset-0"]),[class~="absolute"][class~="bottom-0"][class~="left-0"][class~="right-0"]:not([class~="inset-0"]){padding-left:calc(var(--rwr-safe-left) + 0.75rem);padding-right:calc(var(--rwr-safe-right) + 0.75rem);}
 /* side safe areas handled above */
-[class*="overflow-y-auto"],[class*="overflow-auto"]{padding-bottom:calc(var(--rwr-safe-bottom) + clamp(4.5rem,14dvh,7rem));scroll-padding-bottom:calc(var(--rwr-safe-bottom) + clamp(4.5rem,14dvh,7rem));scroll-padding-top:calc(var(--rwr-safe-top) + clamp(3.5rem,10dvh,5.5rem));}
+[class*="overflow-y-auto"]:not([data-no-safe-scroll-pad="true"]),[class*="overflow-auto"]:not([data-no-safe-scroll-pad="true"]){padding-bottom:calc(var(--rwr-safe-bottom) + clamp(4.5rem,14dvh,7rem));scroll-padding-bottom:calc(var(--rwr-safe-bottom) + clamp(4.5rem,14dvh,7rem));scroll-padding-top:calc(var(--rwr-safe-top) + clamp(3.5rem,10dvh,5.5rem));}
 :root{--rwr-safe-top:env(safe-area-inset-top,0px);--rwr-safe-bottom:env(safe-area-inset-bottom,0px);--rwr-safe-left:env(safe-area-inset-left,0px);--rwr-safe-right:env(safe-area-inset-right,0px);}
 html,body{background:#E9F1E2;}
 body{padding:0;box-sizing:border-box;}
@@ -404,34 +404,34 @@ body {
 }
 
 .fixed.inset-0.items-center:not([data-mushaf-root="true"]):not([data-safe-area-managed="true"]) {
-  padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
-  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
-  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
-  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+  padding-top: max(0.75rem, var(--rwr-safe-top, 0px));
+  padding-bottom: max(0.75rem, var(--rwr-safe-bottom, 0px));
+  padding-left: max(0.75rem, var(--rwr-safe-left, 0px));
+  padding-right: max(0.75rem, var(--rwr-safe-right, 0px));
 }
 
 .fixed.inset-0.items-center:not([data-mushaf-root="true"]):not([data-safe-area-managed="true"]) > div {
-  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 1.5rem);
+  max-height: calc(100dvh - var(--rwr-safe-top, 0px) - var(--rwr-safe-bottom, 0px) - 1.5rem);
 }
 
 .fixed.inset-0.items-end:not([data-mushaf-root="true"]):not([data-safe-area-managed="true"]) {
-  padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
+  padding-top: max(0.75rem, var(--rwr-safe-top, 0px));
 }
 
 .fixed.inset-0.items-end:not([data-mushaf-root="true"]):not([data-safe-area-managed="true"]) > div {
-  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 0.75rem);
-  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  max-height: calc(100dvh - var(--rwr-safe-top, 0px) - 0.75rem);
+  padding-bottom: max(0.75rem, var(--rwr-safe-bottom, 0px));
 }
 
 .fixed.inset-0.overflow-y-auto:not([data-mushaf-root="true"]):not([data-safe-area-managed="true"]) > header.sticky.top-0,
 .fixed.inset-0.flex-col:not([data-mushaf-root="true"]):not([data-safe-area-managed="true"]) > header.sticky.top-0 {
-  padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
-  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
-  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+  padding-top: max(0.75rem, var(--rwr-safe-top, 0px));
+  padding-left: max(0.75rem, var(--rwr-safe-left, 0px));
+  padding-right: max(0.75rem, var(--rwr-safe-right, 0px));
 }
 
 .fixed.inset-0.overflow-y-auto:not([data-mushaf-root="true"]):not([data-safe-area-managed="true"]) {
-  padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+  padding-bottom: max(1rem, var(--rwr-safe-bottom, 0px));
 }
 
 .font-surah-title {

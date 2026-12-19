@@ -1,12 +1,14 @@
 import React from 'react';
 import {
   ArrowRight,
+  BookOpen,
   Bookmark,
   Loader2,
   Mic,
   MicOff,
   Palette,
   RotateCcw,
+  Volume2,
 } from 'lucide-react';
 import type { MushafEditionDefinition } from '../data/mushafEditions';
 import type {
@@ -62,7 +64,9 @@ export interface UnifiedMushafStageProps {
   onOpenReason: () => void;
   onBack: () => void;
   onToggleTarteel: () => void;
+  onOpenAudio: () => void;
   onOpenJumpModal: () => void;
+  onOpenTafsir: () => void;
   onOpenThemesModal: () => void;
   onOpenBookmarksSheet: () => void;
   onExitTarteel: () => void;
@@ -125,7 +129,9 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
   onOpenReason,
   onBack,
   onToggleTarteel,
+  onOpenAudio,
   onOpenJumpModal,
+  onOpenTafsir,
   onOpenThemesModal,
   onOpenBookmarksSheet,
   onExitTarteel,
@@ -162,10 +168,14 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
         WebkitUserSelect: 'none',
         userSelect: 'none',
         backgroundColor: 'var(--mushaf-bg, #FAF5E8)',
+        paddingTop: 'var(--rwr-safe-top, 0px)',
+        paddingBottom: 'var(--rwr-safe-bottom, 0px)',
+        paddingLeft: 'var(--rwr-safe-left, 0px)',
+        paddingRight: 'var(--rwr-safe-right, 0px)',
       }}
-      className="relative flex-1 min-h-0 w-full h-[100dvh] flex flex-col items-stretch justify-between overflow-hidden pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]"
+      className="relative flex-1 min-h-0 w-full h-[100dvh] flex flex-col items-stretch justify-between overflow-hidden box-border"
     >
-      {/* 1. الشريط العلوي الموحّد (يظهر بالنقر أو زر الرجوع ولا يحجز مساحة عند الإخفاء) */}
+      {/* 1. الشريط العلوي الموحّد داخل المساحة الفارغة أعلى صفحة المصحف وأسفل شريط الحالة */}
       <header
         dir="rtl"
         data-testid="mushaf-top-bar"
@@ -181,14 +191,14 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
               }
             : undefined
         }
-        className={`w-full shrink-0 overflow-hidden transition-all duration-200 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 ${
+        className={`shrink-0 overflow-hidden transition-all duration-200 flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 sm:gap-2 ${
           isControlsVisible
-            ? 'min-h-[52px] py-2 px-3 sm:px-4 border-b opacity-100 pointer-events-auto shadow-sm pt-[max(0.5rem,env(safe-area-inset-top,0px))]'
-            : 'h-0 min-h-0 p-0 m-0 border-b-0 opacity-0 pointer-events-none'
+            ? 'min-h-[44px] py-1.5 px-2.5 sm:px-3.5 mx-2 sm:mx-4 mt-1 mb-0.5 rounded-2xl border opacity-100 pointer-events-auto shadow-xs'
+            : 'h-0 min-h-0 p-0 m-0 border-0 opacity-0 pointer-events-none'
         }`}
       >
         {/* اليمين: الجزء الحالي + اسم السورة ورقم ترتيبها */}
-        <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden flex-wrap sm:flex-nowrap">
+        <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-1 overflow-hidden">
           <button
             type="button"
             data-testid="mushaf-top-juz-corner"
@@ -197,7 +207,7 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
               onOpenJuzModal();
             }}
             title={`${currentJuzVerbal} — اضغط لفتح فهرس الأجزاء`}
-            className="inline-flex items-center h-[34px] px-2 sm:px-2.5 rounded-xl border text-[11px] sm:text-[12.5px] font-extrabold whitespace-nowrap shrink-0 cursor-pointer select-none transition-colors hover:brightness-95 active:scale-95"
+            className="inline-flex items-center h-[32px] px-2 sm:px-2.5 rounded-xl border text-[11px] sm:text-[12.5px] font-extrabold whitespace-nowrap shrink-0 cursor-pointer select-none transition-colors hover:brightness-95 active:scale-95"
             style={{
               backgroundColor: 'var(--mushaf-bar-btn-bg, #FCF8EE)',
               borderColor: 'var(--mushaf-meta-border, #C7AE77)',
@@ -215,20 +225,20 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
               onOpenSurahModal();
             }}
             title={`سورة ${currentSurahName} (${toArabicDigits(currentSurahNumber)}) — اضغط لفتح فهرس السور`}
-            className="inline-flex items-center gap-1 h-[34px] px-2.5 sm:px-3 rounded-xl border text-[11.5px] sm:text-[13px] font-extrabold min-w-0 flex-1 max-w-[220px] sm:max-w-xs cursor-pointer select-none transition-colors hover:brightness-95 active:scale-95"
+            className="inline-flex items-center justify-center gap-1 h-[32px] px-2 sm:px-3 rounded-xl border text-[11.5px] sm:text-[13px] font-extrabold min-w-0 flex-1 max-w-[200px] sm:max-w-xs cursor-pointer select-none transition-colors hover:brightness-95 active:scale-95"
             style={{
               backgroundColor: 'var(--mushaf-bar-btn-bg, #FCF8EE)',
               borderColor: 'var(--mushaf-meta-border, #C7AE77)',
               color: 'var(--mushaf-meta-text, #263628)',
             }}
           >
-            <span className="font-surah-title text-[13px] sm:text-[14.5px] leading-none truncate">
+            <span className="font-surah-title text-[12.5px] sm:text-[14.5px] leading-none truncate">
               سورة {currentSurahName}
             </span>
             <span
               dir="ltr"
               data-no-dom-translate="true"
-              className="text-[11px] font-extrabold opacity-75 shrink-0"
+              className="text-[10.5px] font-extrabold opacity-75 shrink-0"
             >
               {toArabicDigits(currentSurahNumber)}
             </span>
@@ -236,7 +246,7 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
         </div>
 
         {/* اليسار: الحزب الحالي + دائرتا (ف) و(س) الصغيرتان */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <button
             type="button"
             data-testid="mushaf-hizb-badge"
@@ -246,7 +256,7 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
             }}
             title={hizbFullLabel || `الحزب ${toArabicDigits(hizbNum)}`}
             aria-label={hizbFullLabel || `الحزب ${toArabicDigits(hizbNum)}`}
-            className="inline-flex items-center gap-1 h-[34px] px-2 sm:px-2.5 rounded-xl border text-[11px] sm:text-[12px] font-extrabold whitespace-nowrap cursor-pointer select-none transition-colors hover:brightness-95 active:scale-95"
+            className="inline-flex items-center gap-1 h-[32px] px-2 sm:px-2.5 rounded-xl border text-[11px] sm:text-[12px] font-extrabold whitespace-nowrap cursor-pointer select-none transition-colors hover:brightness-95 active:scale-95"
             style={{
               backgroundColor: 'var(--mushaf-bar-btn-bg, #FCF8EE)',
               borderColor: 'var(--mushaf-meta-border, #C7AE77)',
@@ -299,63 +309,56 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
         </div>
       </header>
 
-      {/* شرائط الفواصل الملونة المعلّقة عند الحافة العلوية (لا تحجز مساحة ولا تغطي النص) */}
-      {(hasRedRibbon || hasGreenRibbon || hasBlueRibbon) && (
-        <div
-          className={`absolute left-3 sm:left-6 z-25 flex items-start gap-1.5 pointer-events-none transition-all duration-200 ${
-            isControlsVisible
-              ? 'top-[calc(42px+env(safe-area-inset-top,0px))]'
-              : 'top-[env(safe-area-inset-top,0px)]'
-          }`}
-        >
-          {hasRedRibbon && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onOpenBookmarksSheet();
-              }}
-              className="pointer-events-auto bg-[#d92d20] text-white w-4.5 h-7 shadow-md rounded-b-md flex items-end justify-center pb-1 transition-transform hover:scale-105 cursor-pointer"
-              title="الفاصل الأحمر محفوظ في هذه الصفحة"
-            >
-              <Bookmark className="w-3 h-3 fill-current" />
-            </button>
-          )}
-          {hasGreenRibbon && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onOpenBookmarksSheet();
-              }}
-              className="pointer-events-auto bg-[#1b8a4e] text-white w-4.5 h-7 shadow-md rounded-b-md flex items-end justify-center pb-1 transition-transform hover:scale-105 cursor-pointer"
-              title="الفاصل الأخضر محفوظ في هذه الصفحة"
-            >
-              <Bookmark className="w-3 h-3 fill-current" />
-            </button>
-          )}
-          {hasBlueRibbon && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onOpenBookmarksSheet();
-              }}
-              className="pointer-events-auto bg-[#2563eb] text-white w-4.5 h-7 shadow-md rounded-b-md flex items-end justify-center pb-1 transition-transform hover:scale-105 cursor-pointer"
-              title="الفاصل الأزرق محفوظ في هذه الصفحة"
-            >
-              <Bookmark className="w-3 h-3 fill-current" />
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* 2. منطقة عرض صفحة المصحف الكاملة (بلا إطار خارجي وبلا هوامش جانبية كبيرة، مع حفظ النسبة الأصلية) */}
+      {/* 2. منطقة عرض صفحة المصحف الكاملة في المنتصف (تتكيّف تلقائياً مع المساحة الآمنة بين الشريطين) */}
       <div
         data-testid="mushaf-page-stage"
         style={{ containerType: 'size' }}
         className="relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden"
       >
+        {/* شرائط الفواصل الملونة المعلّقة عند أعلى منطقة الصفحة مباشرةً */}
+        {(hasRedRibbon || hasGreenRibbon || hasBlueRibbon) && (
+          <div className="absolute top-0 left-3 sm:left-6 z-25 flex items-start gap-1.5 pointer-events-none transition-all duration-200">
+            {hasRedRibbon && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenBookmarksSheet();
+                }}
+                className="pointer-events-auto bg-[#d92d20] text-white w-4.5 h-7 shadow-md rounded-b-md flex items-end justify-center pb-1 transition-transform hover:scale-105 cursor-pointer"
+                title="الفاصل الأحمر محفوظ في هذه الصفحة"
+              >
+                <Bookmark className="w-3 h-3 fill-current" />
+              </button>
+            )}
+            {hasGreenRibbon && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenBookmarksSheet();
+                }}
+                className="pointer-events-auto bg-[#1b8a4e] text-white w-4.5 h-7 shadow-md rounded-b-md flex items-end justify-center pb-1 transition-transform hover:scale-105 cursor-pointer"
+                title="الفاصل الأخضر محفوظ في هذه الصفحة"
+              >
+                <Bookmark className="w-3 h-3 fill-current" />
+              </button>
+            )}
+            {hasBlueRibbon && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenBookmarksSheet();
+                }}
+                className="pointer-events-auto bg-[#2563eb] text-white w-4.5 h-7 shadow-md rounded-b-md flex items-end justify-center pb-1 transition-transform hover:scale-105 cursor-pointer"
+                title="الفاصل الأزرق محفوظ في هذه الصفحة"
+              >
+                <Bookmark className="w-3 h-3 fill-current" />
+              </button>
+            )}
+          </div>
+        )}
         <div
           ref={pageBoxRef}
           data-mushaf-page="true"
@@ -525,7 +528,7 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
         </div>
       </div>
 
-      {/* 3. الشريط السفلي الموحّد (4 عناصر فقط: عودة، ميكروفون، رقم الصفحة في المنتصف، السمات — ولا يحجز مساحة عند الإخفاء) */}
+      {/* 3. الشريط السفلي الموحّد داخل المساحة الفارغة أسفل صفحة المصحف وفوق شريط التنقل السفلي */}
       <footer
         dir="rtl"
         data-testid="mushaf-bottom-bar"
@@ -535,20 +538,20 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
         style={
           isControlsVisible
             ? {
-                backgroundColor: 'var(--mushaf-bar-bg, rgba(244, 235, 215, 0.94))',
+                backgroundColor: 'var(--mushaf-bar-bg, rgba(244, 235, 215, 0.96))',
                 borderColor: 'var(--mushaf-bar-border, #C5B58B)',
                 color: 'var(--mushaf-meta-text, #263628)',
               }
             : undefined
         }
-        className={`w-full shrink-0 overflow-hidden transition-all duration-200 grid grid-cols-[1fr_auto_1fr] items-center gap-2 ${
+        className={`shrink-0 overflow-hidden transition-all duration-200 grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 sm:gap-2 ${
           isControlsVisible
-            ? 'min-h-[52px] px-3 sm:px-5 border-t opacity-100 pointer-events-auto pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] shadow-md'
-            : 'h-0 min-h-0 p-0 m-0 border-t-0 opacity-0 pointer-events-none'
+            ? 'min-h-[48px] py-1.5 px-2.5 sm:px-4 mx-2 sm:mx-4 mb-1 mt-0.5 rounded-2xl border opacity-100 pointer-events-auto shadow-sm'
+            : 'h-0 min-h-0 p-0 m-0 border-0 opacity-0 pointer-events-none'
         }`}
       >
-        {/* اليمين: زر العودة إلى القائمة الرئيسية + زر الميكروفون للتلاوة */}
-        <div className="justify-self-start flex items-center gap-2">
+        {/* اليمين: سهم الرجوع + الميكروفون + الصوت */}
+        <div className="justify-self-start flex items-center gap-1 sm:gap-1.5">
           <button
             type="button"
             data-testid="mushaf-back-btn"
@@ -563,7 +566,7 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
               borderColor: 'var(--mushaf-meta-border, #C7AE77)',
               color: 'var(--mushaf-meta-text, #263628)',
             }}
-            className="w-[34px] h-[34px] rounded-full border flex items-center justify-center hover:brightness-95 active:scale-95 transition-all cursor-pointer select-none shadow-2xs"
+            className="w-[34px] h-[34px] sm:w-[36px] sm:h-[36px] rounded-full border flex items-center justify-center hover:brightness-95 active:scale-95 transition-all cursor-pointer select-none shadow-2xs shrink-0"
           >
             <ArrowRight className="w-4 h-4" />
           </button>
@@ -591,13 +594,41 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
                     color: '#1B6B3A',
                   }
             }
-            className={`w-[34px] h-[34px] rounded-full border flex items-center justify-center transition-all cursor-pointer select-none shadow-2xs active:scale-95 ${
+            className={`w-[34px] h-[34px] sm:w-[36px] sm:h-[36px] rounded-full border flex items-center justify-center transition-all cursor-pointer select-none shadow-2xs active:scale-95 shrink-0 ${
               isTarteelMode
                 ? 'bg-[#1B6B3A] border-[#14532D] text-white ring-2 ring-emerald-500/30'
                 : 'hover:brightness-95'
             }`}
           >
             {isTarteelMode ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+          </button>
+
+          <button
+            type="button"
+            data-testid="mushaf-audio-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenAudio();
+            }}
+            title="التلاوة الصوتية والقراء"
+            aria-label="التلاوة الصوتية والقراء"
+            aria-pressed={Boolean(isAudioPlaying)}
+            style={
+              isAudioPlaying
+                ? undefined
+                : {
+                    backgroundColor: 'var(--mushaf-bar-btn-bg, #FCF8EE)',
+                    borderColor: 'var(--mushaf-meta-border, #C7AE77)',
+                    color: '#1B6B3A',
+                  }
+            }
+            className={`w-[34px] h-[34px] sm:w-[36px] sm:h-[36px] rounded-full border flex items-center justify-center transition-all cursor-pointer select-none shadow-2xs active:scale-95 shrink-0 ${
+              isAudioPlaying
+                ? 'bg-[#1B6B3A] border-[#14532D] text-white ring-2 ring-emerald-500/30'
+                : 'hover:brightness-95'
+            }`}
+          >
+            <Volume2 className="w-4 h-4" />
           </button>
         </div>
 
@@ -614,7 +645,7 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
             borderColor: 'var(--mushaf-meta-border, #C7AE77)',
             color: 'var(--mushaf-ink, #16120C)',
           }}
-          className="justify-self-center inline-flex items-center justify-center min-w-[74px] h-[30px] px-4 rounded-full border shadow-2xs cursor-pointer group select-none transition-transform active:scale-95 hover:brightness-95"
+          className="justify-self-center inline-flex items-center justify-center min-w-[64px] sm:min-w-[74px] h-[32px] px-3.5 sm:px-4 rounded-full border shadow-2xs cursor-pointer group select-none transition-transform active:scale-95 hover:brightness-95"
           title="اضغط للانتقال إلى صفحة أو البحث"
           aria-label={`صفحة ${arabicPageStr} (${westernPageStr})`}
         >
@@ -633,8 +664,27 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
           </span>
         </button>
 
-        {/* اليسار: زر السمات لتغيير خلفية المصحف */}
-        <div className="justify-self-end flex items-center">
+        {/* اليسار: التفسير + الإعدادات والسمات */}
+        <div className="justify-self-end flex items-center gap-1 sm:gap-1.5">
+          <button
+            type="button"
+            data-testid="mushaf-tafsir-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenTafsir();
+            }}
+            title="التفسير وعلوم القرآن"
+            aria-label="التفسير وعلوم القرآن"
+            style={{
+              backgroundColor: 'var(--mushaf-bar-btn-bg, #FCF8EE)',
+              borderColor: 'var(--mushaf-meta-border, #C7AE77)',
+              color: '#1B6B3A',
+            }}
+            className="w-[34px] h-[34px] sm:w-[36px] sm:h-[36px] rounded-full border flex items-center justify-center hover:brightness-95 active:scale-95 transition-all cursor-pointer select-none shadow-2xs shrink-0"
+          >
+            <BookOpen className="w-4 h-4" />
+          </button>
+
           <button
             type="button"
             data-testid="mushaf-theme-btn"
@@ -642,14 +692,14 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
               e.stopPropagation();
               onOpenThemesModal();
             }}
-            title="السمات وطبعة المصحف"
-            aria-label="السمات وطبعة المصحف"
+            title="الإعدادات والسمات وطبعة المصحف"
+            aria-label="الإعدادات والسمات وطبعة المصحف"
             style={{
               backgroundColor: 'var(--mushaf-bar-btn-bg, #FCF8EE)',
               borderColor: 'var(--mushaf-meta-border, #C7AE77)',
               color: '#1B6B3A',
             }}
-            className="w-[34px] h-[34px] rounded-full border flex items-center justify-center hover:brightness-95 active:scale-95 transition-all cursor-pointer select-none shadow-2xs"
+            className="w-[34px] h-[34px] sm:w-[36px] sm:h-[36px] rounded-full border flex items-center justify-center hover:brightness-95 active:scale-95 transition-all cursor-pointer select-none shadow-2xs shrink-0"
           >
             <Palette className="w-4 h-4" />
           </button>

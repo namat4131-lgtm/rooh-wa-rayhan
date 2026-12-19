@@ -6,9 +6,11 @@ import {
   getSavedColorTheme,
   getSavedNightMode,
 } from './utils/themeSystem.ts';
+import {initAdaptiveSafeAreaInsets} from './utils/safeAreaInsets.ts';
 import './index.css';
 
 if (typeof window !== 'undefined') {
+  initAdaptiveSafeAreaInsets();
   applyThemeToDocument(getSavedColorTheme(), getSavedNightMode());
   window.addEventListener('vite:preloadError', (event) => {
     event.preventDefault();

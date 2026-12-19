@@ -1,14 +1,14 @@
 @import "tailwindcss"; /* روح وريحان: تظليل آيات ثابت مستقر بلا اهتزاز */ .ayah-highlight-active,[class*="ayah-highlight"],[data-ayah-highlight]{animation:none!important;transition:none!important;transform:none!important;will-change:auto!important;backface-visibility:hidden;} /* روح وريحان: كتابة بطاقة المشاركة باتجاه صحيح بلا انعكاس */ [dir="rtl"]{unicode-bidi:isolate;}
 @custom-variant dark (&:where(.dark, .dark *));
 /* Safe areas: fixed bars stay clear of status/navigation bars and notches on every device size */
-[class~="fixed"][class~="top-0"]{margin-top:var(--rwr-safe-top);}
-[class~="fixed"][class~="bottom-0"]{margin-bottom:max(var(--rwr-safe-bottom),0.75rem);}
-[class~="fixed"][class~="left-0"]{margin-left:var(--rwr-safe-left);}
-[class~="fixed"][class~="right-0"]{margin-right:var(--rwr-safe-right);}
+[class~="fixed"][class~="top-0"][class~="left-0"][class~="right-0"]:not([class~="inset-0"]),[class~="absolute"][class~="top-0"][class~="left-0"][class~="right-0"]:not([class~="inset-0"]){padding-top:calc(var(--rwr-safe-top) + 0.625rem) !important;height:auto !important;box-sizing:border-box;}
+[class~="fixed"][class~="bottom-0"][class~="left-0"][class~="right-0"]:not([class~="inset-0"]),[class~="absolute"][class~="bottom-0"][class~="left-0"][class~="right-0"]:not([class~="inset-0"]){padding-bottom:calc(var(--rwr-safe-bottom) + 0.75rem) !important;height:auto !important;box-sizing:border-box;}[role="dialog"]{max-height:calc(100dvh - var(--rwr-safe-top) - var(--rwr-safe-bottom) - 1.5rem);}
+[class~="fixed"][class~="top-0"][class~="left-0"][class~="right-0"]:not([class~="inset-0"]),[class~="fixed"][class~="bottom-0"][class~="left-0"][class~="right-0"]:not([class~="inset-0"]),[class~="absolute"][class~="top-0"][class~="left-0"][class~="right-0"]:not([class~="inset-0"]),[class~="absolute"][class~="bottom-0"][class~="left-0"][class~="right-0"]:not([class~="inset-0"]){padding-left:calc(var(--rwr-safe-left) + 0.75rem);padding-right:calc(var(--rwr-safe-right) + 0.75rem);}
+/* side safe areas handled above */
 [class*="overflow-y-auto"],[class*="overflow-auto"]{padding-bottom:calc(var(--rwr-safe-bottom) + clamp(4.5rem,14dvh,7rem));scroll-padding-bottom:calc(var(--rwr-safe-bottom) + clamp(4.5rem,14dvh,7rem));scroll-padding-top:calc(var(--rwr-safe-top) + clamp(3.5rem,10dvh,5.5rem));}
 :root{--rwr-safe-top:env(safe-area-inset-top,0px);--rwr-safe-bottom:env(safe-area-inset-bottom,0px);--rwr-safe-left:env(safe-area-inset-left,0px);--rwr-safe-right:env(safe-area-inset-right,0px);}
 html,body{background:#E9F1E2;}
-body{padding-top:var(--rwr-safe-top);padding-bottom:var(--rwr-safe-bottom);padding-left:var(--rwr-safe-left);padding-right:var(--rwr-safe-right);box-sizing:border-box;}
+body{padding:0;box-sizing:border-box;}
 
 /* ===================================================================== */
 /* نظام السمات الخمس الهادئة (وردي، أزرق، أخضر، بنفسجي، ذهبي)            */

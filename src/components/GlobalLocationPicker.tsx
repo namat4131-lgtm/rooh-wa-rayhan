@@ -208,11 +208,11 @@ export const GlobalLocationPicker: React.FC<GlobalLocationPickerProps> = ({
     setGpsError(getLocationErrorGuidance(res.reason));
   };
 
-  const handleSaveManual = () => {
+  const handleSaveManual = (cityOverride?: any) => { const cityToSave = cityOverride && cityOverride.nameEn ? cityOverride : selectedCity;
     if (!countryDetail) return;
     const countryName = countryDetail.nameAr || countryDetail.nameEn;
 
-    if (selectedCity) {
+    if (cityToSave) {
       const fallbackTz = geoNamesCities[0]?.timezone;
       const saved = saveManualGlobalLocationLocally({
         countryCode: countryDetail.iso2,
@@ -222,12 +222,12 @@ export const GlobalLocationPicker: React.FC<GlobalLocationPickerProps> = ({
         countyId: selectedCounty ? String(selectedCounty.id) : undefined,
         countyName: selectedCounty
           ? selectedCounty.nameAr || selectedCounty.nameEn
-          : selectedCity.admin2Name || undefined,
-        cityId: `${countryDetail.iso2}-${selectedState?.id ?? '0'}-${selectedCity.nameEn}`,
-        cityName: selectedCity.nameAr || selectedCity.nameEn,
-        lat: selectedCity.lat,
-        lng: selectedCity.lng,
-        timezone: selectedCity.timezone || fallbackTz,
+          : cityToSave.admin2Name || undefined,
+        cityId: `${countryDetail.iso2}-${selectedState?.id ?? '0'}-${cityToSave.nameEn}`,
+        cityName: cityToSave.nameAr || cityToSave.nameEn,
+        lat: cityToSave.lat,
+        lng: cityToSave.lng,
+        timezone: cityToSave.timezone || fallbackTz,
       });
       onResolved(saved);
       return;
@@ -273,7 +273,7 @@ export const GlobalLocationPicker: React.FC<GlobalLocationPickerProps> = ({
     onResolved(saved);
   };
 
-  const activeCountrySummary = countries.find((c) => c.iso2 === selectedCountryCode);
+  const activeCountrySummary = countries.find((c) => c.iso2 === selectedCountryCode); const currentCityName = selectedCity ? (selectedCity.nameAr || selectedCity.nameEn) : (countryDetail?.nameAr || countryDetail?.nameEn || activeCountrySummary?.nameAr || ''); const q = citySearch.trim().toLowerCase(); const searchCountries = q ? countries.filter((c: any) => (c.nameAr || '').includes(citySearch.trim()) || (c.nameEn || '').toLowerCase().includes(q)).slice(0, 6) : []; return (<div dir="rtl" className="w-full rounded-2xl border p-3 space-y-2 text-right" style={{ backgroundColor: 'var(--theme-card)', borderColor: 'var(--theme-border)', color: 'var(--theme-text)' }}><div className="flex items-center gap-2"><MapPin className="w-4 h-4 shrink-0" /><span className="text-sm font-bold truncate">{currentCityName || 'المدينة الحالية'}</span>{selectedCity && countryDetail ? <span className="text-[11px] truncate" style={{ color: 'var(--theme-text-muted)' }}>{countryDetail.nameAr || countryDetail.nameEn}</span> : null}</div><div className="flex items-center gap-2"><div className="relative flex-1"><Search className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" /><input value={citySearch} onChange={(e) => setCitySearch(e.target.value)} placeholder="ابحث عن مدينة أو دولة…" className="w-full rounded-xl border pr-9 pl-3 py-2.5 text-sm outline-none" style={{ backgroundColor: 'var(--theme-bg)', borderColor: 'var(--theme-border)', color: 'var(--theme-text)' }} /></div>{showGpsButton ? <button type="button" onClick={handleUseGps} disabled={isLoadingGps} aria-label="الموقع الدقيق GPS" className="shrink-0 min-h-[44px] px-3 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-60" style={{ backgroundColor: 'var(--theme-primary)', color: 'var(--theme-primary-text)' }}>{isLoadingGps ? <Loader2 className="w-4 h-4 animate-spin" /> : <LocateFixed className="w-4 h-4" />}GPS</button> : null}</div>{q ? <div className="max-h-56 overflow-y-auto overscroll-contain space-y-1">{searchCountries.map((c: any) => <button key={c.iso2} type="button" onClick={() => { setSelectedCountryCode(c.iso2); setCitySearch(''); }} className="w-full text-right rounded-xl px-3 py-2.5 text-sm cursor-pointer" style={{ backgroundColor: 'var(--theme-bg)' }}>{c.nameAr || c.nameEn}</button>)}{filteredCities.slice(0, 40).map((ci: any) => <button key={`${ci.nameEn}|${ci.lat}|${ci.lng}`} type="button" onClick={() => { setSelectedCityKey(`${ci.nameEn}|${ci.lat}|${ci.lng}`); setCitySearch(''); handleSaveManual(ci); }} className="w-full text-right rounded-xl px-3 py-2.5 text-sm cursor-pointer" style={{ backgroundColor: 'var(--theme-bg)' }}>{ci.nameAr && ci.nameAr !== ci.nameEn ? `${ci.nameAr} – ${ci.nameEn}` : ci.nameEn}</button>)}{!searchCountries.length && !filteredCities.length ? <p className="text-xs px-1 py-2" style={{ color: 'var(--theme-text-muted)' }}>لا نتائج مطابقة</p> : null}</div> : null}{gpsError ? <p className="text-[11px] leading-relaxed" style={{ color: 'var(--theme-text-muted)' }}>{gpsError}</p> : null}</div>);
 
   return (
     <div dir="rtl" className="space-y-3 text-right">
@@ -511,7 +511,7 @@ export const GlobalLocationPicker: React.FC<GlobalLocationPickerProps> = ({
                 <select
                   value={
                     selectedCity
-                      ? `${selectedCity.nameEn}|${selectedCity.lat}|${selectedCity.lng}`
+                      ? `${cityToSave.nameEn}|${selectedCity.lat}|${selectedCity.lng}`
                       : ''
                   }
                   onChange={(e) => setSelectedCityKey(e.target.value)}

@@ -2361,7 +2361,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
       targetPosition?: 'first' | 'last',
       options?: { preservePlayback?: boolean }
     ) => {
-      const preservePlayback = Boolean(options?.preservePlayback);
+      const preservePlayback = Boolean(options?.preservePlayback) || isPlayingAyahAudioRef.current || playingAyahRef.current !== null; // قلب الصفحة لا يُسكت التلاوة؛ لا يقف الصوت إلا بإيقاف المستخدم حتى نهاية السورة
       const ed = activeMushafEditionRef.current;
       const clamped = Math.max(ed.minPage, Math.min(ed.maxPage, Math.floor(newPage) || ed.minPage));
       currentPageRef.current = clamped;

@@ -246,7 +246,7 @@ export const AboutAppView: React.FC<AboutAppViewProps> = ({ onBack }) => {
               تُقدَّم هذه الحزم بوصفها متوناً حديثية بترقيم مصدرها كما هو (دون طبقة الأبواب أو أحكام الدرجات المضافة)، وتتيح القراءة والبحث دون إنترنت بعد تنزيلها بموافقة المستخدم.
             </p>
             <p className="font-bold" style={{ color: 'var(--theme-primary)' }}>
-              الترخيص المعتمد للحزم: CC BY 4.0 (Sanadset 650K للكتب السبعة) وODbL 1.0 + DbCL 1.0 (Open-Hadith-Data لسنن النسائي الصغرى).
+              مصدر الحزم وترخيصها المعتمد: <LinkText href="https://data.mendeley.com/datasets/5xth87zwb5/5">Sanadset 650K</LinkText> و<LinkText href="https://github.com/mhashim6/Open-Hadith-Data">Open-Hadith-Data</LinkText> — الترخيص المعتمد للحزم: CC BY 4.0 (Sanadset 650K للكتب السبعة) وODbL 1.0 + DbCL 1.0 (Open-Hadith-Data لسنن النسائي الصغرى).
             </p>
           </div>
 

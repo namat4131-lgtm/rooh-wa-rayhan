@@ -38,6 +38,7 @@ import {
 import type { AzkarCategoryId } from './components/AzkarView';
 import { SplashScreen } from './components/SplashScreen';
 import { MushafView } from './views/MushafView';
+import { FirstRunPrompt } from './components/FirstRunPrompt';
 
 const Dashboard = lazy(() =>
   import('./components/Dashboard').then((m) => ({ default: m.Dashboard }))
@@ -905,6 +906,7 @@ export default function App() {
 
       {/* شاشة البداية لمدة ثانيتين */}
       {showSplash && <SplashScreen onFinish={handleFinishSplash} />}
+      {!showSplash && <FirstRunPrompt />}
 
       {/* شاشة تنبيه الأذان الكاملة عند دخول وقت الصلاة */}
       {activeAdhanAlert && (

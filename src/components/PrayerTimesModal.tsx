@@ -232,6 +232,7 @@ export const PrayerTimesModal: React.FC<PrayerTimesModalProps> = ({
   return (
     <div
       dir="rtl"
+      data-safe-area-managed="true"
       className="fixed inset-0 z-50 bg-[#F6F2E9] dark:bg-[#0C1815] text-[#1C1B18] dark:text-[#F6F2E9] overflow-y-auto overflow-x-hidden flex flex-col animate-fade-in font-sans transition-colors"
       role="dialog"
       aria-modal="true"
@@ -239,7 +240,7 @@ export const PrayerTimesModal: React.FC<PrayerTimesModalProps> = ({
     >
       {/* ترويسة الصفحة الثابتة */}
       <header
-        className="sticky top-0 z-30 backdrop-blur-md border-b pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-3 pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))] shadow-sm transition-colors"
+        className="sticky top-0 z-30 backdrop-blur-md border-b pt-[max(0.75rem,var(--rwr-safe-top,0px))] pb-3 pl-[max(0.75rem,var(--rwr-safe-left,0px))] pr-[max(0.75rem,var(--rwr-safe-right,0px))] sm:pl-[max(1.5rem,var(--rwr-safe-left,0px))] sm:pr-[max(1.5rem,var(--rwr-safe-right,0px))] shadow-sm transition-colors"
         style={{
           backgroundColor: 'var(--theme-header)',
           borderColor: 'var(--theme-border)',

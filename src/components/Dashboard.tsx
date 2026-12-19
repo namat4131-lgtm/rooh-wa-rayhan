@@ -1348,7 +1348,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       {/* ============================================================
           ٦. خانة «عن التطبيق» وإعدادات التنبيهات أسفل الرئيسية
          ============================================================ */}
-      <footer className="mt-auto pt-6 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] flex flex-col items-center">
+      <footer className="mt-auto pt-6 pb-[max(0.75rem,var(--rwr-safe-bottom,0px))] flex flex-col items-center">
         <div className="w-full grid grid-cols-2 gap-2.5">
           <button
             type="button"

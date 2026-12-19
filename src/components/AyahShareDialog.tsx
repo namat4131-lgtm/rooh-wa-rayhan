@@ -429,6 +429,7 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
       aria-modal="true"
       aria-labelledby="ayah-share-dialog-title"
       data-testid="ayah-share-dialog"
+      data-safe-area-managed="true"
       onPointerDown={(e) => {
         backdropPointerDownRef.current = e.target === e.currentTarget;
       }}
@@ -442,13 +443,14 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
           onClose();
         }
       }}
-      className="fixed inset-0 z-[75] bg-black/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center px-0 pt-0 pb-[calc(0.875rem_+_env(safe-area-inset-bottom,0px))] sm:p-4 animate-fade-in"
+      className="fixed inset-0 z-[75] bg-black/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center px-0 pt-[max(0.5rem,var(--rwr-safe-top,0px))] pb-[calc(0.875rem_+_var(--rwr-safe-bottom,0px))] sm:p-4 sm:pt-[max(1rem,var(--rwr-safe-top,0px))] sm:pb-[max(1rem,var(--rwr-safe-bottom,0px))] animate-fade-in"
     >
       <div
+        data-no-safe-scroll-pad="true"
         onPointerDown={(e) => e.stopPropagation()}
         onTouchStart={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-[440px] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-1.75rem)] overflow-y-auto overscroll-contain rounded-[28px] border px-4 pt-4 pb-[calc(1.25rem_+_env(safe-area-inset-bottom,0px))] sm:p-5 shadow-2xl space-y-4"
+        className="w-full sm:max-w-[440px] max-h-[calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-1.75rem)] overflow-y-auto overscroll-contain rounded-[28px] border px-4 pt-4 pb-5 sm:p-5 shadow-2xl space-y-4"
         style={{
           backgroundColor: 'var(--theme-surface)',
           borderColor: 'var(--theme-border)',

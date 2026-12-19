@@ -207,7 +207,7 @@ export const DedicationPage: React.FC<DedicationPageProps> = ({
 
       {/* 1. الشريط العلوي المتناغم للصفحة المستقلة (سطر واحد فقط بدون تكديس) */}
       <header
-        className="sticky top-0 z-30 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] backdrop-blur-md border-b shadow-xs"
+        className="sticky top-0 z-30 pt-[max(0.5rem,var(--rwr-safe-top,0px))] pl-[max(0.75rem,var(--rwr-safe-left,0px))] pr-[max(0.75rem,var(--rwr-safe-right,0px))] backdrop-blur-md border-b shadow-xs"
         style={{
           backgroundColor: 'var(--theme-header)',
           borderColor: 'var(--theme-border)',
@@ -280,7 +280,7 @@ export const DedicationPage: React.FC<DedicationPageProps> = ({
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md px-4 py-3 rounded-2xl bg-[#0F2E26] text-[#F6F2E9] border border-[#C59B27] shadow-2xl flex items-center justify-between gap-3 animate-fade-in"
+          className="fixed bottom-[max(1.25rem,var(--rwr-safe-bottom,0px))] left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md px-4 py-3 rounded-2xl bg-[#0F2E26] text-[#F6F2E9] border border-[#C59B27] shadow-2xl flex items-center justify-between gap-3 animate-fade-in"
         >
           <div className="flex items-center gap-2.5 text-xs sm:text-sm font-bold">
             <CheckCircle2 className="w-5 h-5 text-[#0A9363] shrink-0" />
@@ -297,7 +297,7 @@ export const DedicationPage: React.FC<DedicationPageProps> = ({
       )}
 
       {/* 2. المحتوى الرئيسي لصفحة الإهداء المستقلة */}
-      <main className="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-8 pb-[max(2rem,env(safe-area-inset-bottom,0px))] space-y-6">
+      <main className="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-8 pb-[max(2rem,var(--rwr-safe-bottom,0px))] space-y-6">
         {/* بطاقة الإهداء الوقفية الرئيسية — مستوى ارتفاع واحد بدون صناديق متداخلة أو تكرار بصري */}
         <section
           aria-labelledby="dedication-hero-heading"

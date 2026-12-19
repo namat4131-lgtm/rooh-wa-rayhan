@@ -38,10 +38,10 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
         background:
           'radial-gradient(circle at 50% 24%, #1B543E 0%, #103A2B 52%, #0A261C 100%)',
         color: '#F7F1E1',
-        paddingTop: 'calc(1.25rem + env(safe-area-inset-top, 0px))',
-        paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))',
-        paddingLeft: 'calc(1.25rem + env(safe-area-inset-left, 0px))',
-        paddingRight: 'calc(1.25rem + env(safe-area-inset-right, 0px))',
+        paddingTop: 'calc(1.25rem + var(--rwr-safe-top, 0px))',
+        paddingBottom: 'calc(1.25rem + var(--rwr-safe-bottom, 0px))',
+        paddingLeft: 'calc(1.25rem + var(--rwr-safe-left, 0px))',
+        paddingRight: 'calc(1.25rem + var(--rwr-safe-right, 0px))',
       }}
     >
       {/* إطار ذهبي رقيق داخلي موحّد مع الخلفية */}
@@ -49,10 +49,10 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
         aria-hidden="true"
         className="pointer-events-none fixed rounded-[24px] border"
         style={{
-          top: 'calc(0.75rem + env(safe-area-inset-top, 0px))',
-          bottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))',
-          left: 'calc(0.75rem + env(safe-area-inset-left, 0px))',
-          right: 'calc(0.75rem + env(safe-area-inset-right, 0px))',
+          top: 'calc(0.75rem + var(--rwr-safe-top, 0px))',
+          bottom: 'calc(0.75rem + var(--rwr-safe-bottom, 0px))',
+          left: 'calc(0.75rem + var(--rwr-safe-left, 0px))',
+          right: 'calc(0.75rem + var(--rwr-safe-right, 0px))',
           borderColor: 'rgba(209, 174, 98, 0.28)',
         }}
       />

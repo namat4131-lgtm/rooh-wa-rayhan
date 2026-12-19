@@ -102,13 +102,14 @@ export const DedicationModal: React.FC<DedicationModalProps> = ({
 
   return (
     <div 
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] bg-black/60 backdrop-blur-sm animate-fade-in"
+      data-safe-area-managed="true"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,var(--rwr-safe-top,0px))] pb-[max(0.75rem,var(--rwr-safe-bottom,0px))] pl-[max(0.75rem,var(--rwr-safe-left,0px))] pr-[max(0.75rem,var(--rwr-safe-right,0px))] bg-black/60 backdrop-blur-sm animate-fade-in"
       role="dialog"
       aria-modal="true"
       aria-labelledby="dedication-title"
     >
       <div 
-        className="w-full max-w-2xl max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-1.5rem)] flex flex-col rounded-2xl shadow-2xl overflow-hidden border border-[#C59B27]/55"
+        className="w-full max-w-2xl max-h-[calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-1.5rem)] flex flex-col rounded-2xl shadow-2xl overflow-hidden border border-[#C59B27]/55"
         style={{ backgroundColor: '#F5F0DF', color: '#25352C' }}
       >
         {/* ترويسة الصفحة */}
@@ -284,7 +285,7 @@ export const DedicationModal: React.FC<DedicationModalProps> = ({
 
         {/* تذييل الصفحة - لا تبرعات ولا روابط دفع */}
         <div 
-          className="px-6 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] border-t border-[#D8D1C0] text-center flex items-center justify-between shrink-0"
+          className="px-6 py-3.5 pb-[max(0.875rem,var(--rwr-safe-bottom,0px))] border-t border-[#D8D1C0] text-center flex items-center justify-between shrink-0"
           style={{ backgroundColor: '#123D2D', color: '#D1C7AC' }}
         >
           <span className="text-xs">

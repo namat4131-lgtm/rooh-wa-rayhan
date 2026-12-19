@@ -4144,6 +4144,64 @@ export const MushafView: React.FC<MushafViewProps> = ({
     ? pageAyahs.filter((a) => a.surah.number === selectedAyah.surah.number)
     : pageAyahs;
 
+  const handleOpenTafsirFromBar = useCallback(async () => {
+    if (selectedAyah) {
+      setIsLibraryOpen(true);
+      return;
+    }
+
+    let resolved: PageAyah | null = null;
+    if (activePageAyahs.length > 0) {
+      resolved = activePageAyahs[0];
+    } else if (isShamarliEdition) {
+      try {
+        const surahAyahs = await getLocalSurahAyahs(currentSurahNumber);
+        if (surahAyahs.length > 0) {
+          let matchOnPage: PageAyah | null = null;
+          for (const candidate of surahAyahs) {
+            const p = await getShamarliAyahPage(
+              candidate.surah.number,
+              candidate.numberInSurah
+            );
+            if (p === currentPage) {
+              matchOnPage = candidate;
+              break;
+            }
+            if (p !== null && p > currentPage) {
+              break;
+            }
+          }
+          resolved = matchOnPage || surahAyahs[0];
+        }
+      } catch {
+        resolved = null;
+      }
+    } else {
+      try {
+        const pageItems = await getLocalMushafPageAyahs(currentPage);
+        if (pageItems.length > 0) {
+          resolved = pageItems[0];
+        }
+      } catch {
+        resolved = null;
+      }
+    }
+
+    if (resolved) {
+      setSelectedAyah(resolved);
+      setIsLibraryOpen(true);
+    } else {
+      showToast('تعذّر تحديد آية لفتح التفسير حالياً.');
+    }
+  }, [
+    selectedAyah,
+    activePageAyahs,
+    isShamarliEdition,
+    currentPage,
+    currentSurahNumber,
+    showToast
+  ]);
+
   return (
     <div
       dir="rtl"
@@ -4160,7 +4218,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
     >
       {/* Floating Feedback Toast */}
       {toastMessage && (
-        <div className="fixed top-[calc(3.5rem+env(safe-area-inset-top,0px))] left-1/2 transform -translate-x-1/2 z-[80] bg-[#1f2421]/95 text-[#f7f6f2] px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2 text-[13.5px] font-bold pointer-events-none">
+        <div className="fixed top-[calc(3.5rem+var(--rwr-safe-top,0px))] left-1/2 transform -translate-x-1/2 z-[80] bg-[#1f2421]/95 text-[#f7f6f2] px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2 text-[13.5px] font-bold pointer-events-none">
           <Check className="w-4 h-4 text-[#22a05b]" />
           <span>{toastMessage}</span>
         </div>
@@ -4190,6 +4248,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
         pngOverlaySegments={pngOverlaySegments}
         selectedVerseKey={selectedVerseKey}
         isHighlightVisible={isHighlightVisible}
+        isAudioPlaying={isPlayingAyahAudio}
         pageAyahs={activePageAyahs}
         toArabicDigits={toArabicDigits}
         toWesternPageNumber={toWesternPageNumber}
@@ -4273,9 +4332,13 @@ export const MushafView: React.FC<MushafViewProps> = ({
           }
           setIsTarteelMode((prev) => !prev);
         }}
+        onOpenAudio={() => setIsAudioRecitersOpen(true)}
         onOpenJumpModal={() => {
           setJumpModalTab('page');
           setIsJumpModalOpen(true);
+        }}
+        onOpenTafsir={() => {
+          void handleOpenTafsirFromBar();
         }}
         onOpenThemesModal={() => setIsMushafThemeModalOpen(true)}
         onOpenBookmarksSheet={() => setIsBookmarksSheetOpen(true)}
@@ -4325,11 +4388,15 @@ export const MushafView: React.FC<MushafViewProps> = ({
             style={{
               transform: `translateY(${Math.max(-40, sheetDragOffsetY)}px)`
             }}
-            className={`pointer-events-auto w-full max-w-lg mx-auto rounded-t-[28px] border-t shadow-[0_-14px_44px_rgba(0,0,0,0.38)] flex flex-col pb-[max(env(safe-area-inset-bottom,0px),12px)] transition-all duration-200 ease-out ${
+            className={`pointer-events-auto w-full max-w-lg mx-auto rounded-t-[28px] border-t shadow-[0_-14px_44px_rgba(0,0,0,0.38)] flex flex-col pb-[max(var(--rwr-safe-bottom,0px),14px)] transition-all duration-200 ease-out ${
               isDark
                 ? 'bg-[#191815] border-amber-500/20 text-[#f2ede2]'
                 : 'bg-[#f3f2ed] border-[#d5c49e] text-[#1f2421]'
-            } ${sheetExpanded ? 'max-h-[88dvh]' : 'max-h-[62dvh]'}`}
+            } ${
+              sheetExpanded
+                ? 'max-h-[calc(100dvh-var(--rwr-safe-top,0px)-1rem)]'
+                : 'max-h-[min(64dvh,calc(100dvh-var(--rwr-safe-top,0px)-2rem))]'
+            }`}
           >
             {/* Top Drag Handle + Header Bar (الأحقاف: ١٧ on right | Star & Share on left) */}
             <div
@@ -5188,13 +5255,14 @@ export const MushafView: React.FC<MushafViewProps> = ({
          ===================================================================== */}
       {isLibraryOpen && selectedAyah && (
         <div
+          data-safe-area-managed="true"
           onClick={() => setIsLibraryOpen(false)}
-          className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
+          className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4 pt-[max(0.5rem,var(--rwr-safe-top,0px))] animate-fade-in"
         >
           <div
             dir="rtl"
             onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-2xl h-[88dvh] sm:h-[90dvh] max-h-[90dvh] rounded-t-[28px] sm:rounded-[28px] border shadow-2xl flex flex-col overflow-hidden ${
+            className={`w-full max-w-2xl h-[min(88dvh,calc(100dvh-var(--rwr-safe-top,0px)-0.5rem))] sm:h-[min(90dvh,calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-2rem))] max-h-[calc(100dvh-var(--rwr-safe-top,0px)-0.5rem)] rounded-t-[28px] sm:rounded-[28px] border shadow-2xl flex flex-col overflow-hidden ${
               isDark
                 ? 'bg-[#161512] text-[#f2ede2] border-amber-500/20'
                 : 'bg-[#fbf9f1] text-[#1f2421] border-[#e3d9c1]'
@@ -5312,6 +5380,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
             {/* 3. Selected Ayah in an Independent, Elegant Container at the Top in Original Uthmani Font */}
             <div className="px-4 sm:px-6 pt-3.5 pb-2 shrink-0">
               <div
+                data-no-safe-scroll-pad="true"
                 className={`px-4 py-3 sm:py-3.5 rounded-2xl border shadow-2xs max-h-[22dvh] overflow-y-auto ${
                   isDark
                     ? 'bg-[#201d18] border-amber-500/25'
@@ -5484,7 +5553,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
 
             {/* 6. Bottom Navigation Bar: Previous Ayah / Next Ayah / Close (لا يغطي نص التفسير) */}
             <div
-              className={`px-4 sm:px-6 py-3 border-t flex items-center justify-between gap-2 shrink-0 ${
+              className={`px-4 sm:px-6 pt-3 pb-[max(0.75rem,var(--rwr-safe-bottom,0px))] border-t flex items-center justify-between gap-2 shrink-0 ${
                 isDark ? 'bg-[#1d1b17] border-white/10' : 'bg-[#f4efe1] border-[#e3d9c1]'
               }`}
             >

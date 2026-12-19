@@ -81,14 +81,15 @@ export const LocationPermissionPrompt: React.FC<LocationPermissionPromptProps> =
       aria-modal="true"
       aria-labelledby="location-prompt-title"
       data-testid="location-permission-prompt"
+      data-safe-area-managed="true"
       onClick={() => {
         if (onClose) onClose();
       }}
-      className="fixed inset-0 z-[70] flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] bg-black/50 backdrop-blur-xs animate-fade-in"
+      className="fixed inset-0 z-[70] flex items-center justify-center p-4 pt-[max(1rem,var(--rwr-safe-top,0px))] pb-[max(1.5rem,var(--rwr-safe-bottom,0px))] pl-[max(1rem,var(--rwr-safe-left,0px))] pr-[max(1rem,var(--rwr-safe-right,0px))] bg-black/50 backdrop-blur-xs animate-fade-in"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-md rounded-[28px] border p-6 space-y-5 shadow-2xl max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-2rem)] overflow-y-auto"
+        className="relative w-full max-w-md rounded-[28px] border p-6 space-y-5 shadow-2xl max-h-[calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-2rem)] overflow-y-auto"
         style={{
           backgroundColor: '#FAF7F0',
           borderColor: '#D8D1C0',

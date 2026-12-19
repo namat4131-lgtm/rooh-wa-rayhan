@@ -87,7 +87,7 @@ export const FullScreenAdhanOverlay: React.FC<FullScreenAdhanOverlayProps> = ({
       aria-labelledby="fullscreen-adhan-title"
       data-testid="fullscreen-adhan-overlay"
       data-safe-area-managed="true"
-      className="fixed inset-0 z-[100] flex flex-col items-center justify-between pt-[max(2rem,env(safe-area-inset-top,0px))] pb-[max(2rem,env(safe-area-inset-bottom,0px))] pl-[max(1.5rem,env(safe-area-inset-left,0px))] pr-[max(1.5rem,env(safe-area-inset-right,0px))] overflow-y-auto animate-fade-in"
+      className="fixed inset-0 z-[100] flex flex-col items-center justify-between pt-[max(2rem,var(--rwr-safe-top,0px))] pb-[max(2rem,var(--rwr-safe-bottom,0px))] pl-[max(1.5rem,var(--rwr-safe-left,0px))] pr-[max(1.5rem,var(--rwr-safe-right,0px))] overflow-y-auto animate-fade-in"
       style={{
         background:
           'radial-gradient(circle at 50% 20%, var(--theme-primary-soft) 0%, var(--theme-bg) 58%, var(--theme-surface-muted) 100%)',

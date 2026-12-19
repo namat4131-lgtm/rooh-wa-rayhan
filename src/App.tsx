@@ -723,7 +723,7 @@ export default function App() {
       {/* الشريط العلوي: الشعار + زر الوضع الليلي/النهاري + زر السمات فقط */}
       {currentView !== 'mushaf' && (
         <header
-          className="sticky top-0 z-30 w-full backdrop-blur-md border-b pt-[max(0.625rem,env(safe-area-inset-top,0px))] pb-2.5 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))] transition-colors duration-200"
+          className="sticky top-0 z-30 w-full backdrop-blur-md border-b pt-[max(0.625rem,var(--rwr-safe-top,0px))] pb-2.5 pl-[max(1rem,var(--rwr-safe-left,0px))] pr-[max(1rem,var(--rwr-safe-right,0px))] sm:pl-[max(1.5rem,var(--rwr-safe-left,0px))] sm:pr-[max(1.5rem,var(--rwr-safe-right,0px))] transition-colors duration-200"
           style={{
             backgroundColor: 'var(--theme-header)',
             borderColor: 'var(--theme-border)',
@@ -881,7 +881,7 @@ export default function App() {
           />
         </div>
       ) : (
-        <main className="flex-1 w-full max-w-full flex flex-col pb-[env(safe-area-inset-bottom,0px)]">
+        <main className="flex-1 w-full max-w-full flex flex-col pb-[var(--rwr-safe-bottom,0px)]">
           {currentView === 'dashboard' && (
             <Dashboard
               currentPage={currentPage}

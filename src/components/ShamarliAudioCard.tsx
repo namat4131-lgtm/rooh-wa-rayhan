@@ -681,6 +681,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
             ) : allReadyGlyphs ? (
               <div
                 dir="rtl"
+                data-no-safe-scroll-pad="true"
                 className="w-full text-center leading-[1.78] break-words px-1 max-h-[260px] overflow-y-auto"
                 style={{
                   color: '#F7EEDB',
@@ -704,7 +705,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
                 )}
               </div>
             ) : allCropGlyphs ? (
-              <div className="w-full flex flex-col items-center justify-center gap-1.5 px-1 py-1 max-h-[260px] overflow-y-auto">
+              <div data-no-safe-scroll-pad="true" className="w-full flex flex-col items-center justify-center gap-1.5 px-1 py-1 max-h-[260px] overflow-y-auto">
                 {glyphResults.map((res, idx) =>
                   res.status === 'crop' ? (
                     <img
@@ -738,7 +739,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
                 </p>
               </div>
             ) : (
-              <div className="w-full flex flex-col items-center justify-center gap-1.5 px-1 max-h-[260px] overflow-y-auto">
+              <div data-no-safe-scroll-pad="true" className="w-full flex flex-col items-center justify-center gap-1.5 px-1 max-h-[260px] overflow-y-auto">
                 {glyphResults.map((res, idx) =>
                   res.status === 'ready' ? (
                     <div
@@ -781,6 +782,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
                 <>
                   <p
                     dir="ltr"
+                    data-no-safe-scroll-pad="true"
                     className={`leading-relaxed font-serif max-h-[110px] overflow-y-auto px-1 ${
                       selectedAyahCount > 2
                         ? 'text-[11px] sm:text-[11.5px]'
@@ -950,7 +952,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
       {showExportControls && (
         <div
           dir="rtl"
-          className="space-y-2.5 max-w-[400px] mx-auto pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]"
+          className="space-y-2.5 max-w-[400px] mx-auto pb-2"
         >
           {/* اختيار مدى الآيات «إلى الآية» */}
           <label className="flex items-center justify-between gap-3 rounded-xl border border-[#d6c9b2]/70 dark:border-white/10 bg-black/5 dark:bg-white/5 px-3 py-2">

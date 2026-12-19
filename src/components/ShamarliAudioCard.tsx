@@ -61,8 +61,8 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
   const [isExportingImage, setIsExportingImage] = useState<boolean>(false);
   const [isPreparingAudio, setIsPreparingAudio] = useState<boolean>(false);
   const [isExportingVideo, setIsExportingVideo] = useState<boolean>(false);
-  const [videoEndMode, setVideoEndMode] = useState<'single' | 'end'>(() => { try { return localStorage.getItem('rooh-video-end-mode') === 'single' ? 'single' : 'end'; } catch { return 'end'; } });
-  const chooseVideoEndMode = (mode: 'single' | 'end') => { setVideoEndMode(mode); try { localStorage.setItem('rooh-video-end-mode', mode); } catch { /* ignore */ } };
+  const [videoEndMode] = useState<'single'>('single');
+  
   const [audioNotice, setAudioNotice] = useState<string | null>(null);
 
   const [currentTime, setCurrentTime] = useState<number>(0);
@@ -709,7 +709,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
             <span>مشاركة المقطع الصوتي ({reciter.name})</span>
           </button>
 
-          <div dir="rtl" className="w-full flex items-center gap-2 text-xs font-bold"><span className="shrink-0">إلى الآية:</span><button type="button" onClick={(e) => { e.stopPropagation(); chooseVideoEndMode('single'); }} className={videoEndMode === 'single' ? 'flex-1 min-h-[40px] rounded-xl bg-[#1a7f4b] text-white' : 'flex-1 min-h-[40px] rounded-xl border border-[#C9A24B]/60'}>آية واحدة</button><button type="button" onClick={(e) => { e.stopPropagation(); chooseVideoEndMode('end'); }} className={videoEndMode === 'end' ? 'flex-1 min-h-[40px] rounded-xl bg-[#1a7f4b] text-white' : 'flex-1 min-h-[40px] rounded-xl border border-[#C9A24B]/60'}>حتى نهاية السورة</button></div>
+          
             <button type="button" disabled={isExportingVideo} style={{ backgroundColor: '#1a7f4b', color: '#ffffff' }} onClick={(e) => { e.stopPropagation(); void handleExportVideo(); }} className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[#2B1A12] hover:bg-[#3A2419] text-[#F7EEDB] border border-[#C9A24B]/70 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98] disabled:opacity-60 cursor-pointer">{isExportingVideo ? <Loader2 className="w-4 h-4 animate-spin text-[#DFBA63]" /> : <Download className="w-4 h-4 text-[#DFBA63]" />}<span>توليد الفيديو المسموع</span></button>
         <button type="button" onClick={async (e) => { e.stopPropagation(); const shareText = `${(ayah as any).text ?? ''}\n${translation ?? ''}\n${ayah.surah.name}: ${ayahNum}\nبواسطة روح وريحان`; try { if (navigator.share) { await navigator.share({ title: 'روح وريحان', text: shareText }); } else { await navigator.clipboard.writeText(shareText); setAudioNotice('تم نسخ نص الآية للمشاركة'); } } catch { /* cancelled */ } }} className="w-full min-h-[44px] rounded-xl border border-[#C9A24B]/60 font-bold text-sm">مشاركة نصية</button>
             {audioNotice && (

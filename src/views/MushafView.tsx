@@ -1850,7 +1850,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
   } | null>(null);
   const [highlightedWord, setHighlightedWord] = useState(-1);
   useEffect(() => {
-    const playingThis = isPlayingAyahAudio && selectedAyah && playingAyahNumber === selectedAyah.ayahNumber;
+    const playingThis = isPlayingAyahAudio && selectedAyah && playingAyahNumber === ((selectedAyah as any).number ?? selectedAyah.ayahNumber);
     if (!playingThis || !selectedAyah) { setHighlightedWord(-1); return; }
     const words = (selectedAyah.text || '').trim().split(/\s+/).filter(Boolean);
     if (!words.length) return;
@@ -4422,7 +4422,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
             {/* Scrollable Sheet Content (Ordered strictly as in the attached video, enlarged +1 step) */}
             <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3">
             <div dir="rtl" className="rounded-2xl border border-[#C9A24B]/50 bg-[#0B2A20] p-4 text-center shadow-inner">
-              <p className="text-[clamp(1.15rem,5vw,1.6rem)] leading-[2.2] font-bold text-[#FFF7E0]">
+              <p style={{ fontFamily: "'UthmanicHafs','Amiri Quran',serif" }} className="text-[clamp(1.15rem,5vw,1.6rem)] leading-[2.2] font-bold text-[#FFF7E0]">
                 {(selectedAyah.text || '').trim().split(/\s+/).filter(Boolean).map((word, i) => (
                   <span key={i} className={i === highlightedWord ? 'rounded-md bg-[#C9A24B] px-1 text-[#10231A] transition-colors' : 'px-0.5 transition-colors'}>{word}{' '}</span>
                 ))}

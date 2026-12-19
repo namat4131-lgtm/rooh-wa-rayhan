@@ -1,0 +1,3963 @@
+{
+ "schema": 1,
+ "encoding": "Elgharib per-page word glyphs: codepoint = 0xFC41 + token index in Madinah page reading order; token = word or ayah-end ornament (waqf marks inside preceding word glyph; surah title and standalone basmalah excluded, Fatiha basmalah is ayah 1 and included)",
+ "coverage": {
+  "pages": [
+   1,
+   76
+  ],
+  "surahsComplete": [
+   1,
+   2,
+   3
+  ],
+  "ayahs": 493,
+  "outside": "from An-Nisa 4:1 onward: Uthmani fallback with explicit notice"
+ },
+ "ayahs": {
+  "1:1": [
+   {
+    "page": 1,
+    "font": "Elgharib-A001.ttf",
+    "start": 64577,
+    "count": 5
+   }
+  ],
+  "1:2": [
+   {
+    "page": 1,
+    "font": "Elgharib-A001.ttf",
+    "start": 64582,
+    "count": 5
+   }
+  ],
+  "1:3": [
+   {
+    "page": 1,
+    "font": "Elgharib-A001.ttf",
+    "start": 64587,
+    "count": 3
+   }
+  ],
+  "1:4": [
+   {
+    "page": 1,
+    "font": "Elgharib-A001.ttf",
+    "start": 64590,
+    "count": 4
+   }
+  ],
+  "1:5": [
+   {
+    "page": 1,
+    "font": "Elgharib-A001.ttf",
+    "start": 64594,
+    "count": 5
+   }
+  ],
+  "1:6": [
+   {
+    "page": 1,
+    "font": "Elgharib-A001.ttf",
+    "start": 64599,
+    "count": 4
+   }
+  ],
+  "1:7": [
+   {
+    "page": 1,
+    "font": "Elgharib-A001.ttf",
+    "start": 64603,
+    "count": 10
+   }
+  ],
+  "2:1": [
+   {
+    "page": 2,
+    "font": "Elgharib-A002.ttf",
+    "start": 64577,
+    "count": 2
+   }
+  ],
+  "2:2": [
+   {
+    "page": 2,
+    "font": "Elgharib-A002.ttf",
+    "start": 64579,
+    "count": 8
+   }
+  ],
+  "2:3": [
+   {
+    "page": 2,
+    "font": "Elgharib-A002.ttf",
+    "start": 64587,
+    "count": 9
+   }
+  ],
+  "2:4": [
+   {
+    "page": 2,
+    "font": "Elgharib-A002.ttf",
+    "start": 64596,
+    "count": 13
+   }
+  ],
+  "2:5": [
+   {
+    "page": 2,
+    "font": "Elgharib-A002.ttf",
+    "start": 64609,
+    "count": 9
+   }
+  ],
+  "2:6": [
+   {
+    "page": 3,
+    "font": "Elgharib-A003.ttf",
+    "start": 64577,
+    "count": 12
+   }
+  ],
+  "2:7": [
+   {
+    "page": 3,
+    "font": "Elgharib-A003.ttf",
+    "start": 64589,
+    "count": 13
+   }
+  ],
+  "2:8": [
+   {
+    "page": 3,
+    "font": "Elgharib-A003.ttf",
+    "start": 64602,
+    "count": 12
+   }
+  ],
+  "2:9": [
+   {
+    "page": 3,
+    "font": "Elgharib-A003.ttf",
+    "start": 64614,
+    "count": 11
+   }
+  ],
+  "2:10": [
+   {
+    "page": 3,
+    "font": "Elgharib-A003.ttf",
+    "start": 64625,
+    "count": 13
+   }
+  ],
+  "2:11": [
+   {
+    "page": 3,
+    "font": "Elgharib-A003.ttf",
+    "start": 64638,
+    "count": 12
+   }
+  ],
+  "2:12": [
+   {
+    "page": 3,
+    "font": "Elgharib-A003.ttf",
+    "start": 64650,
+    "count": 8
+   }
+  ],
+  "2:13": [
+   {
+    "page": 3,
+    "font": "Elgharib-A003.ttf",
+    "start": 64658,
+    "count": 20
+   }
+  ],
+  "2:14": [
+   {
+    "page": 3,
+    "font": "Elgharib-A003.ttf",
+    "start": 64678,
+    "count": 17
+   }
+  ],
+  "2:15": [
+   {
+    "page": 3,
+    "font": "Elgharib-A003.ttf",
+    "start": 64695,
+    "count": 8
+   }
+  ],
+  "2:16": [
+   {
+    "page": 3,
+    "font": "Elgharib-A003.ttf",
+    "start": 64703,
+    "count": 12
+   }
+  ],
+  "2:17": [
+   {
+    "page": 4,
+    "font": "Elgharib-A004.ttf",
+    "start": 64577,
+    "count": 18
+   }
+  ],
+  "2:18": [
+   {
+    "page": 4,
+    "font": "Elgharib-A004.ttf",
+    "start": 64595,
+    "count": 7
+   }
+  ],
+  "2:19": [
+   {
+    "page": 4,
+    "font": "Elgharib-A004.ttf",
+    "start": 64602,
+    "count": 20
+   }
+  ],
+  "2:20": [
+   {
+    "page": 4,
+    "font": "Elgharib-A004.ttf",
+    "start": 64622,
+    "count": 26
+   }
+  ],
+  "2:21": [
+   {
+    "page": 4,
+    "font": "Elgharib-A004.ttf",
+    "start": 64648,
+    "count": 12
+   }
+  ],
+  "2:22": [
+   {
+    "page": 4,
+    "font": "Elgharib-A004.ttf",
+    "start": 64660,
+    "count": 24
+   }
+  ],
+  "2:23": [
+   {
+    "page": 4,
+    "font": "Elgharib-A004.ttf",
+    "start": 64684,
+    "count": 21
+   }
+  ],
+  "2:24": [
+   {
+    "page": 4,
+    "font": "Elgharib-A004.ttf",
+    "start": 64705,
+    "count": 14
+   }
+  ],
+  "2:25": [
+   {
+    "page": 5,
+    "font": "Elgharib-A005.ttf",
+    "start": 64577,
+    "count": 35
+   }
+  ],
+  "2:26": [
+   {
+    "page": 5,
+    "font": "Elgharib-A005.ttf",
+    "start": 64612,
+    "count": 41
+   }
+  ],
+  "2:27": [
+   {
+    "page": 5,
+    "font": "Elgharib-A005.ttf",
+    "start": 64653,
+    "count": 21
+   }
+  ],
+  "2:28": [
+   {
+    "page": 5,
+    "font": "Elgharib-A005.ttf",
+    "start": 64674,
+    "count": 14
+   }
+  ],
+  "2:29": [
+   {
+    "page": 5,
+    "font": "Elgharib-A005.ttf",
+    "start": 64688,
+    "count": 20
+   }
+  ],
+  "2:30": [
+   {
+    "page": 6,
+    "font": "Elgharib-A006.ttf",
+    "start": 64577,
+    "count": 29
+   }
+  ],
+  "2:31": [
+   {
+    "page": 6,
+    "font": "Elgharib-A006.ttf",
+    "start": 64606,
+    "count": 16
+   }
+  ],
+  "2:32": [
+   {
+    "page": 6,
+    "font": "Elgharib-A006.ttf",
+    "start": 64622,
+    "count": 13
+   }
+  ],
+  "2:33": [
+   {
+    "page": 6,
+    "font": "Elgharib-A006.ttf",
+    "start": 64635,
+    "count": 23
+   }
+  ],
+  "2:34": [
+   {
+    "page": 6,
+    "font": "Elgharib-A006.ttf",
+    "start": 64658,
+    "count": 14
+   }
+  ],
+  "2:35": [
+   {
+    "page": 6,
+    "font": "Elgharib-A006.ttf",
+    "start": 64672,
+    "count": 19
+   }
+  ],
+  "2:36": [
+   {
+    "page": 6,
+    "font": "Elgharib-A006.ttf",
+    "start": 64691,
+    "count": 20
+   }
+  ],
+  "2:37": [
+   {
+    "page": 6,
+    "font": "Elgharib-A006.ttf",
+    "start": 64711,
+    "count": 12
+   }
+  ],
+  "2:38": [
+   {
+    "page": 7,
+    "font": "Elgharib-A007.ttf",
+    "start": 64577,
+    "count": 18
+   }
+  ],
+  "2:39": [
+   {
+    "page": 7,
+    "font": "Elgharib-A007.ttf",
+    "start": 64595,
+    "count": 11
+   }
+  ],
+  "2:40": [
+   {
+    "page": 7,
+    "font": "Elgharib-A007.ttf",
+    "start": 64606,
+    "count": 14
+   }
+  ],
+  "2:41": [
+   {
+    "page": 7,
+    "font": "Elgharib-A007.ttf",
+    "start": 64620,
+    "count": 19
+   }
+  ],
+  "2:42": [
+   {
+    "page": 7,
+    "font": "Elgharib-A007.ttf",
+    "start": 64639,
+    "count": 9
+   }
+  ],
+  "2:43": [
+   {
+    "page": 7,
+    "font": "Elgharib-A007.ttf",
+    "start": 64648,
+    "count": 8
+   }
+  ],
+  "2:44": [
+   {
+    "page": 7,
+    "font": "Elgharib-A007.ttf",
+    "start": 64656,
+    "count": 12
+   }
+  ],
+  "2:45": [
+   {
+    "page": 7,
+    "font": "Elgharib-A007.ttf",
+    "start": 64668,
+    "count": 9
+   }
+  ],
+  "2:46": [
+   {
+    "page": 7,
+    "font": "Elgharib-A007.ttf",
+    "start": 64677,
+    "count": 9
+   }
+  ],
+  "2:47": [
+   {
+    "page": 7,
+    "font": "Elgharib-A007.ttf",
+    "start": 64686,
+    "count": 12
+   }
+  ],
+  "2:48": [
+   {
+    "page": 7,
+    "font": "Elgharib-A007.ttf",
+    "start": 64698,
+    "count": 20
+   }
+  ],
+  "2:49": [
+   {
+    "page": 8,
+    "font": "Elgharib-A008.ttf",
+    "start": 64577,
+    "count": 19
+   }
+  ],
+  "2:50": [
+   {
+    "page": 8,
+    "font": "Elgharib-A008.ttf",
+    "start": 64596,
+    "count": 11
+   }
+  ],
+  "2:51": [
+   {
+    "page": 8,
+    "font": "Elgharib-A008.ttf",
+    "start": 64607,
+    "count": 13
+   }
+  ],
+  "2:52": [
+   {
+    "page": 8,
+    "font": "Elgharib-A008.ttf",
+    "start": 64620,
+    "count": 9
+   }
+  ],
+  "2:53": [
+   {
+    "page": 8,
+    "font": "Elgharib-A008.ttf",
+    "start": 64629,
+    "count": 8
+   }
+  ],
+  "2:54": [
+   {
+    "page": 8,
+    "font": "Elgharib-A008.ttf",
+    "start": 64637,
+    "count": 27
+   }
+  ],
+  "2:55": [
+   {
+    "page": 8,
+    "font": "Elgharib-A008.ttf",
+    "start": 64664,
+    "count": 15
+   }
+  ],
+  "2:56": [
+   {
+    "page": 8,
+    "font": "Elgharib-A008.ttf",
+    "start": 64679,
+    "count": 8
+   }
+  ],
+  "2:57": [
+   {
+    "page": 8,
+    "font": "Elgharib-A008.ttf",
+    "start": 64687,
+    "count": 19
+   }
+  ],
+  "2:58": [
+   {
+    "page": 9,
+    "font": "Elgharib-A009.ttf",
+    "start": 64577,
+    "count": 21
+   }
+  ],
+  "2:59": [
+   {
+    "page": 9,
+    "font": "Elgharib-A009.ttf",
+    "start": 64598,
+    "count": 19
+   }
+  ],
+  "2:60": [
+   {
+    "page": 9,
+    "font": "Elgharib-A009.ttf",
+    "start": 64617,
+    "count": 30
+   }
+  ],
+  "2:61": [
+   {
+    "page": 9,
+    "font": "Elgharib-A009.ttf",
+    "start": 64647,
+    "count": 60
+   }
+  ],
+  "2:62": [
+   {
+    "page": 10,
+    "font": "Elgharib-A010.ttf",
+    "start": 64577,
+    "count": 25
+   }
+  ],
+  "2:63": [
+   {
+    "page": 10,
+    "font": "Elgharib-A010.ttf",
+    "start": 64602,
+    "count": 16
+   }
+  ],
+  "2:64": [
+   {
+    "page": 10,
+    "font": "Elgharib-A010.ttf",
+    "start": 64618,
+    "count": 14
+   }
+  ],
+  "2:65": [
+   {
+    "page": 10,
+    "font": "Elgharib-A010.ttf",
+    "start": 64632,
+    "count": 13
+   }
+  ],
+  "2:66": [
+   {
+    "page": 10,
+    "font": "Elgharib-A010.ttf",
+    "start": 64645,
+    "count": 10
+   }
+  ],
+  "2:67": [
+   {
+    "page": 10,
+    "font": "Elgharib-A010.ttf",
+    "start": 64655,
+    "count": 21
+   }
+  ],
+  "2:68": [
+   {
+    "page": 10,
+    "font": "Elgharib-A010.ttf",
+    "start": 64676,
+    "count": 24
+   }
+  ],
+  "2:69": [
+   {
+    "page": 10,
+    "font": "Elgharib-A010.ttf",
+    "start": 64700,
+    "count": 19
+   }
+  ],
+  "2:70": [
+   {
+    "page": 11,
+    "font": "Elgharib-A011.ttf",
+    "start": 64577,
+    "count": 18
+   }
+  ],
+  "2:71": [
+   {
+    "page": 11,
+    "font": "Elgharib-A011.ttf",
+    "start": 64595,
+    "count": 25
+   }
+  ],
+  "2:72": [
+   {
+    "page": 11,
+    "font": "Elgharib-A011.ttf",
+    "start": 64620,
+    "count": 11
+   }
+  ],
+  "2:73": [
+   {
+    "page": 11,
+    "font": "Elgharib-A011.ttf",
+    "start": 64631,
+    "count": 12
+   }
+  ],
+  "2:74": [
+   {
+    "page": 11,
+    "font": "Elgharib-A011.ttf",
+    "start": 64643,
+    "count": 38
+   }
+  ],
+  "2:75": [
+   {
+    "page": 11,
+    "font": "Elgharib-A011.ttf",
+    "start": 64681,
+    "count": 21
+   }
+  ],
+  "2:76": [
+   {
+    "page": 11,
+    "font": "Elgharib-A011.ttf",
+    "start": 64702,
+    "count": 24
+   }
+  ],
+  "2:77": [
+   {
+    "page": 12,
+    "font": "Elgharib-A012.ttf",
+    "start": 64577,
+    "count": 10
+   }
+  ],
+  "2:78": [
+   {
+    "page": 12,
+    "font": "Elgharib-A012.ttf",
+    "start": 64587,
+    "count": 12
+   }
+  ],
+  "2:79": [
+   {
+    "page": 12,
+    "font": "Elgharib-A012.ttf",
+    "start": 64599,
+    "count": 25
+   }
+  ],
+  "2:80": [
+   {
+    "page": 12,
+    "font": "Elgharib-A012.ttf",
+    "start": 64624,
+    "count": 24
+   }
+  ],
+  "2:81": [
+   {
+    "page": 12,
+    "font": "Elgharib-A012.ttf",
+    "start": 64648,
+    "count": 14
+   }
+  ],
+  "2:82": [
+   {
+    "page": 12,
+    "font": "Elgharib-A012.ttf",
+    "start": 64662,
+    "count": 11
+   }
+  ],
+  "2:83": [
+   {
+    "page": 12,
+    "font": "Elgharib-A012.ttf",
+    "start": 64673,
+    "count": 30
+   }
+  ],
+  "2:84": [
+   {
+    "page": 13,
+    "font": "Elgharib-A013.ttf",
+    "start": 64577,
+    "count": 16
+   }
+  ],
+  "2:85": [
+   {
+    "page": 13,
+    "font": "Elgharib-A013.ttf",
+    "start": 64593,
+    "count": 50
+   }
+  ],
+  "2:86": [
+   {
+    "page": 13,
+    "font": "Elgharib-A013.ttf",
+    "start": 64643,
+    "count": 14
+   }
+  ],
+  "2:87": [
+   {
+    "page": 13,
+    "font": "Elgharib-A013.ttf",
+    "start": 64657,
+    "count": 29
+   }
+  ],
+  "2:88": [
+   {
+    "page": 13,
+    "font": "Elgharib-A013.ttf",
+    "start": 64686,
+    "count": 11
+   }
+  ],
+  "2:89": [
+   {
+    "page": 14,
+    "font": "Elgharib-A014.ttf",
+    "start": 64577,
+    "count": 27
+   }
+  ],
+  "2:90": [
+   {
+    "page": 14,
+    "font": "Elgharib-A014.ttf",
+    "start": 64604,
+    "count": 28
+   }
+  ],
+  "2:91": [
+   {
+    "page": 14,
+    "font": "Elgharib-A014.ttf",
+    "start": 64632,
+    "count": 31
+   }
+  ],
+  "2:92": [
+   {
+    "page": 14,
+    "font": "Elgharib-A014.ttf",
+    "start": 64663,
+    "count": 13
+   }
+  ],
+  "2:93": [
+   {
+    "page": 14,
+    "font": "Elgharib-A014.ttf",
+    "start": 64676,
+    "count": 28
+   }
+  ],
+  "2:94": [
+   {
+    "page": 15,
+    "font": "Elgharib-A015.ttf",
+    "start": 64577,
+    "count": 18
+   }
+  ],
+  "2:95": [
+   {
+    "page": 15,
+    "font": "Elgharib-A015.ttf",
+    "start": 64595,
+    "count": 10
+   }
+  ],
+  "2:96": [
+   {
+    "page": 15,
+    "font": "Elgharib-A015.ttf",
+    "start": 64605,
+    "count": 26
+   }
+  ],
+  "2:97": [
+   {
+    "page": 15,
+    "font": "Elgharib-A015.ttf",
+    "start": 64631,
+    "count": 19
+   }
+  ],
+  "2:98": [
+   {
+    "page": 15,
+    "font": "Elgharib-A015.ttf",
+    "start": 64650,
+    "count": 13
+   }
+  ],
+  "2:99": [
+   {
+    "page": 15,
+    "font": "Elgharib-A015.ttf",
+    "start": 64663,
+    "count": 11
+   }
+  ],
+  "2:100": [
+   {
+    "page": 15,
+    "font": "Elgharib-A015.ttf",
+    "start": 64674,
+    "count": 11
+   }
+  ],
+  "2:101": [
+   {
+    "page": 15,
+    "font": "Elgharib-A015.ttf",
+    "start": 64685,
+    "count": 23
+   }
+  ],
+  "2:102": [
+   {
+    "page": 16,
+    "font": "Elgharib-A016.ttf",
+    "start": 64577,
+    "count": 75
+   }
+  ],
+  "2:103": [
+   {
+    "page": 16,
+    "font": "Elgharib-A016.ttf",
+    "start": 64652,
+    "count": 13
+   }
+  ],
+  "2:104": [
+   {
+    "page": 16,
+    "font": "Elgharib-A016.ttf",
+    "start": 64665,
+    "count": 13
+   }
+  ],
+  "2:105": [
+   {
+    "page": 16,
+    "font": "Elgharib-A016.ttf",
+    "start": 64678,
+    "count": 26
+   }
+  ],
+  "2:106": [
+   {
+    "page": 17,
+    "font": "Elgharib-A017.ttf",
+    "start": 64577,
+    "count": 21
+   }
+  ],
+  "2:107": [
+   {
+    "page": 17,
+    "font": "Elgharib-A017.ttf",
+    "start": 64598,
+    "count": 18
+   }
+  ],
+  "2:108": [
+   {
+    "page": 17,
+    "font": "Elgharib-A017.ttf",
+    "start": 64616,
+    "count": 19
+   }
+  ],
+  "2:109": [
+   {
+    "page": 17,
+    "font": "Elgharib-A017.ttf",
+    "start": 64635,
+    "count": 34
+   }
+  ],
+  "2:110": [
+   {
+    "page": 17,
+    "font": "Elgharib-A017.ttf",
+    "start": 64669,
+    "count": 18
+   }
+  ],
+  "2:111": [
+   {
+    "page": 17,
+    "font": "Elgharib-A017.ttf",
+    "start": 64687,
+    "count": 19
+   }
+  ],
+  "2:112": [
+   {
+    "page": 17,
+    "font": "Elgharib-A017.ttf",
+    "start": 64706,
+    "count": 18
+   }
+  ],
+  "2:113": [
+   {
+    "page": 18,
+    "font": "Elgharib-A018.ttf",
+    "start": 64577,
+    "count": 32
+   }
+  ],
+  "2:114": [
+   {
+    "page": 18,
+    "font": "Elgharib-A018.ttf",
+    "start": 64609,
+    "count": 31
+   }
+  ],
+  "2:115": [
+   {
+    "page": 18,
+    "font": "Elgharib-A018.ttf",
+    "start": 64640,
+    "count": 13
+   }
+  ],
+  "2:116": [
+   {
+    "page": 18,
+    "font": "Elgharib-A018.ttf",
+    "start": 64653,
+    "count": 15
+   }
+  ],
+  "2:117": [
+   {
+    "page": 18,
+    "font": "Elgharib-A018.ttf",
+    "start": 64668,
+    "count": 12
+   }
+  ],
+  "2:118": [
+   {
+    "page": 18,
+    "font": "Elgharib-A018.ttf",
+    "start": 64680,
+    "count": 25
+   }
+  ],
+  "2:119": [
+   {
+    "page": 18,
+    "font": "Elgharib-A018.ttf",
+    "start": 64705,
+    "count": 11
+   }
+  ],
+  "2:120": [
+   {
+    "page": 19,
+    "font": "Elgharib-A019.ttf",
+    "start": 64577,
+    "count": 32
+   }
+  ],
+  "2:121": [
+   {
+    "page": 19,
+    "font": "Elgharib-A019.ttf",
+    "start": 64609,
+    "count": 16
+   }
+  ],
+  "2:122": [
+   {
+    "page": 19,
+    "font": "Elgharib-A019.ttf",
+    "start": 64625,
+    "count": 12
+   }
+  ],
+  "2:123": [
+   {
+    "page": 19,
+    "font": "Elgharib-A019.ttf",
+    "start": 64637,
+    "count": 19
+   }
+  ],
+  "2:124": [
+   {
+    "page": 19,
+    "font": "Elgharib-A019.ttf",
+    "start": 64656,
+    "count": 21
+   }
+  ],
+  "2:125": [
+   {
+    "page": 19,
+    "font": "Elgharib-A019.ttf",
+    "start": 64677,
+    "count": 23
+   }
+  ],
+  "2:126": [
+   {
+    "page": 19,
+    "font": "Elgharib-A019.ttf",
+    "start": 64700,
+    "count": 31
+   }
+  ],
+  "2:127": [
+   {
+    "page": 20,
+    "font": "Elgharib-A020.ttf",
+    "start": 64577,
+    "count": 15
+   }
+  ],
+  "2:128": [
+   {
+    "page": 20,
+    "font": "Elgharib-A020.ttf",
+    "start": 64592,
+    "count": 18
+   }
+  ],
+  "2:129": [
+   {
+    "page": 20,
+    "font": "Elgharib-A020.ttf",
+    "start": 64610,
+    "count": 17
+   }
+  ],
+  "2:130": [
+   {
+    "page": 20,
+    "font": "Elgharib-A020.ttf",
+    "start": 64627,
+    "count": 19
+   }
+  ],
+  "2:131": [
+   {
+    "page": 20,
+    "font": "Elgharib-A020.ttf",
+    "start": 64646,
+    "count": 10
+   }
+  ],
+  "2:132": [
+   {
+    "page": 20,
+    "font": "Elgharib-A020.ttf",
+    "start": 64656,
+    "count": 17
+   }
+  ],
+  "2:133": [
+   {
+    "page": 20,
+    "font": "Elgharib-A020.ttf",
+    "start": 64673,
+    "count": 28
+   }
+  ],
+  "2:134": [
+   {
+    "page": 20,
+    "font": "Elgharib-A020.ttf",
+    "start": 64701,
+    "count": 16
+   }
+  ],
+  "2:135": [
+   {
+    "page": 21,
+    "font": "Elgharib-A021.ttf",
+    "start": 64577,
+    "count": 16
+   }
+  ],
+  "2:136": [
+   {
+    "page": 21,
+    "font": "Elgharib-A021.ttf",
+    "start": 64593,
+    "count": 32
+   }
+  ],
+  "2:137": [
+   {
+    "page": 21,
+    "font": "Elgharib-A021.ttf",
+    "start": 64625,
+    "count": 20
+   }
+  ],
+  "2:138": [
+   {
+    "page": 21,
+    "font": "Elgharib-A021.ttf",
+    "start": 64645,
+    "count": 11
+   }
+  ],
+  "2:139": [
+   {
+    "page": 21,
+    "font": "Elgharib-A021.ttf",
+    "start": 64656,
+    "count": 15
+   }
+  ],
+  "2:140": [
+   {
+    "page": 21,
+    "font": "Elgharib-A021.ttf",
+    "start": 64671,
+    "count": 31
+   }
+  ],
+  "2:141": [
+   {
+    "page": 21,
+    "font": "Elgharib-A021.ttf",
+    "start": 64702,
+    "count": 16
+   }
+  ],
+  "2:142": [
+   {
+    "page": 22,
+    "font": "Elgharib-A022.ttf",
+    "start": 64577,
+    "count": 23
+   }
+  ],
+  "2:143": [
+   {
+    "page": 22,
+    "font": "Elgharib-A022.ttf",
+    "start": 64600,
+    "count": 46
+   }
+  ],
+  "2:144": [
+   {
+    "page": 22,
+    "font": "Elgharib-A022.ttf",
+    "start": 64646,
+    "count": 35
+   }
+  ],
+  "2:145": [
+   {
+    "page": 22,
+    "font": "Elgharib-A022.ttf",
+    "start": 64681,
+    "count": 33
+   }
+  ],
+  "2:146": [
+   {
+    "page": 23,
+    "font": "Elgharib-A023.ttf",
+    "start": 64577,
+    "count": 15
+   }
+  ],
+  "2:147": [
+   {
+    "page": 23,
+    "font": "Elgharib-A023.ttf",
+    "start": 64592,
+    "count": 8
+   }
+  ],
+  "2:148": [
+   {
+    "page": 23,
+    "font": "Elgharib-A023.ttf",
+    "start": 64600,
+    "count": 20
+   }
+  ],
+  "2:149": [
+   {
+    "page": 23,
+    "font": "Elgharib-A023.ttf",
+    "start": 64620,
+    "count": 18
+   }
+  ],
+  "2:150": [
+   {
+    "page": 23,
+    "font": "Elgharib-A023.ttf",
+    "start": 64638,
+    "count": 32
+   }
+  ],
+  "2:151": [
+   {
+    "page": 23,
+    "font": "Elgharib-A023.ttf",
+    "start": 64670,
+    "count": 18
+   }
+  ],
+  "2:152": [
+   {
+    "page": 23,
+    "font": "Elgharib-A023.ttf",
+    "start": 64688,
+    "count": 7
+   }
+  ],
+  "2:153": [
+   {
+    "page": 23,
+    "font": "Elgharib-A023.ttf",
+    "start": 64695,
+    "count": 11
+   }
+  ],
+  "2:154": [
+   {
+    "page": 24,
+    "font": "Elgharib-A024.ttf",
+    "start": 64577,
+    "count": 14
+   }
+  ],
+  "2:155": [
+   {
+    "page": 24,
+    "font": "Elgharib-A024.ttf",
+    "start": 64591,
+    "count": 13
+   }
+  ],
+  "2:156": [
+   {
+    "page": 24,
+    "font": "Elgharib-A024.ttf",
+    "start": 64604,
+    "count": 11
+   }
+  ],
+  "2:157": [
+   {
+    "page": 24,
+    "font": "Elgharib-A024.ttf",
+    "start": 64615,
+    "count": 10
+   }
+  ],
+  "2:158": [
+   {
+    "page": 24,
+    "font": "Elgharib-A024.ttf",
+    "start": 64625,
+    "count": 26
+   }
+  ],
+  "2:159": [
+   {
+    "page": 24,
+    "font": "Elgharib-A024.ttf",
+    "start": 64651,
+    "count": 21
+   }
+  ],
+  "2:160": [
+   {
+    "page": 24,
+    "font": "Elgharib-A024.ttf",
+    "start": 64672,
+    "count": 12
+   }
+  ],
+  "2:161": [
+   {
+    "page": 24,
+    "font": "Elgharib-A024.ttf",
+    "start": 64684,
+    "count": 14
+   }
+  ],
+  "2:162": [
+   {
+    "page": 24,
+    "font": "Elgharib-A024.ttf",
+    "start": 64698,
+    "count": 10
+   }
+  ],
+  "2:163": [
+   {
+    "page": 24,
+    "font": "Elgharib-A024.ttf",
+    "start": 64708,
+    "count": 10
+   }
+  ],
+  "2:164": [
+   {
+    "page": 25,
+    "font": "Elgharib-A025.ttf",
+    "start": 64577,
+    "count": 44
+   }
+  ],
+  "2:165": [
+   {
+    "page": 25,
+    "font": "Elgharib-A025.ttf",
+    "start": 64621,
+    "count": 32
+   }
+  ],
+  "2:166": [
+   {
+    "page": 25,
+    "font": "Elgharib-A025.ttf",
+    "start": 64653,
+    "count": 13
+   }
+  ],
+  "2:167": [
+   {
+    "page": 25,
+    "font": "Elgharib-A025.ttf",
+    "start": 64666,
+    "count": 24
+   }
+  ],
+  "2:168": [
+   {
+    "page": 25,
+    "font": "Elgharib-A025.ttf",
+    "start": 64690,
+    "count": 17
+   }
+  ],
+  "2:169": [
+   {
+    "page": 25,
+    "font": "Elgharib-A025.ttf",
+    "start": 64707,
+    "count": 12
+   }
+  ],
+  "2:170": [
+   {
+    "page": 26,
+    "font": "Elgharib-A026.ttf",
+    "start": 64577,
+    "count": 23
+   }
+  ],
+  "2:171": [
+   {
+    "page": 26,
+    "font": "Elgharib-A026.ttf",
+    "start": 64600,
+    "count": 19
+   }
+  ],
+  "2:172": [
+   {
+    "page": 26,
+    "font": "Elgharib-A026.ttf",
+    "start": 64619,
+    "count": 15
+   }
+  ],
+  "2:173": [
+   {
+    "page": 26,
+    "font": "Elgharib-A026.ttf",
+    "start": 64634,
+    "count": 26
+   }
+  ],
+  "2:174": [
+   {
+    "page": 26,
+    "font": "Elgharib-A026.ttf",
+    "start": 64660,
+    "count": 30
+   }
+  ],
+  "2:175": [
+   {
+    "page": 26,
+    "font": "Elgharib-A026.ttf",
+    "start": 64690,
+    "count": 12
+   }
+  ],
+  "2:176": [
+   {
+    "page": 26,
+    "font": "Elgharib-A026.ttf",
+    "start": 64702,
+    "count": 15
+   }
+  ],
+  "2:177": [
+   {
+    "page": 27,
+    "font": "Elgharib-A027.ttf",
+    "start": 64577,
+    "count": 53
+   }
+  ],
+  "2:178": [
+   {
+    "page": 27,
+    "font": "Elgharib-A027.ttf",
+    "start": 64630,
+    "count": 38
+   }
+  ],
+  "2:179": [
+   {
+    "page": 27,
+    "font": "Elgharib-A027.ttf",
+    "start": 64668,
+    "count": 9
+   }
+  ],
+  "2:180": [
+   {
+    "page": 27,
+    "font": "Elgharib-A027.ttf",
+    "start": 64677,
+    "count": 17
+   }
+  ],
+  "2:181": [
+   {
+    "page": 27,
+    "font": "Elgharib-A027.ttf",
+    "start": 64694,
+    "count": 15
+   }
+  ],
+  "2:182": [
+   {
+    "page": 28,
+    "font": "Elgharib-A028.ttf",
+    "start": 64577,
+    "count": 17
+   }
+  ],
+  "2:183": [
+   {
+    "page": 28,
+    "font": "Elgharib-A028.ttf",
+    "start": 64594,
+    "count": 15
+   }
+  ],
+  "2:184": [
+   {
+    "page": 28,
+    "font": "Elgharib-A028.ttf",
+    "start": 64609,
+    "count": 33
+   }
+  ],
+  "2:185": [
+   {
+    "page": 28,
+    "font": "Elgharib-A028.ttf",
+    "start": 64642,
+    "count": 45
+   }
+  ],
+  "2:186": [
+   {
+    "page": 28,
+    "font": "Elgharib-A028.ttf",
+    "start": 64687,
+    "count": 18
+   }
+  ],
+  "2:187": [
+   {
+    "page": 29,
+    "font": "Elgharib-A029.ttf",
+    "start": 64577,
+    "count": 66
+   }
+  ],
+  "2:188": [
+   {
+    "page": 29,
+    "font": "Elgharib-A029.ttf",
+    "start": 64643,
+    "count": 18
+   }
+  ],
+  "2:189": [
+   {
+    "page": 29,
+    "font": "Elgharib-A029.ttf",
+    "start": 64661,
+    "count": 29
+   }
+  ],
+  "2:190": [
+   {
+    "page": 29,
+    "font": "Elgharib-A029.ttf",
+    "start": 64690,
+    "count": 14
+   }
+  ],
+  "2:191": [
+   {
+    "page": 30,
+    "font": "Elgharib-A030.ttf",
+    "start": 64577,
+    "count": 26
+   }
+  ],
+  "2:192": [
+   {
+    "page": 30,
+    "font": "Elgharib-A030.ttf",
+    "start": 64603,
+    "count": 7
+   }
+  ],
+  "2:193": [
+   {
+    "page": 30,
+    "font": "Elgharib-A030.ttf",
+    "start": 64610,
+    "count": 16
+   }
+  ],
+  "2:194": [
+   {
+    "page": 30,
+    "font": "Elgharib-A030.ttf",
+    "start": 64626,
+    "count": 23
+   }
+  ],
+  "2:195": [
+   {
+    "page": 30,
+    "font": "Elgharib-A030.ttf",
+    "start": 64649,
+    "count": 15
+   }
+  ],
+  "2:196": [
+   {
+    "page": 30,
+    "font": "Elgharib-A030.ttf",
+    "start": 64664,
+    "count": 74
+   }
+  ],
+  "2:197": [
+   {
+    "page": 31,
+    "font": "Elgharib-A031.ttf",
+    "start": 64577,
+    "count": 30
+   }
+  ],
+  "2:198": [
+   {
+    "page": 31,
+    "font": "Elgharib-A031.ttf",
+    "start": 64607,
+    "count": 27
+   }
+  ],
+  "2:199": [
+   {
+    "page": 31,
+    "font": "Elgharib-A031.ttf",
+    "start": 64634,
+    "count": 13
+   }
+  ],
+  "2:200": [
+   {
+    "page": 31,
+    "font": "Elgharib-A031.ttf",
+    "start": 64647,
+    "count": 25
+   }
+  ],
+  "2:201": [
+   {
+    "page": 31,
+    "font": "Elgharib-A031.ttf",
+    "start": 64672,
+    "count": 15
+   }
+  ],
+  "2:202": [
+   {
+    "page": 31,
+    "font": "Elgharib-A031.ttf",
+    "start": 64687,
+    "count": 9
+   }
+  ],
+  "2:203": [
+   {
+    "page": 32,
+    "font": "Elgharib-A032.ttf",
+    "start": 64577,
+    "count": 27
+   }
+  ],
+  "2:204": [
+   {
+    "page": 32,
+    "font": "Elgharib-A032.ttf",
+    "start": 64604,
+    "count": 18
+   }
+  ],
+  "2:205": [
+   {
+    "page": 32,
+    "font": "Elgharib-A032.ttf",
+    "start": 64622,
+    "count": 15
+   }
+  ],
+  "2:206": [
+   {
+    "page": 32,
+    "font": "Elgharib-A032.ttf",
+    "start": 64637,
+    "count": 13
+   }
+  ],
+  "2:207": [
+   {
+    "page": 32,
+    "font": "Elgharib-A032.ttf",
+    "start": 64650,
+    "count": 12
+   }
+  ],
+  "2:208": [
+   {
+    "page": 32,
+    "font": "Elgharib-A032.ttf",
+    "start": 64662,
+    "count": 16
+   }
+  ],
+  "2:209": [
+   {
+    "page": 32,
+    "font": "Elgharib-A032.ttf",
+    "start": 64678,
+    "count": 13
+   }
+  ],
+  "2:210": [
+   {
+    "page": 32,
+    "font": "Elgharib-A032.ttf",
+    "start": 64691,
+    "count": 18
+   }
+  ],
+  "2:211": [
+   {
+    "page": 33,
+    "font": "Elgharib-A033.ttf",
+    "start": 64577,
+    "count": 21
+   }
+  ],
+  "2:212": [
+   {
+    "page": 33,
+    "font": "Elgharib-A033.ttf",
+    "start": 64598,
+    "count": 21
+   }
+  ],
+  "2:213": [
+   {
+    "page": 33,
+    "font": "Elgharib-A033.ttf",
+    "start": 64619,
+    "count": 50
+   }
+  ],
+  "2:214": [
+   {
+    "page": 33,
+    "font": "Elgharib-A033.ttf",
+    "start": 64669,
+    "count": 31
+   }
+  ],
+  "2:215": [
+   {
+    "page": 33,
+    "font": "Elgharib-A033.ttf",
+    "start": 64700,
+    "count": 23
+   }
+  ],
+  "2:216": [
+   {
+    "page": 34,
+    "font": "Elgharib-A034.ttf",
+    "start": 64577,
+    "count": 26
+   }
+  ],
+  "2:217": [
+   {
+    "page": 34,
+    "font": "Elgharib-A034.ttf",
+    "start": 64603,
+    "count": 58
+   }
+  ],
+  "2:218": [
+   {
+    "page": 34,
+    "font": "Elgharib-A034.ttf",
+    "start": 64661,
+    "count": 17
+   }
+  ],
+  "2:219": [
+   {
+    "page": 34,
+    "font": "Elgharib-A034.ttf",
+    "start": 64678,
+    "count": 28
+   }
+  ],
+  "2:220": [
+   {
+    "page": 35,
+    "font": "Elgharib-A035.ttf",
+    "start": 64577,
+    "count": 27
+   }
+  ],
+  "2:221": [
+   {
+    "page": 35,
+    "font": "Elgharib-A035.ttf",
+    "start": 64604,
+    "count": 40
+   }
+  ],
+  "2:222": [
+   {
+    "page": 35,
+    "font": "Elgharib-A035.ttf",
+    "start": 64644,
+    "count": 28
+   }
+  ],
+  "2:223": [
+   {
+    "page": 35,
+    "font": "Elgharib-A035.ttf",
+    "start": 64672,
+    "count": 17
+   }
+  ],
+  "2:224": [
+   {
+    "page": 35,
+    "font": "Elgharib-A035.ttf",
+    "start": 64689,
+    "count": 15
+   }
+  ],
+  "2:225": [
+   {
+    "page": 36,
+    "font": "Elgharib-A036.ttf",
+    "start": 64577,
+    "count": 15
+   }
+  ],
+  "2:226": [
+   {
+    "page": 36,
+    "font": "Elgharib-A036.ttf",
+    "start": 64592,
+    "count": 14
+   }
+  ],
+  "2:227": [
+   {
+    "page": 36,
+    "font": "Elgharib-A036.ttf",
+    "start": 64606,
+    "count": 8
+   }
+  ],
+  "2:228": [
+   {
+    "page": 36,
+    "font": "Elgharib-A036.ttf",
+    "start": 64614,
+    "count": 41
+   }
+  ],
+  "2:229": [
+   {
+    "page": 36,
+    "font": "Elgharib-A036.ttf",
+    "start": 64655,
+    "count": 47
+   }
+  ],
+  "2:230": [
+   {
+    "page": 36,
+    "font": "Elgharib-A036.ttf",
+    "start": 64702,
+    "count": 31
+   }
+  ],
+  "2:231": [
+   {
+    "page": 37,
+    "font": "Elgharib-A037.ttf",
+    "start": 64577,
+    "count": 46
+   }
+  ],
+  "2:232": [
+   {
+    "page": 37,
+    "font": "Elgharib-A037.ttf",
+    "start": 64623,
+    "count": 34
+   }
+  ],
+  "2:233": [
+   {
+    "page": 37,
+    "font": "Elgharib-A037.ttf",
+    "start": 64657,
+    "count": 66
+   }
+  ],
+  "2:234": [
+   {
+    "page": 38,
+    "font": "Elgharib-A038.ttf",
+    "start": 64577,
+    "count": 26
+   }
+  ],
+  "2:235": [
+   {
+    "page": 38,
+    "font": "Elgharib-A038.ttf",
+    "start": 64603,
+    "count": 48
+   }
+  ],
+  "2:236": [
+   {
+    "page": 38,
+    "font": "Elgharib-A038.ttf",
+    "start": 64651,
+    "count": 26
+   }
+  ],
+  "2:237": [
+   {
+    "page": 38,
+    "font": "Elgharib-A038.ttf",
+    "start": 64677,
+    "count": 36
+   }
+  ],
+  "2:238": [
+   {
+    "page": 39,
+    "font": "Elgharib-A039.ttf",
+    "start": 64577,
+    "count": 9
+   }
+  ],
+  "2:239": [
+   {
+    "page": 39,
+    "font": "Elgharib-A039.ttf",
+    "start": 64586,
+    "count": 16
+   }
+  ],
+  "2:240": [
+   {
+    "page": 39,
+    "font": "Elgharib-A039.ttf",
+    "start": 64602,
+    "count": 28
+   }
+  ],
+  "2:241": [
+   {
+    "page": 39,
+    "font": "Elgharib-A039.ttf",
+    "start": 64630,
+    "count": 7
+   }
+  ],
+  "2:242": [
+   {
+    "page": 39,
+    "font": "Elgharib-A039.ttf",
+    "start": 64637,
+    "count": 8
+   }
+  ],
+  "2:243": [
+   {
+    "page": 39,
+    "font": "Elgharib-A039.ttf",
+    "start": 64645,
+    "count": 30
+   }
+  ],
+  "2:244": [
+   {
+    "page": 39,
+    "font": "Elgharib-A039.ttf",
+    "start": 64675,
+    "count": 10
+   }
+  ],
+  "2:245": [
+   {
+    "page": 39,
+    "font": "Elgharib-A039.ttf",
+    "start": 64685,
+    "count": 17
+   }
+  ],
+  "2:246": [
+   {
+    "page": 40,
+    "font": "Elgharib-A040.ttf",
+    "start": 64577,
+    "count": 55
+   }
+  ],
+  "2:247": [
+   {
+    "page": 40,
+    "font": "Elgharib-A040.ttf",
+    "start": 64632,
+    "count": 44
+   }
+  ],
+  "2:248": [
+   {
+    "page": 40,
+    "font": "Elgharib-A040.ttf",
+    "start": 64676,
+    "count": 31
+   }
+  ],
+  "2:249": [
+   {
+    "page": 41,
+    "font": "Elgharib-A041.ttf",
+    "start": 64577,
+    "count": 61
+   }
+  ],
+  "2:250": [
+   {
+    "page": 41,
+    "font": "Elgharib-A041.ttf",
+    "start": 64638,
+    "count": 16
+   }
+  ],
+  "2:251": [
+   {
+    "page": 41,
+    "font": "Elgharib-A041.ttf",
+    "start": 64654,
+    "count": 28
+   }
+  ],
+  "2:252": [
+   {
+    "page": 41,
+    "font": "Elgharib-A041.ttf",
+    "start": 64682,
+    "count": 10
+   }
+  ],
+  "2:253": [
+   {
+    "page": 42,
+    "font": "Elgharib-A042.ttf",
+    "start": 64577,
+    "count": 54
+   }
+  ],
+  "2:254": [
+   {
+    "page": 42,
+    "font": "Elgharib-A042.ttf",
+    "start": 64631,
+    "count": 22
+   }
+  ],
+  "2:255": [
+   {
+    "page": 42,
+    "font": "Elgharib-A042.ttf",
+    "start": 64653,
+    "count": 51
+   }
+  ],
+  "2:256": [
+   {
+    "page": 42,
+    "font": "Elgharib-A042.ttf",
+    "start": 64704,
+    "count": 25
+   }
+  ],
+  "2:257": [
+   {
+    "page": 43,
+    "font": "Elgharib-A043.ttf",
+    "start": 64577,
+    "count": 25
+   }
+  ],
+  "2:258": [
+   {
+    "page": 43,
+    "font": "Elgharib-A043.ttf",
+    "start": 64602,
+    "count": 44
+   }
+  ],
+  "2:259": [
+   {
+    "page": 43,
+    "font": "Elgharib-A043.ttf",
+    "start": 64646,
+    "count": 68
+   }
+  ],
+  "2:260": [
+   {
+    "page": 44,
+    "font": "Elgharib-A044.ttf",
+    "start": 64577,
+    "count": 40
+   }
+  ],
+  "2:261": [
+   {
+    "page": 44,
+    "font": "Elgharib-A044.ttf",
+    "start": 64617,
+    "count": 25
+   }
+  ],
+  "2:262": [
+   {
+    "page": 44,
+    "font": "Elgharib-A044.ttf",
+    "start": 64642,
+    "count": 25
+   }
+  ],
+  "2:263": [
+   {
+    "page": 44,
+    "font": "Elgharib-A044.ttf",
+    "start": 64667,
+    "count": 13
+   }
+  ],
+  "2:264": [
+   {
+    "page": 44,
+    "font": "Elgharib-A044.ttf",
+    "start": 64680,
+    "count": 39
+   }
+  ],
+  "2:265": [
+   {
+    "page": 45,
+    "font": "Elgharib-A045.ttf",
+    "start": 64577,
+    "count": 28
+   }
+  ],
+  "2:266": [
+   {
+    "page": 45,
+    "font": "Elgharib-A045.ttf",
+    "start": 64605,
+    "count": 36
+   }
+  ],
+  "2:267": [
+   {
+    "page": 45,
+    "font": "Elgharib-A045.ttf",
+    "start": 64641,
+    "count": 30
+   }
+  ],
+  "2:268": [
+   {
+    "page": 45,
+    "font": "Elgharib-A045.ttf",
+    "start": 64671,
+    "count": 14
+   }
+  ],
+  "2:269": [
+   {
+    "page": 45,
+    "font": "Elgharib-A045.ttf",
+    "start": 64685,
+    "count": 17
+   }
+  ],
+  "2:270": [
+   {
+    "page": 46,
+    "font": "Elgharib-A046.ttf",
+    "start": 64577,
+    "count": 16
+   }
+  ],
+  "2:271": [
+   {
+    "page": 46,
+    "font": "Elgharib-A046.ttf",
+    "start": 64593,
+    "count": 21
+   }
+  ],
+  "2:272": [
+   {
+    "page": 46,
+    "font": "Elgharib-A046.ttf",
+    "start": 64614,
+    "count": 30
+   }
+  ],
+  "2:273": [
+   {
+    "page": 46,
+    "font": "Elgharib-A046.ttf",
+    "start": 64644,
+    "count": 31
+   }
+  ],
+  "2:274": [
+   {
+    "page": 46,
+    "font": "Elgharib-A046.ttf",
+    "start": 64675,
+    "count": 18
+   }
+  ],
+  "2:275": [
+   {
+    "page": 47,
+    "font": "Elgharib-A047.ttf",
+    "start": 64577,
+    "count": 46
+   }
+  ],
+  "2:276": [
+   {
+    "page": 47,
+    "font": "Elgharib-A047.ttf",
+    "start": 64623,
+    "count": 12
+   }
+  ],
+  "2:277": [
+   {
+    "page": 47,
+    "font": "Elgharib-A047.ttf",
+    "start": 64635,
+    "count": 20
+   }
+  ],
+  "2:278": [
+   {
+    "page": 47,
+    "font": "Elgharib-A047.ttf",
+    "start": 64655,
+    "count": 14
+   }
+  ],
+  "2:279": [
+   {
+    "page": 47,
+    "font": "Elgharib-A047.ttf",
+    "start": 64669,
+    "count": 18
+   }
+  ],
+  "2:280": [
+   {
+    "page": 47,
+    "font": "Elgharib-A047.ttf",
+    "start": 64687,
+    "count": 15
+   }
+  ],
+  "2:281": [
+   {
+    "page": 47,
+    "font": "Elgharib-A047.ttf",
+    "start": 64702,
+    "count": 16
+   }
+  ],
+  "2:282": [
+   {
+    "page": 48,
+    "font": "Elgharib-A048.ttf",
+    "start": 64577,
+    "count": 129
+   }
+  ],
+  "2:283": [
+   {
+    "page": 49,
+    "font": "Elgharib-A049.ttf",
+    "start": 64577,
+    "count": 34
+   }
+  ],
+  "2:284": [
+   {
+    "page": 49,
+    "font": "Elgharib-A049.ttf",
+    "start": 64611,
+    "count": 29
+   }
+  ],
+  "2:285": [
+   {
+    "page": 49,
+    "font": "Elgharib-A049.ttf",
+    "start": 64640,
+    "count": 28
+   }
+  ],
+  "2:286": [
+   {
+    "page": 49,
+    "font": "Elgharib-A049.ttf",
+    "start": 64668,
+    "count": 50
+   }
+  ],
+  "3:1": [
+   {
+    "page": 50,
+    "font": "Elgharib-A050.ttf",
+    "start": 64577,
+    "count": 2
+   }
+  ],
+  "3:2": [
+   {
+    "page": 50,
+    "font": "Elgharib-A050.ttf",
+    "start": 64579,
+    "count": 8
+   }
+  ],
+  "3:3": [
+   {
+    "page": 50,
+    "font": "Elgharib-A050.ttf",
+    "start": 64587,
+    "count": 12
+   }
+  ],
+  "3:4": [
+   {
+    "page": 50,
+    "font": "Elgharib-A050.ttf",
+    "start": 64599,
+    "count": 19
+   }
+  ],
+  "3:5": [
+   {
+    "page": 50,
+    "font": "Elgharib-A050.ttf",
+    "start": 64618,
+    "count": 12
+   }
+  ],
+  "3:6": [
+   {
+    "page": 50,
+    "font": "Elgharib-A050.ttf",
+    "start": 64630,
+    "count": 14
+   }
+  ],
+  "3:7": [
+   {
+    "page": 50,
+    "font": "Elgharib-A050.ttf",
+    "start": 64644,
+    "count": 47
+   }
+  ],
+  "3:8": [
+   {
+    "page": 50,
+    "font": "Elgharib-A050.ttf",
+    "start": 64691,
+    "count": 16
+   }
+  ],
+  "3:9": [
+   {
+    "page": 50,
+    "font": "Elgharib-A050.ttf",
+    "start": 64707,
+    "count": 14
+   }
+  ],
+  "3:10": [
+   {
+    "page": 51,
+    "font": "Elgharib-A051.ttf",
+    "start": 64577,
+    "count": 17
+   }
+  ],
+  "3:11": [
+   {
+    "page": 51,
+    "font": "Elgharib-A051.ttf",
+    "start": 64594,
+    "count": 15
+   }
+  ],
+  "3:12": [
+   {
+    "page": 51,
+    "font": "Elgharib-A051.ttf",
+    "start": 64609,
+    "count": 10
+   }
+  ],
+  "3:13": [
+   {
+    "page": 51,
+    "font": "Elgharib-A051.ttf",
+    "start": 64619,
+    "count": 30
+   }
+  ],
+  "3:14": [
+   {
+    "page": 51,
+    "font": "Elgharib-A051.ttf",
+    "start": 64649,
+    "count": 25
+   }
+  ],
+  "3:15": [
+   {
+    "page": 51,
+    "font": "Elgharib-A051.ttf",
+    "start": 64674,
+    "count": 26
+   }
+  ],
+  "3:16": [
+   {
+    "page": 52,
+    "font": "Elgharib-A052.ttf",
+    "start": 64577,
+    "count": 12
+   }
+  ],
+  "3:17": [
+   {
+    "page": 52,
+    "font": "Elgharib-A052.ttf",
+    "start": 64589,
+    "count": 7
+   }
+  ],
+  "3:18": [
+   {
+    "page": 52,
+    "font": "Elgharib-A052.ttf",
+    "start": 64596,
+    "count": 19
+   }
+  ],
+  "3:19": [
+   {
+    "page": 52,
+    "font": "Elgharib-A052.ttf",
+    "start": 64615,
+    "count": 27
+   }
+  ],
+  "3:20": [
+   {
+    "page": 52,
+    "font": "Elgharib-A052.ttf",
+    "start": 64642,
+    "count": 27
+   }
+  ],
+  "3:21": [
+   {
+    "page": 52,
+    "font": "Elgharib-A052.ttf",
+    "start": 64669,
+    "count": 19
+   }
+  ],
+  "3:22": [
+   {
+    "page": 52,
+    "font": "Elgharib-A052.ttf",
+    "start": 64688,
+    "count": 12
+   }
+  ],
+  "3:23": [
+   {
+    "page": 53,
+    "font": "Elgharib-A053.ttf",
+    "start": 64577,
+    "count": 21
+   }
+  ],
+  "3:24": [
+   {
+    "page": 53,
+    "font": "Elgharib-A053.ttf",
+    "start": 64598,
+    "count": 16
+   }
+  ],
+  "3:25": [
+   {
+    "page": 53,
+    "font": "Elgharib-A053.ttf",
+    "start": 64614,
+    "count": 16
+   }
+  ],
+  "3:26": [
+   {
+    "page": 53,
+    "font": "Elgharib-A053.ttf",
+    "start": 64630,
+    "count": 26
+   }
+  ],
+  "3:27": [
+   {
+    "page": 53,
+    "font": "Elgharib-A053.ttf",
+    "start": 64656,
+    "count": 22
+   }
+  ],
+  "3:28": [
+   {
+    "page": 53,
+    "font": "Elgharib-A053.ttf",
+    "start": 64678,
+    "count": 28
+   }
+  ],
+  "3:29": [
+   {
+    "page": 53,
+    "font": "Elgharib-A053.ttf",
+    "start": 64706,
+    "count": 23
+   }
+  ],
+  "3:30": [
+   {
+    "page": 54,
+    "font": "Elgharib-A054.ttf",
+    "start": 64577,
+    "count": 27
+   }
+  ],
+  "3:31": [
+   {
+    "page": 54,
+    "font": "Elgharib-A054.ttf",
+    "start": 64604,
+    "count": 15
+   }
+  ],
+  "3:32": [
+   {
+    "page": 54,
+    "font": "Elgharib-A054.ttf",
+    "start": 64619,
+    "count": 12
+   }
+  ],
+  "3:33": [
+   {
+    "page": 54,
+    "font": "Elgharib-A054.ttf",
+    "start": 64631,
+    "count": 13
+   }
+  ],
+  "3:34": [
+   {
+    "page": 54,
+    "font": "Elgharib-A054.ttf",
+    "start": 64644,
+    "count": 8
+   }
+  ],
+  "3:35": [
+   {
+    "page": 54,
+    "font": "Elgharib-A054.ttf",
+    "start": 64652,
+    "count": 19
+   }
+  ],
+  "3:36": [
+   {
+    "page": 54,
+    "font": "Elgharib-A054.ttf",
+    "start": 64671,
+    "count": 25
+   }
+  ],
+  "3:37": [
+   {
+    "page": 54,
+    "font": "Elgharib-A054.ttf",
+    "start": 64696,
+    "count": 35
+   }
+  ],
+  "3:38": [
+   {
+    "page": 55,
+    "font": "Elgharib-A055.ttf",
+    "start": 64577,
+    "count": 16
+   }
+  ],
+  "3:39": [
+   {
+    "page": 55,
+    "font": "Elgharib-A055.ttf",
+    "start": 64593,
+    "count": 21
+   }
+  ],
+  "3:40": [
+   {
+    "page": 55,
+    "font": "Elgharib-A055.ttf",
+    "start": 64614,
+    "count": 18
+   }
+  ],
+  "3:41": [
+   {
+    "page": 55,
+    "font": "Elgharib-A055.ttf",
+    "start": 64632,
+    "count": 21
+   }
+  ],
+  "3:42": [
+   {
+    "page": 55,
+    "font": "Elgharib-A055.ttf",
+    "start": 64653,
+    "count": 13
+   }
+  ],
+  "3:43": [
+   {
+    "page": 55,
+    "font": "Elgharib-A055.ttf",
+    "start": 64666,
+    "count": 8
+   }
+  ],
+  "3:44": [
+   {
+    "page": 55,
+    "font": "Elgharib-A055.ttf",
+    "start": 64674,
+    "count": 21
+   }
+  ],
+  "3:45": [
+   {
+    "page": 55,
+    "font": "Elgharib-A055.ttf",
+    "start": 64695,
+    "count": 21
+   }
+  ],
+  "3:46": [
+   {
+    "page": 56,
+    "font": "Elgharib-A056.ttf",
+    "start": 64577,
+    "count": 8
+   }
+  ],
+  "3:47": [
+   {
+    "page": 56,
+    "font": "Elgharib-A056.ttf",
+    "start": 64585,
+    "count": 24
+   }
+  ],
+  "3:48": [
+   {
+    "page": 56,
+    "font": "Elgharib-A056.ttf",
+    "start": 64609,
+    "count": 6
+   }
+  ],
+  "3:49": [
+   {
+    "page": 56,
+    "font": "Elgharib-A056.ttf",
+    "start": 64615,
+    "count": 46
+   }
+  ],
+  "3:50": [
+   {
+    "page": 56,
+    "font": "Elgharib-A056.ttf",
+    "start": 64661,
+    "count": 20
+   }
+  ],
+  "3:51": [
+   {
+    "page": 56,
+    "font": "Elgharib-A056.ttf",
+    "start": 64681,
+    "count": 9
+   }
+  ],
+  "3:52": [
+   {
+    "page": 56,
+    "font": "Elgharib-A056.ttf",
+    "start": 64690,
+    "count": 22
+   }
+  ],
+  "3:53": [
+   {
+    "page": 57,
+    "font": "Elgharib-A057.ttf",
+    "start": 64577,
+    "count": 10
+   }
+  ],
+  "3:54": [
+   {
+    "page": 57,
+    "font": "Elgharib-A057.ttf",
+    "start": 64587,
+    "count": 7
+   }
+  ],
+  "3:55": [
+   {
+    "page": 57,
+    "font": "Elgharib-A057.ttf",
+    "start": 64594,
+    "count": 31
+   }
+  ],
+  "3:56": [
+   {
+    "page": 57,
+    "font": "Elgharib-A057.ttf",
+    "start": 64625,
+    "count": 14
+   }
+  ],
+  "3:57": [
+   {
+    "page": 57,
+    "font": "Elgharib-A057.ttf",
+    "start": 64639,
+    "count": 12
+   }
+  ],
+  "3:58": [
+   {
+    "page": 57,
+    "font": "Elgharib-A057.ttf",
+    "start": 64651,
+    "count": 8
+   }
+  ],
+  "3:59": [
+   {
+    "page": 57,
+    "font": "Elgharib-A057.ttf",
+    "start": 64659,
+    "count": 16
+   }
+  ],
+  "3:60": [
+   {
+    "page": 57,
+    "font": "Elgharib-A057.ttf",
+    "start": 64675,
+    "count": 8
+   }
+  ],
+  "3:61": [
+   {
+    "page": 57,
+    "font": "Elgharib-A057.ttf",
+    "start": 64683,
+    "count": 26
+   }
+  ],
+  "3:62": [
+   {
+    "page": 58,
+    "font": "Elgharib-A058.ttf",
+    "start": 64577,
+    "count": 16
+   }
+  ],
+  "3:63": [
+   {
+    "page": 58,
+    "font": "Elgharib-A058.ttf",
+    "start": 64593,
+    "count": 7
+   }
+  ],
+  "3:64": [
+   {
+    "page": 58,
+    "font": "Elgharib-A058.ttf",
+    "start": 64600,
+    "count": 32
+   }
+  ],
+  "3:65": [
+   {
+    "page": 58,
+    "font": "Elgharib-A058.ttf",
+    "start": 64632,
+    "count": 16
+   }
+  ],
+  "3:66": [
+   {
+    "page": 58,
+    "font": "Elgharib-A058.ttf",
+    "start": 64648,
+    "count": 20
+   }
+  ],
+  "3:67": [
+   {
+    "page": 58,
+    "font": "Elgharib-A058.ttf",
+    "start": 64668,
+    "count": 15
+   }
+  ],
+  "3:68": [
+   {
+    "page": 58,
+    "font": "Elgharib-A058.ttf",
+    "start": 64683,
+    "count": 14
+   }
+  ],
+  "3:69": [
+   {
+    "page": 58,
+    "font": "Elgharib-A058.ttf",
+    "start": 64697,
+    "count": 14
+   }
+  ],
+  "3:70": [
+   {
+    "page": 58,
+    "font": "Elgharib-A058.ttf",
+    "start": 64711,
+    "count": 9
+   }
+  ],
+  "3:71": [
+   {
+    "page": 59,
+    "font": "Elgharib-A059.ttf",
+    "start": 64577,
+    "count": 11
+   }
+  ],
+  "3:72": [
+   {
+    "page": 59,
+    "font": "Elgharib-A059.ttf",
+    "start": 64588,
+    "count": 18
+   }
+  ],
+  "3:73": [
+   {
+    "page": 59,
+    "font": "Elgharib-A059.ttf",
+    "start": 64606,
+    "count": 33
+   }
+  ],
+  "3:74": [
+   {
+    "page": 59,
+    "font": "Elgharib-A059.ttf",
+    "start": 64639,
+    "count": 9
+   }
+  ],
+  "3:75": [
+   {
+    "page": 59,
+    "font": "Elgharib-A059.ttf",
+    "start": 64648,
+    "count": 38
+   }
+  ],
+  "3:76": [
+   {
+    "page": 59,
+    "font": "Elgharib-A059.ttf",
+    "start": 64686,
+    "count": 10
+   }
+  ],
+  "3:77": [
+   {
+    "page": 59,
+    "font": "Elgharib-A059.ttf",
+    "start": 64696,
+    "count": 28
+   }
+  ],
+  "3:78": [
+   {
+    "page": 60,
+    "font": "Elgharib-A060.ttf",
+    "start": 64577,
+    "count": 30
+   }
+  ],
+  "3:79": [
+   {
+    "page": 60,
+    "font": "Elgharib-A060.ttf",
+    "start": 64607,
+    "count": 29
+   }
+  ],
+  "3:80": [
+   {
+    "page": 60,
+    "font": "Elgharib-A060.ttf",
+    "start": 64636,
+    "count": 14
+   }
+  ],
+  "3:81": [
+   {
+    "page": 60,
+    "font": "Elgharib-A060.ttf",
+    "start": 64650,
+    "count": 34
+   }
+  ],
+  "3:82": [
+   {
+    "page": 60,
+    "font": "Elgharib-A060.ttf",
+    "start": 64684,
+    "count": 8
+   }
+  ],
+  "3:83": [
+   {
+    "page": 60,
+    "font": "Elgharib-A060.ttf",
+    "start": 64692,
+    "count": 15
+   }
+  ],
+  "3:84": [
+   {
+    "page": 61,
+    "font": "Elgharib-A061.ttf",
+    "start": 64577,
+    "count": 30
+   }
+  ],
+  "3:85": [
+   {
+    "page": 61,
+    "font": "Elgharib-A061.ttf",
+    "start": 64607,
+    "count": 14
+   }
+  ],
+  "3:86": [
+   {
+    "page": 61,
+    "font": "Elgharib-A061.ttf",
+    "start": 64621,
+    "count": 19
+   }
+  ],
+  "3:87": [
+   {
+    "page": 61,
+    "font": "Elgharib-A061.ttf",
+    "start": 64640,
+    "count": 10
+   }
+  ],
+  "3:88": [
+   {
+    "page": 61,
+    "font": "Elgharib-A061.ttf",
+    "start": 64650,
+    "count": 10
+   }
+  ],
+  "3:89": [
+   {
+    "page": 61,
+    "font": "Elgharib-A061.ttf",
+    "start": 64660,
+    "count": 12
+   }
+  ],
+  "3:90": [
+   {
+    "page": 61,
+    "font": "Elgharib-A061.ttf",
+    "start": 64672,
+    "count": 15
+   }
+  ],
+  "3:91": [
+   {
+    "page": 61,
+    "font": "Elgharib-A061.ttf",
+    "start": 64687,
+    "count": 25
+   }
+  ],
+  "3:92": [
+   {
+    "page": 62,
+    "font": "Elgharib-A062.ttf",
+    "start": 64577,
+    "count": 16
+   }
+  ],
+  "3:93": [
+   {
+    "page": 62,
+    "font": "Elgharib-A062.ttf",
+    "start": 64593,
+    "count": 26
+   }
+  ],
+  "3:94": [
+   {
+    "page": 62,
+    "font": "Elgharib-A062.ttf",
+    "start": 64619,
+    "count": 12
+   }
+  ],
+  "3:95": [
+   {
+    "page": 62,
+    "font": "Elgharib-A062.ttf",
+    "start": 64631,
+    "count": 12
+   }
+  ],
+  "3:96": [
+   {
+    "page": 62,
+    "font": "Elgharib-A062.ttf",
+    "start": 64643,
+    "count": 11
+   }
+  ],
+  "3:97": [
+   {
+    "page": 62,
+    "font": "Elgharib-A062.ttf",
+    "start": 64654,
+    "count": 26
+   }
+  ],
+  "3:98": [
+   {
+    "page": 62,
+    "font": "Elgharib-A062.ttf",
+    "start": 64680,
+    "count": 13
+   }
+  ],
+  "3:99": [
+   {
+    "page": 62,
+    "font": "Elgharib-A062.ttf",
+    "start": 64693,
+    "count": 20
+   }
+  ],
+  "3:100": [
+   {
+    "page": 62,
+    "font": "Elgharib-A062.ttf",
+    "start": 64713,
+    "count": 15
+   }
+  ],
+  "3:101": [
+   {
+    "page": 63,
+    "font": "Elgharib-A063.ttf",
+    "start": 64577,
+    "count": 18
+   }
+  ],
+  "3:102": [
+   {
+    "page": 63,
+    "font": "Elgharib-A063.ttf",
+    "start": 64595,
+    "count": 13
+   }
+  ],
+  "3:103": [
+   {
+    "page": 63,
+    "font": "Elgharib-A063.ttf",
+    "start": 64608,
+    "count": 35
+   }
+  ],
+  "3:104": [
+   {
+    "page": 63,
+    "font": "Elgharib-A063.ttf",
+    "start": 64643,
+    "count": 15
+   }
+  ],
+  "3:105": [
+   {
+    "page": 63,
+    "font": "Elgharib-A063.ttf",
+    "start": 64658,
+    "count": 15
+   }
+  ],
+  "3:106": [
+   {
+    "page": 63,
+    "font": "Elgharib-A063.ttf",
+    "start": 64673,
+    "count": 18
+   }
+  ],
+  "3:107": [
+   {
+    "page": 63,
+    "font": "Elgharib-A063.ttf",
+    "start": 64691,
+    "count": 11
+   }
+  ],
+  "3:108": [
+   {
+    "page": 63,
+    "font": "Elgharib-A063.ttf",
+    "start": 64702,
+    "count": 12
+   }
+  ],
+  "3:109": [
+   {
+    "page": 64,
+    "font": "Elgharib-A064.ttf",
+    "start": 64577,
+    "count": 12
+   }
+  ],
+  "3:110": [
+   {
+    "page": 64,
+    "font": "Elgharib-A064.ttf",
+    "start": 64589,
+    "count": 24
+   }
+  ],
+  "3:111": [
+   {
+    "page": 64,
+    "font": "Elgharib-A064.ttf",
+    "start": 64613,
+    "count": 12
+   }
+  ],
+  "3:112": [
+   {
+    "page": 64,
+    "font": "Elgharib-A064.ttf",
+    "start": 64625,
+    "count": 36
+   }
+  ],
+  "3:113": [
+   {
+    "page": 64,
+    "font": "Elgharib-A064.ttf",
+    "start": 64661,
+    "count": 16
+   }
+  ],
+  "3:114": [
+   {
+    "page": 64,
+    "font": "Elgharib-A064.ttf",
+    "start": 64677,
+    "count": 16
+   }
+  ],
+  "3:115": [
+   {
+    "page": 64,
+    "font": "Elgharib-A064.ttf",
+    "start": 64693,
+    "count": 10
+   }
+  ],
+  "3:116": [
+   {
+    "page": 65,
+    "font": "Elgharib-A065.ttf",
+    "start": 64577,
+    "count": 19
+   }
+  ],
+  "3:117": [
+   {
+    "page": 65,
+    "font": "Elgharib-A065.ttf",
+    "start": 64596,
+    "count": 24
+   }
+  ],
+  "3:118": [
+   {
+    "page": 65,
+    "font": "Elgharib-A065.ttf",
+    "start": 64620,
+    "count": 31
+   }
+  ],
+  "3:119": [
+   {
+    "page": 65,
+    "font": "Elgharib-A065.ttf",
+    "start": 64651,
+    "count": 28
+   }
+  ],
+  "3:120": [
+   {
+    "page": 65,
+    "font": "Elgharib-A065.ttf",
+    "start": 64679,
+    "count": 22
+   }
+  ],
+  "3:121": [
+   {
+    "page": 65,
+    "font": "Elgharib-A065.ttf",
+    "start": 64701,
+    "count": 12
+   }
+  ],
+  "3:122": [
+   {
+    "page": 66,
+    "font": "Elgharib-A066.ttf",
+    "start": 64577,
+    "count": 13
+   }
+  ],
+  "3:123": [
+   {
+    "page": 66,
+    "font": "Elgharib-A066.ttf",
+    "start": 64590,
+    "count": 11
+   }
+  ],
+  "3:124": [
+   {
+    "page": 66,
+    "font": "Elgharib-A066.ttf",
+    "start": 64601,
+    "count": 14
+   }
+  ],
+  "3:125": [
+   {
+    "page": 66,
+    "font": "Elgharib-A066.ttf",
+    "start": 64615,
+    "count": 16
+   }
+  ],
+  "3:126": [
+   {
+    "page": 66,
+    "font": "Elgharib-A066.ttf",
+    "start": 64631,
+    "count": 18
+   }
+  ],
+  "3:127": [
+   {
+    "page": 66,
+    "font": "Elgharib-A066.ttf",
+    "start": 64649,
+    "count": 10
+   }
+  ],
+  "3:128": [
+   {
+    "page": 66,
+    "font": "Elgharib-A066.ttf",
+    "start": 64659,
+    "count": 13
+   }
+  ],
+  "3:129": [
+   {
+    "page": 66,
+    "font": "Elgharib-A066.ttf",
+    "start": 64672,
+    "count": 17
+   }
+  ],
+  "3:130": [
+   {
+    "page": 66,
+    "font": "Elgharib-A066.ttf",
+    "start": 64689,
+    "count": 13
+   }
+  ],
+  "3:131": [
+   {
+    "page": 66,
+    "font": "Elgharib-A066.ttf",
+    "start": 64702,
+    "count": 6
+   }
+  ],
+  "3:132": [
+   {
+    "page": 66,
+    "font": "Elgharib-A066.ttf",
+    "start": 64708,
+    "count": 6
+   }
+  ],
+  "3:133": [
+   {
+    "page": 67,
+    "font": "Elgharib-A067.ttf",
+    "start": 64577,
+    "count": 13
+   }
+  ],
+  "3:134": [
+   {
+    "page": 67,
+    "font": "Elgharib-A067.ttf",
+    "start": 64590,
+    "count": 14
+   }
+  ],
+  "3:135": [
+   {
+    "page": 67,
+    "font": "Elgharib-A067.ttf",
+    "start": 64604,
+    "count": 24
+   }
+  ],
+  "3:136": [
+   {
+    "page": 67,
+    "font": "Elgharib-A067.ttf",
+    "start": 64628,
+    "count": 16
+   }
+  ],
+  "3:137": [
+   {
+    "page": 67,
+    "font": "Elgharib-A067.ttf",
+    "start": 64644,
+    "count": 14
+   }
+  ],
+  "3:138": [
+   {
+    "page": 67,
+    "font": "Elgharib-A067.ttf",
+    "start": 64658,
+    "count": 7
+   }
+  ],
+  "3:139": [
+   {
+    "page": 67,
+    "font": "Elgharib-A067.ttf",
+    "start": 64665,
+    "count": 10
+   }
+  ],
+  "3:140": [
+   {
+    "page": 67,
+    "font": "Elgharib-A067.ttf",
+    "start": 64675,
+    "count": 25
+   }
+  ],
+  "3:141": [
+   {
+    "page": 68,
+    "font": "Elgharib-A068.ttf",
+    "start": 64577,
+    "count": 7
+   }
+  ],
+  "3:142": [
+   {
+    "page": 68,
+    "font": "Elgharib-A068.ttf",
+    "start": 64584,
+    "count": 14
+   }
+  ],
+  "3:143": [
+   {
+    "page": 68,
+    "font": "Elgharib-A068.ttf",
+    "start": 64598,
+    "count": 13
+   }
+  ],
+  "3:144": [
+   {
+    "page": 68,
+    "font": "Elgharib-A068.ttf",
+    "start": 64611,
+    "count": 28
+   }
+  ],
+  "3:145": [
+   {
+    "page": 68,
+    "font": "Elgharib-A068.ttf",
+    "start": 64639,
+    "count": 25
+   }
+  ],
+  "3:146": [
+   {
+    "page": 68,
+    "font": "Elgharib-A068.ttf",
+    "start": 64664,
+    "count": 22
+   }
+  ],
+  "3:147": [
+   {
+    "page": 68,
+    "font": "Elgharib-A068.ttf",
+    "start": 64686,
+    "count": 20
+   }
+  ],
+  "3:148": [
+   {
+    "page": 68,
+    "font": "Elgharib-A068.ttf",
+    "start": 64706,
+    "count": 11
+   }
+  ],
+  "3:149": [
+   {
+    "page": 69,
+    "font": "Elgharib-A069.ttf",
+    "start": 64577,
+    "count": 13
+   }
+  ],
+  "3:150": [
+   {
+    "page": 69,
+    "font": "Elgharib-A069.ttf",
+    "start": 64590,
+    "count": 7
+   }
+  ],
+  "3:151": [
+   {
+    "page": 69,
+    "font": "Elgharib-A069.ttf",
+    "start": 64597,
+    "count": 20
+   }
+  ],
+  "3:152": [
+   {
+    "page": 69,
+    "font": "Elgharib-A069.ttf",
+    "start": 64617,
+    "count": 41
+   }
+  ],
+  "3:153": [
+   {
+    "page": 69,
+    "font": "Elgharib-A069.ttf",
+    "start": 64658,
+    "count": 27
+   }
+  ],
+  "3:154": [
+   {
+    "page": 70,
+    "font": "Elgharib-A070.ttf",
+    "start": 64577,
+    "count": 76
+   }
+  ],
+  "3:155": [
+   {
+    "page": 70,
+    "font": "Elgharib-A070.ttf",
+    "start": 64653,
+    "count": 22
+   }
+  ],
+  "3:156": [
+   {
+    "page": 70,
+    "font": "Elgharib-A070.ttf",
+    "start": 64675,
+    "count": 37
+   }
+  ],
+  "3:157": [
+   {
+    "page": 70,
+    "font": "Elgharib-A070.ttf",
+    "start": 64712,
+    "count": 15
+   }
+  ],
+  "3:158": [
+   {
+    "page": 71,
+    "font": "Elgharib-A071.ttf",
+    "start": 64577,
+    "count": 8
+   }
+  ],
+  "3:159": [
+   {
+    "page": 71,
+    "font": "Elgharib-A071.ttf",
+    "start": 64585,
+    "count": 31
+   }
+  ],
+  "3:160": [
+   {
+    "page": 71,
+    "font": "Elgharib-A071.ttf",
+    "start": 64616,
+    "count": 19
+   }
+  ],
+  "3:161": [
+   {
+    "page": 71,
+    "font": "Elgharib-A071.ttf",
+    "start": 64635,
+    "count": 22
+   }
+  ],
+  "3:162": [
+   {
+    "page": 71,
+    "font": "Elgharib-A071.ttf",
+    "start": 64657,
+    "count": 14
+   }
+  ],
+  "3:163": [
+   {
+    "page": 71,
+    "font": "Elgharib-A071.ttf",
+    "start": 64671,
+    "count": 9
+   }
+  ],
+  "3:164": [
+   {
+    "page": 71,
+    "font": "Elgharib-A071.ttf",
+    "start": 64680,
+    "count": 26
+   }
+  ],
+  "3:165": [
+   {
+    "page": 71,
+    "font": "Elgharib-A071.ttf",
+    "start": 64706,
+    "count": 21
+   }
+  ],
+  "3:166": [
+   {
+    "page": 72,
+    "font": "Elgharib-A072.ttf",
+    "start": 64577,
+    "count": 10
+   }
+  ],
+  "3:167": [
+   {
+    "page": 72,
+    "font": "Elgharib-A072.ttf",
+    "start": 64587,
+    "count": 34
+   }
+  ],
+  "3:168": [
+   {
+    "page": 72,
+    "font": "Elgharib-A072.ttf",
+    "start": 64621,
+    "count": 17
+   }
+  ],
+  "3:169": [
+   {
+    "page": 72,
+    "font": "Elgharib-A072.ttf",
+    "start": 64638,
+    "count": 14
+   }
+  ],
+  "3:170": [
+   {
+    "page": 72,
+    "font": "Elgharib-A072.ttf",
+    "start": 64652,
+    "count": 20
+   }
+  ],
+  "3:171": [
+   {
+    "page": 72,
+    "font": "Elgharib-A072.ttf",
+    "start": 64672,
+    "count": 13
+   }
+  ],
+  "3:172": [
+   {
+    "page": 72,
+    "font": "Elgharib-A072.ttf",
+    "start": 64685,
+    "count": 16
+   }
+  ],
+  "3:173": [
+   {
+    "page": 72,
+    "font": "Elgharib-A072.ttf",
+    "start": 64701,
+    "count": 18
+   }
+  ],
+  "3:174": [
+   {
+    "page": 73,
+    "font": "Elgharib-A073.ttf",
+    "start": 64577,
+    "count": 16
+   }
+  ],
+  "3:175": [
+   {
+    "page": 73,
+    "font": "Elgharib-A073.ttf",
+    "start": 64593,
+    "count": 12
+   }
+  ],
+  "3:176": [
+   {
+    "page": 73,
+    "font": "Elgharib-A073.ttf",
+    "start": 64605,
+    "count": 23
+   }
+  ],
+  "3:177": [
+   {
+    "page": 73,
+    "font": "Elgharib-A073.ttf",
+    "start": 64628,
+    "count": 13
+   }
+  ],
+  "3:178": [
+   {
+    "page": 73,
+    "font": "Elgharib-A073.ttf",
+    "start": 64641,
+    "count": 18
+   }
+  ],
+  "3:179": [
+   {
+    "page": 73,
+    "font": "Elgharib-A073.ttf",
+    "start": 64659,
+    "count": 37
+   }
+  ],
+  "3:180": [
+   {
+    "page": 73,
+    "font": "Elgharib-A073.ttf",
+    "start": 64696,
+    "count": 31
+   }
+  ],
+  "3:181": [
+   {
+    "page": 74,
+    "font": "Elgharib-A074.ttf",
+    "start": 64577,
+    "count": 23
+   }
+  ],
+  "3:182": [
+   {
+    "page": 74,
+    "font": "Elgharib-A074.ttf",
+    "start": 64600,
+    "count": 10
+   }
+  ],
+  "3:183": [
+   {
+    "page": 74,
+    "font": "Elgharib-A074.ttf",
+    "start": 64610,
+    "count": 29
+   }
+  ],
+  "3:184": [
+   {
+    "page": 74,
+    "font": "Elgharib-A074.ttf",
+    "start": 64639,
+    "count": 13
+   }
+  ],
+  "3:185": [
+   {
+    "page": 74,
+    "font": "Elgharib-A074.ttf",
+    "start": 64652,
+    "count": 24
+   }
+  ],
+  "3:186": [
+   {
+    "page": 74,
+    "font": "Elgharib-A074.ttf",
+    "start": 64676,
+    "count": 26
+   }
+  ],
+  "3:187": [
+   {
+    "page": 75,
+    "font": "Elgharib-A075.ttf",
+    "start": 64577,
+    "count": 22
+   }
+  ],
+  "3:188": [
+   {
+    "page": 75,
+    "font": "Elgharib-A075.ttf",
+    "start": 64599,
+    "count": 21
+   }
+  ],
+  "3:189": [
+   {
+    "page": 75,
+    "font": "Elgharib-A075.ttf",
+    "start": 64620,
+    "count": 10
+   }
+  ],
+  "3:190": [
+   {
+    "page": 75,
+    "font": "Elgharib-A075.ttf",
+    "start": 64630,
+    "count": 12
+   }
+  ],
+  "3:191": [
+   {
+    "page": 75,
+    "font": "Elgharib-A075.ttf",
+    "start": 64642,
+    "count": 22
+   }
+  ],
+  "3:192": [
+   {
+    "page": 75,
+    "font": "Elgharib-A075.ttf",
+    "start": 64664,
+    "count": 12
+   }
+  ],
+  "3:193": [
+   {
+    "page": 75,
+    "font": "Elgharib-A075.ttf",
+    "start": 64676,
+    "count": 21
+   }
+  ],
+  "3:194": [
+   {
+    "page": 75,
+    "font": "Elgharib-A075.ttf",
+    "start": 64697,
+    "count": 15
+   }
+  ],
+  "3:195": [
+   {
+    "page": 76,
+    "font": "Elgharib-A076.ttf",
+    "start": 64577,
+    "count": 44
+   }
+  ],
+  "3:196": [
+   {
+    "page": 76,
+    "font": "Elgharib-A076.ttf",
+    "start": 64621,
+    "count": 8
+   }
+  ],
+  "3:197": [
+   {
+    "page": 76,
+    "font": "Elgharib-A076.ttf",
+    "start": 64629,
+    "count": 8
+   }
+  ],
+  "3:198": [
+   {
+    "page": 76,
+    "font": "Elgharib-A076.ttf",
+    "start": 64637,
+    "count": 22
+   }
+  ],
+  "3:199": [
+   {
+    "page": 76,
+    "font": "Elgharib-A076.ttf",
+    "start": 64659,
+    "count": 31
+   }
+  ],
+  "3:200": [
+   {
+    "page": 76,
+    "font": "Elgharib-A076.ttf",
+    "start": 64690,
+    "count": 11
+   }
+  ]
+ }
+}

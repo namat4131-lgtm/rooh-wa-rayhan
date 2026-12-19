@@ -10,8 +10,11 @@ export interface ShamarliCardRenderOptions {
   surahNumber: number;
   surahName: string;
   ayahNumber: number;
-  reciterName: string;
+  endAyahNumber?: number;
+  reciterName?: string;
   glyphResult: ShamarliAyahLoadResult;
+  /** عند مشاركة مدى آيات، تُمرَّر جميع نتائج الآيات هنا لعرضها كاملة دون اقتطاع */
+  glyphResults?: ShamarliAyahLoadResult[];
   translationText: string | null;
   progress: number; // 0..1
   currentTime: number;
@@ -30,7 +33,7 @@ function toArabicDigits(value: number | string): string {
   return String(value).replace(/\d/g, (d) => map[Number(d)] ?? d);
 }
 
-function loadImage(url: string): Promise<HTMLImageElement | null> {
+export function loadCardImage(url: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -135,7 +138,6 @@ function drawCornerOrnament(
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  // زاوية ذهبية بسيطة مزدوجة مستوحاة من الزخارف الإسلامية الهادئة
   ctx.beginPath();
   ctx.moveTo(0, size);
   ctx.lineTo(0, 0);
@@ -177,69 +179,313 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-/**
- * توليد بطاقة الآية العمودية الفاخرة (شوكولاتة داكنة + إطار ذهبي + خط الشمرلي + Sahih International + موجة صوتية متزامنة)
- * بالمقاسات الدقيقة: 1080×1920 أو 2160×3840 (4K رأسي).
- */
-export interface ShamarliVideoSegment { image: Blob; audioUrls: string[]; }
-export async function recordShamarliVideoFile(segments: ShamarliVideoSegment[], fileName: string): Promise<File> {
-  if (!segments.length) throw new Error('لا توجد مقاطع للفيديو');
-  const canvas = document.createElement('canvas'); canvas.width = 1080; canvas.height = 1920;
-  const ctx = canvas.getContext('2d'); if (!ctx) throw new Error('تعذر إنشاء لوحة الفيديو');
-  const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-  const audioCtx = new AudioCtx(); const dest = audioCtx.createMediaStreamDestination();
-  const videoStream = (canvas as any).captureStream(30) as MediaStream;
-  const stream = new MediaStream([...videoStream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
-  const mimeType = ['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find((m) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m)) || '';
-  const recorder = new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 8000000, audioBitsPerSecond: 192000 } : undefined);
-  const chunks: BlobPart[] = []; recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-  const stopped = new Promise<void>((resolve) => { recorder.onstop = () => resolve(); });
-  const draw = async (blob: Blob) => { const bmp = await createImageBitmap(blob); ctx.fillStyle = '#2B1A12'; ctx.fillRect(0,0,1080,1920); const scale = Math.max(1080 / bmp.width, 1920 / bmp.height); const w = bmp.width * scale; const h = bmp.height * scale; ctx.drawImage(bmp, (1080 - w) / 2, (1920 - h) / 2, w, h); ctx.fillStyle = 'rgba(43,26,18,0.82)'; ctx.fillRect(0, 1780, 1080, 140); ctx.fillStyle = '#F7EEDB'; ctx.font = '700 44px sans-serif'; ctx.textAlign = 'center'; ctx.direction = 'rtl'; ctx.fillText('بواسطة روح وريحان', 540, 1870); bmp.close(); };
-  await draw(segments[0].image); recorder.start(250);
-  try {
-    for (const segment of segments) {
-      await draw(segment.image);
-      let played = false;
-      for (const url of segment.audioUrls) {
-        try {
-          const res = await fetch(url); if (!res.ok) continue;
-          const buf = await audioCtx.decodeAudioData(await res.arrayBuffer());
-          const src = audioCtx.createBufferSource(); src.buffer = buf; src.connect(dest);
-          const timer = window.setInterval(() => { void draw(segment.image); }, 500);
-          await new Promise<void>((resolve) => { src.onended = () => resolve(); src.start(); });
-          window.clearInterval(timer); played = true; break;
-        } catch {}
-      }
-      if (!played) await new Promise((r) => setTimeout(r, 3000));
-    }
-  } finally { recorder.stop(); await stopped; await audioCtx.close().catch(() => undefined); }
-  const type = recorder.mimeType || mimeType || 'video/webm';
-  const ext = type.includes('mp4') ? 'mp4' : 'webm';
-  return new File(chunks, fileName.replace(/\.(mp4|webm)$/i, '') + '.' + ext, { type });
+function drawLogoBadge(
+  ctx: CanvasRenderingContext2D,
+  logoImg: HTMLImageElement | null,
+  cx: number,
+  cy: number,
+  size: number,
+  s: number
+) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, size / 2, 0, Math.PI * 2);
+  ctx.fillStyle = '#0F3B2E';
+  ctx.fill();
+  ctx.clip();
+  if (logoImg) {
+    ctx.drawImage(logoImg, cx - size / 2, cy - size / 2, size, size);
+  } else {
+    // بديل هندسي لطيف بشعار هلال ذهبي إذا تعذّر تحميل الصورة
+    ctx.fillStyle = '#DFBA63';
+    ctx.beginPath();
+    ctx.arc(cx, cy, size * 0.28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0F3B2E';
+    ctx.beginPath();
+    ctx.arc(cx + size * 0.1, cy - size * 0.04, size * 0.24, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, size / 2 + 1.5 * s, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(201, 162, 75, 0.85)';
+  ctx.lineWidth = 2 * s;
+  ctx.stroke();
 }
-export async function renderShamarliCardBlob(
+
+export interface ShamarliCardLayoutCache {
+  width: number;
+  height: number;
+  s: number;
+  contentWidth: number;
+  mode: 'ready' | 'crop' | 'mixed' | 'error';
+  glyphLines: { tokens: { glyph: string; fontFamily: string; width: number }[]; width: number }[];
+  glyphFontSize: number;
+  glyphLineHeight: number;
+  glyphGap: number;
+  cropStrips: { canvas: HTMLCanvasElement; width: number; height: number }[];
+  cropScale: number;
+  cropLineGap: number;
+  ayahBlockHeight: number;
+  translationLines: string[];
+  translationFontSize: number;
+  translationLineHeight: number;
+  gapBetweenAyahAndTranslation: number;
+  contentStartY: number;
+  waveform: number[];
+  surahDisplay: string;
+  ayahRangeLabel: string;
+  errorReason: string;
+}
+
+/**
+ * حساب تخطيط البطاقة مسبقاً مرة واحدة (يُستخدم في الرسم الثابت وفي كل إطار من الفيديو بسرعة فائقة وبلا إعادة حساب)
+ */
+export function prepareShamarliCardLayout(
+  ctx: CanvasRenderingContext2D,
   options: ShamarliCardRenderOptions
-): Promise<Blob> {
+): ShamarliCardLayoutCache {
   const resolution = options.resolution || '1080x1920';
   const width = resolution === '2160x3840' ? 2160 : 1080;
   const height = resolution === '2160x3840' ? 3840 : 1920;
   const s = width / 1080;
+  const contentWidth = width - 160 * s;
 
-  if (typeof document !== 'undefined' && document.fonts) {
-    try {
-      await document.fonts.ready;
-    } catch {
-      // ignore
+  const startNum = options.ayahNumber;
+  const endNum = options.endAyahNumber && options.endAyahNumber > startNum
+    ? options.endAyahNumber
+    : startNum;
+
+  const surahDisplay = options.surahName.startsWith('سورة')
+    ? options.surahName
+    : `سورة ${options.surahName}`;
+  const ayahRangeLabel =
+    endNum > startNum
+      ? `الآيات ${toArabicDigits(startNum)} – ${toArabicDigits(endNum)}`
+      : `الآية ${toArabicDigits(startNum)}`;
+
+  const items =
+    options.glyphResults && options.glyphResults.length > 0
+      ? options.glyphResults
+      : [options.glyphResult];
+
+  const allReady = items.every((it) => it.status === 'ready');
+  const allCrop = items.every((it) => it.status === 'crop');
+  const hasError = items.some((it) => it.status === 'error');
+
+  const centerZoneTop = 270 * s;
+  const centerZoneBottom = 1356 * s;
+  const availableCenterH = centerZoneBottom - centerZoneTop;
+
+  const translation = options.translationText?.trim() || '';
+
+  let mode: ShamarliCardLayoutCache['mode'] = 'error';
+  let glyphLines: ShamarliCardLayoutCache['glyphLines'] = [];
+  let glyphFontSize = 104 * s;
+  let glyphLineHeight = 148 * s;
+  let glyphGap = 10 * s;
+  let cropStrips: { canvas: HTMLCanvasElement; width: number; height: number }[] = [];
+  let cropScale = 1;
+  let cropLineGap = 14 * s;
+  let ayahBlockHeight = 200 * s;
+  let errorReason = '';
+
+  const maxAyahHeight = translation ? availableCenterH * 0.65 : availableCenterH * 0.88;
+
+  if (hasError && !allReady && !allCrop) {
+    const errItem = items.find((it) => it.status === 'error');
+    errorReason =
+      errItem && errItem.status === 'error'
+        ? errItem.reason
+        : 'تحقّق من الاتصال بالإنترنت وحاول مرة أخرى.';
+    mode = 'error';
+    ayahBlockHeight = 200 * s;
+  } else if (allReady) {
+    mode = 'ready';
+    const tokens: GlyphToken[] = [];
+    for (const it of items) {
+      if (it.status !== 'ready') continue;
+      for (const seg of it.segments) {
+        for (const glyph of seg.glyphs) {
+          tokens.push({ glyph, fontFamily: seg.fontFamily });
+        }
+      }
+    }
+
+    // تصغير الخط تكيفياً من 108px حتى 22px لتتسع كل الآيات المحددة داخل البطاقة دون أي اقتطاع
+    for (let trySize = 108; trySize >= 22; trySize -= 4) {
+      const fSize = trySize * s;
+      const gap = Math.max(2 * s, trySize * 0.075 * s);
+      const lh = fSize * 1.44;
+      const wrapped = wrapGlyphLines(ctx, tokens, fSize, contentWidth, gap);
+      const h = wrapped.lines.length * lh;
+      glyphFontSize = fSize;
+      glyphGap = gap;
+      glyphLineHeight = lh;
+      glyphLines = wrapped.lines;
+      ayahBlockHeight = h;
+      if (h <= maxAyahHeight) break;
+    }
+  } else if (allCrop) {
+    mode = 'crop';
+    const allStrips: { canvas: HTMLCanvasElement; width: number; height: number }[] = [];
+    let baseGap = 14;
+    for (const it of items) {
+      if (it.status !== 'crop') continue;
+      baseGap = it.crop.lineGap || baseGap;
+      for (const st of it.crop.strips) {
+        allStrips.push({ canvas: st.canvas, width: st.width, height: st.height });
+      }
+    }
+    cropStrips = allStrips;
+    const maxStripW = Math.max(1, ...allStrips.map((st) => st.width));
+    const totalRawH =
+      allStrips.reduce((acc, st) => acc + st.height, 0) +
+      baseGap * Math.max(0, allStrips.length - 1);
+    const maxUpscale = (allStrips.length === 1 ? 2.1 : allStrips.length <= 3 ? 1.35 : 1.05) * s;
+    cropScale = Math.min(
+      maxUpscale,
+      contentWidth / maxStripW,
+      maxAyahHeight / Math.max(1, totalRawH)
+    );
+    cropLineGap = baseGap * cropScale;
+    ayahBlockHeight = Math.max(88 * s, totalRawH * cropScale);
+  } else {
+    // حالة نادرة تجمع آيات بخطوط وآيات مقصوصة (مثل نهاية آل عمران وبداية النساء)
+    mode = 'crop';
+    const allStrips: { canvas: HTMLCanvasElement; width: number; height: number }[] = [];
+    for (const it of items) {
+      if (it.status === 'crop') {
+        for (const st of it.crop.strips) {
+          allStrips.push({ canvas: st.canvas, width: st.width, height: st.height });
+        }
+      } else if (it.status === 'ready') {
+        const tmpTokens: GlyphToken[] = [];
+        for (const seg of it.segments) {
+          for (const g of seg.glyphs) tmpTokens.push({ glyph: g, fontFamily: seg.fontFamily });
+        }
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = Math.round(contentWidth);
+        const tCtx = tempCanvas.getContext('2d');
+        if (tCtx) {
+          const fSize = 72 * s;
+          const lh = fSize * 1.45;
+          const wrapped = wrapGlyphLines(tCtx, tmpTokens, fSize, contentWidth, 6 * s);
+          tempCanvas.height = Math.max(1, Math.round(wrapped.lines.length * lh));
+          tCtx.textBaseline = 'middle';
+          tCtx.textAlign = 'right';
+          tCtx.fillStyle = '#F7EEDB';
+          for (let li = 0; li < wrapped.lines.length; li++) {
+            const line = wrapped.lines[li];
+            let dx = tempCanvas.width / 2 + line.width / 2;
+            const ly = lh * (li + 0.5);
+            for (const tok of line.tokens) {
+              tCtx.font = `${fSize}px "${tok.fontFamily}"`;
+              tCtx.fillText(tok.glyph, dx, ly);
+              dx -= tok.width + 6 * s;
+            }
+          }
+          allStrips.push({
+            canvas: tempCanvas,
+            width: tempCanvas.width,
+            height: tempCanvas.height,
+          });
+        }
+      }
+    }
+    cropStrips = allStrips;
+    const maxStripW = Math.max(1, ...allStrips.map((st) => st.width));
+    const baseGap = 14;
+    const totalRawH =
+      allStrips.reduce((acc, st) => acc + st.height, 0) +
+      baseGap * Math.max(0, allStrips.length - 1);
+    cropScale = Math.min(1.2 * s, contentWidth / maxStripW, maxAyahHeight / Math.max(1, totalRawH));
+    cropLineGap = baseGap * cropScale;
+    ayahBlockHeight = Math.max(88 * s, totalRawH * cropScale);
+  }
+
+  let translationFontSize = 30 * s;
+  let translationLineHeight = 44 * s;
+  let translationLines: string[] = [];
+
+  if (translation) {
+    const remainingForTranslation = Math.max(
+      140 * s,
+      availableCenterH - ayahBlockHeight - 76 * s
+    );
+    ctx.direction = 'ltr';
+    for (let trySize = 30; trySize >= 14; trySize -= 2) {
+      const fSize = trySize * s;
+      const lh = fSize * 1.42;
+      ctx.font = `400 ${fSize}px Georgia, "Times New Roman", serif`;
+      const wrapped = wrapEnglishLines(ctx, translation, contentWidth * 0.96);
+      const h = wrapped.length * lh + 34 * s;
+      translationFontSize = fSize;
+      translationLineHeight = lh;
+      translationLines = wrapped;
+      if (h <= remainingForTranslation) break;
     }
   }
 
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    throw new Error('Canvas 2D context unavailable');
+  const gapBetweenAyahAndTranslation = translation ? 46 * s : 0;
+  const translationBlockHeight = translation
+    ? translationLines.length * translationLineHeight + 34 * s
+    : 0;
+  const totalCenterHeight =
+    ayahBlockHeight + gapBetweenAyahAndTranslation + translationBlockHeight;
+  const contentStartY =
+    centerZoneTop + Math.max(0, (availableCenterH - totalCenterHeight) / 2);
+
+  const waveform = buildDeterministicWaveform(
+    `${options.surahNumber}:${startNum}-${endNum}`,
+    52
+  );
+
+  return {
+    width,
+    height,
+    s,
+    contentWidth,
+    mode,
+    glyphLines,
+    glyphFontSize,
+    glyphLineHeight,
+    glyphGap,
+    cropStrips,
+    cropScale,
+    cropLineGap,
+    ayahBlockHeight,
+    translationLines,
+    translationFontSize,
+    translationLineHeight,
+    gapBetweenAyahAndTranslation,
+    contentStartY,
+    waveform,
+    surahDisplay,
+    ayahRangeLabel,
+    errorReason,
+  };
+}
+
+/**
+ * رسم بطاقة الشمرلي الفاخرة (شوكولاتة داكنة + إطار ذهبي + شعار واسم روح وريحان + «بواسطة روح وريحان»)
+ * مباشرة على أي Canvas 2D Context بدقة 1080×1920 أو 2160×3840.
+ */
+export function drawShamarliCardToContext(
+  ctx: CanvasRenderingContext2D,
+  layout: ShamarliCardLayoutCache,
+  params: {
+    reciterName: string;
+    progress: number;
+    currentTime: number;
+    duration: number;
+    logoImg: HTMLImageElement | null;
+    translationText: string | null;
   }
+): void {
+  const { width, height, s, contentWidth } = layout;
 
   // 1) الخلفية: شوكولاتة داكنة فاخرة بتدرّج عميق وإضاءة دافئة خافتة خلف الآية
   const bgGrad = ctx.createLinearGradient(0, 0, width * 0.4, height);
@@ -298,30 +544,45 @@ export async function renderShamarliCardBlob(
   drawCornerOrnament(ctx, cornerInset, cornerInset, 1, 1, cornerSize, goldPrimary);
   drawCornerOrnament(ctx, width - cornerInset, cornerInset, -1, 1, cornerSize, goldPrimary);
   drawCornerOrnament(ctx, cornerInset, height - cornerInset, 1, -1, cornerSize, goldPrimary);
-  drawCornerOrnament(ctx, width - cornerInset, height - cornerInset, -1, -1, cornerSize, goldPrimary);
+  drawCornerOrnament(
+    ctx,
+    width - cornerInset,
+    height - cornerInset,
+    -1,
+    -1,
+    cornerSize,
+    goldPrimary
+  );
 
-  // 3) الترويسة: اسم السورة ورقم الآية (خفيفة وراقية)
-  const contentWidth = width - 170 * s;
-  const surahHeaderY = 178 * s;
+  // 3) الترويسة: شعار روح وريحان + اسم التطبيق + اسم السورة ومدى الآيات
+  const appHeaderY = 122 * s;
+  const headerLogoSize = 44 * s;
+  ctx.save();
+  const headerBrand = 'تطبيق روح وريحان';
+  ctx.direction = 'rtl';
+  ctx.font = `700 ${24 * s}px "Tajawal", "Amiri", sans-serif`;
+  const hbW = ctx.measureText(headerBrand).width;
+  const hbTotal = headerLogoSize + 14 * s + hbW;
+  const hbStartX = width / 2 + hbTotal / 2;
+  drawLogoBadge(ctx, params.logoImg, hbStartX - headerLogoSize / 2, appHeaderY, headerLogoSize, s);
+  ctx.fillStyle = 'rgba(247, 238, 219, 0.88)';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(headerBrand, hbStartX - headerLogoSize - 14 * s, appHeaderY + 1 * s);
+  ctx.restore();
 
+  const surahHeaderY = 186 * s;
   ctx.save();
   ctx.direction = 'rtl';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#DFBA63';
   ctx.font = `700 ${36 * s}px "Amiri", "Tajawal", "Noto Naskh Arabic", serif`;
-  const surahDisplay = options.surahName.startsWith('سورة')
-    ? options.surahName
-    : `سورة ${options.surahName}`;
-  ctx.fillText(
-    `${surahDisplay}  •  الآية ${toArabicDigits(options.ayahNumber)}`,
-    width / 2,
-    surahHeaderY
-  );
+  ctx.fillText(`${layout.surahDisplay}  •  ${layout.ayahRangeLabel}`, width / 2, surahHeaderY);
   ctx.restore();
 
   // فاصل ذهبي دقيق مع معين صغير في المنتصف
-  const dividerY = 232 * s;
+  const dividerY = 234 * s;
   ctx.strokeStyle = 'rgba(201, 162, 75, 0.42)';
   ctx.lineWidth = 1.5 * s;
   ctx.beginPath();
@@ -338,134 +599,48 @@ export async function renderShamarliCardBlob(
   ctx.fillRect(-5 * s, -5 * s, 10 * s, 10 * s);
   ctx.restore();
 
-  // 4) منطقة الآية والترجمة (الآية هي أكبر عنصر على البطاقة)
-  const centerZoneTop = 278 * s;
-  const centerZoneBottom = 1350 * s;
-  const availableCenterH = centerZoneBottom - centerZoneTop;
+  // 4) منطقة الآيات بخط الشمرلي (أكبر عنصر في البطاقة) والترجمة الإنجليزية أسفلها
+  let cursorY = layout.contentStartY;
 
-  const translation = options.translationText?.trim() || '';
-  const isShamarliReady = options.glyphResult.status === 'ready';
-  const isShamarliCrop = options.glyphResult.status === 'crop';
-
-  let ayahBlockHeight = 0;
-  let glyphFontSize = 104 * s;
-  let glyphLineHeight = 148 * s;
-  let glyphLines: { tokens: { glyph: string; fontFamily: string; width: number }[]; width: number }[] =
-    [];
-  let glyphGap = 10 * s;
-
-  let cropScale = 1;
-  let cropLineGap = 14;
-
-  let translationFontSize = 31 * s;
-  let translationLineHeight = 46 * s;
-  let translationLines: string[] = [];
-
-  if (options.glyphResult.status === 'ready') {
-    const tokens: GlyphToken[] = [];
-    for (const seg of options.glyphResult.segments) {
-      for (const glyph of seg.glyphs) {
-        tokens.push({ glyph, fontFamily: seg.fontFamily });
-      }
-    }
-
-    // ضبط حجم خط الشمرلي والترجمة تكيفياً لتفادي أي قص مهما طال النص
-    const maxAyahHeight = translation ? availableCenterH * 0.64 : availableCenterH * 0.85;
-    for (let trySize = 112; trySize >= 44; trySize -= 6) {
-      const fSize = trySize * s;
-      const gap = Math.max(4 * s, trySize * 0.08 * s);
-      const lh = fSize * 1.48;
-      const wrapped = wrapGlyphLines(ctx, tokens, fSize, contentWidth, gap);
-      const h = wrapped.lines.length * lh;
-      glyphFontSize = fSize;
-      glyphGap = gap;
-      glyphLineHeight = lh;
-      glyphLines = wrapped.lines;
-      ayahBlockHeight = h;
-      if (h <= maxAyahHeight) break;
-    }
-  } else if (options.glyphResult.status === 'crop') {
-    const { strips, lineGap } = options.glyphResult.crop;
-    const maxStripW = Math.max(1, ...strips.map((st) => st.width));
-    const totalRawH =
-      strips.reduce((acc, st) => acc + st.height, 0) +
-      lineGap * Math.max(0, strips.length - 1);
-    const maxAyahHeight = translation ? availableCenterH * 0.66 : availableCenterH * 0.86;
-    const maxUpscale = (strips.length === 1 ? 2.15 : 1.38) * s;
-    cropScale = Math.min(maxUpscale, contentWidth / maxStripW, maxAyahHeight / Math.max(1, totalRawH));
-    cropLineGap = lineGap * cropScale;
-    ayahBlockHeight = Math.max(96 * s, totalRawH * cropScale);
-  } else {
-    ayahBlockHeight = 200 * s;
-  }
-
-  if (translation) {
-    const remainingForTranslation = Math.max(150 * s, availableCenterH - ayahBlockHeight - 92 * s);
-    ctx.direction = 'ltr';
-    for (let trySize = 32; trySize >= 19; trySize -= 2) {
-      const fSize = trySize * s;
-      const lh = fSize * 1.5;
-      ctx.font = `400 ${fSize}px Georgia, "Times New Roman", serif`;
-      const wrapped = wrapEnglishLines(ctx, translation, contentWidth * 0.94);
-      const h = wrapped.length * lh + 38 * s;
-      translationFontSize = fSize;
-      translationLineHeight = lh;
-      translationLines = wrapped;
-      if (h <= remainingForTranslation) break;
-    }
-  }
-
-  const gapBetweenAyahAndTranslation = translation ? 56 * s : 0;
-  const translationBlockHeight = translation
-    ? translationLines.length * translationLineHeight + 38 * s
-    : 0;
-  const totalCenterHeight = ayahBlockHeight + gapBetweenAyahAndTranslation + translationBlockHeight;
-  let cursorY = centerZoneTop + Math.max(0, (availableCenterH - totalCenterHeight) / 2);
-
-  if (isShamarliReady) {
-    // رسم رموز الشمرلي RTL بترتيب القراءة الأصلي (كل رمز بخط صفحته الفعلي)
+  if (layout.mode === 'ready') {
     ctx.save();
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'right';
     ctx.fillStyle = '#F7EEDB';
 
-    for (let li = 0; li < glyphLines.length; li += 1) {
-      const line = glyphLines[li];
-      const lineY = cursorY + glyphLineHeight * (li + 0.5);
-      // نبدأ من اليمين بحيث يكون السطر متمركزاً أفقياً تماماً
+    for (let li = 0; li < layout.glyphLines.length; li += 1) {
+      const line = layout.glyphLines[li];
+      const lineY = cursorY + layout.glyphLineHeight * (li + 0.5);
       let drawX = width / 2 + line.width / 2;
       for (const tok of line.tokens) {
-        ctx.font = `${glyphFontSize}px "${tok.fontFamily}"`;
+        ctx.font = `${layout.glyphFontSize}px "${tok.fontFamily}"`;
         ctx.fillText(tok.glyph, drawX, lineY);
-        drawX -= tok.width + glyphGap;
+        drawX -= tok.width + layout.glyphGap;
       }
     }
     ctx.restore();
-    cursorY += ayahBlockHeight;
-  } else if (isShamarliCrop && options.glyphResult.status === 'crop') {
-    // رسم سطور الآية المقتصة من المصحف الشمرلي الأصلي 522 بالحبر العاجي الفاتح (#F7EEDB)
-    const { strips } = options.glyphResult.crop;
+    cursorY += layout.ayahBlockHeight;
+  } else if (layout.mode === 'crop') {
     const totalDrawH =
-      strips.reduce((acc, st) => acc + st.height * cropScale, 0) +
-      cropLineGap * Math.max(0, strips.length - 1);
-    let drawY = cursorY + Math.max(0, (ayahBlockHeight - totalDrawH) / 2);
+      layout.cropStrips.reduce((acc, st) => acc + st.height * layout.cropScale, 0) +
+      layout.cropLineGap * Math.max(0, layout.cropStrips.length - 1);
+    let drawY = cursorY + Math.max(0, (layout.ayahBlockHeight - totalDrawH) / 2);
 
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    for (const strip of strips) {
-      const dw = strip.width * cropScale;
-      const dh = strip.height * cropScale;
+    for (const strip of layout.cropStrips) {
+      const dw = strip.width * layout.cropScale;
+      const dh = strip.height * layout.cropScale;
       const drawX = (width - dw) / 2;
       ctx.drawImage(strip.canvas, drawX, drawY, dw, dh);
-      drawY += dh + cropLineGap;
+      drawY += dh + layout.cropLineGap;
     }
     ctx.restore();
-    cursorY += ayahBlockHeight;
+    cursorY += layout.ayahBlockHeight;
   } else {
-    // حالة تعذّر الشبكة فقط
     const boxW = contentWidth * 0.9;
-    const boxH = ayahBlockHeight;
+    const boxH = layout.ayahBlockHeight;
     const boxX = (width - boxW) / 2;
     const boxY = cursorY;
 
@@ -486,28 +661,27 @@ export async function renderShamarliCardBlob(
 
     ctx.fillStyle = 'rgba(247, 238, 219, 0.85)';
     ctx.font = `400 ${22 * s}px "Tajawal", "Noto Sans Arabic", sans-serif`;
-    const noticeMsg =
-      options.glyphResult.status === 'error'
-        ? options.glyphResult.reason
-        : 'تحقّق من الاتصال بالإنترنت وحاول مرة أخرى.';
-    const noticeLines = wrapArabicNoticeLines(ctx, noticeMsg, boxW - 70 * s);
+    const noticeLines = wrapArabicNoticeLines(
+      ctx,
+      layout.errorReason || 'تحقّق من الاتصال بالإنترنت وحاول مرة أخرى.',
+      boxW - 70 * s
+    );
     noticeLines.slice(0, 3).forEach((nLine, idx) => {
       ctx.fillText(nLine, width / 2, boxY + 114 * s + idx * 34 * s);
     });
     ctx.restore();
-    cursorY += ayahBlockHeight;
+    cursorY += layout.ayahBlockHeight;
   }
 
-  // 5) الترجمة الإنجليزية الكاملة Sahih International مباشرة أسفل الآية
-  if (translation && translationLines.length > 0) {
-    cursorY += gapBetweenAyahAndTranslation;
+  // 5) الترجمة الإنجليزية الكاملة Sahih International أسفل الآية/الآيات
+  if (params.translationText && layout.translationLines.length > 0) {
+    cursorY += layout.gapBetweenAyahAndTranslation;
 
-    // فاصل دقيق بين الآية والترجمة
     ctx.strokeStyle = 'rgba(201, 162, 75, 0.30)';
     ctx.lineWidth = 1.2 * s;
     ctx.beginPath();
-    ctx.moveTo(width / 2 - 90 * s, cursorY - 26 * s);
-    ctx.lineTo(width / 2 + 90 * s, cursorY - 26 * s);
+    ctx.moveTo(width / 2 - 90 * s, cursorY - 22 * s);
+    ctx.lineTo(width / 2 + 90 * s, cursorY - 22 * s);
     ctx.stroke();
 
     ctx.save();
@@ -515,24 +689,27 @@ export async function renderShamarliCardBlob(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     ctx.fillStyle = '#E6D8BE';
-    ctx.font = `400 ${translationFontSize}px Georgia, "Times New Roman", serif`;
+    ctx.font = `400 ${layout.translationFontSize}px Georgia, "Times New Roman", serif`;
 
-    translationLines.forEach((line, idx) => {
-      ctx.fillText(line, width / 2, cursorY + idx * translationLineHeight);
+    layout.translationLines.forEach((line, idx) => {
+      ctx.fillText(line, width / 2, cursorY + idx * layout.translationLineHeight);
     });
 
     ctx.fillStyle = 'rgba(223, 186, 99, 0.78)';
-    ctx.font = `500 ${19 * s}px "Georgia", serif`;
+    ctx.font = `500 ${18 * s}px "Georgia", serif`;
     ctx.fillText(
       '— Sahih International',
       width / 2,
-      cursorY + translationLines.length * translationLineHeight + 12 * s
+      cursorY + layout.translationLines.length * layout.translationLineHeight + 10 * s
     );
     ctx.restore();
   }
 
   // 6) منطقة القارئ والموجة الصوتية الذهبية المتزامنة مع التلاوة
-  const clampedProgress = Math.max(0, Math.min(1, Number.isFinite(options.progress) ? options.progress : 0));
+  const clampedProgress = Math.max(
+    0,
+    Math.min(1, Number.isFinite(params.progress) ? params.progress : 0)
+  );
   const audioPanelY = 1400 * s;
   const audioPanelW = contentWidth * 0.94;
   const audioPanelH = 264 * s;
@@ -546,20 +723,14 @@ export async function renderShamarliCardBlob(
   ctx.lineWidth = 1.4 * s;
   ctx.stroke();
 
-  // اسم القارئ الفعلي
   ctx.direction = 'rtl';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#F7EEDB';
   ctx.font = `700 ${28 * s}px "Tajawal", "Noto Sans Arabic", sans-serif`;
-  ctx.fillText(options.reciterName, width / 2, audioPanelY + 50 * s);
+  ctx.fillText(params.reciterName, width / 2, audioPanelY + 50 * s);
 
-  // الموجة الصوتية الأنيقة (الجزء المتلوّ باللون الذهبي)
-  const barCount = 52;
-  const waveform = buildDeterministicWaveform(
-    `${options.surahNumber}:${options.ayahNumber}`,
-    barCount
-  );
+  const barCount = layout.waveform.length;
   const waveW = audioPanelW - 92 * s;
   const waveStartX = audioPanelX + (audioPanelW - waveW) / 2;
   const waveCenterY = audioPanelY + 132 * s;
@@ -569,8 +740,8 @@ export async function renderShamarliCardBlob(
 
   for (let i = 0; i < barCount; i += 1) {
     const ratio = i / Math.max(1, barCount - 1);
-    const isPlayed = ratio <= clampedProgress;
-    const h = Math.max(10 * s, waveform[i] * maxBarH);
+    const isPlayed = clampedProgress > 0 && ratio <= clampedProgress;
+    const h = Math.max(10 * s, layout.waveform[i] * maxBarH);
     const bx = waveStartX + i * step + (step - barW) / 2;
     const by = waveCenterY - h / 2;
     drawRoundedRect(ctx, bx, by, barW, h, barW / 2);
@@ -585,7 +756,6 @@ export async function renderShamarliCardBlob(
     ctx.fill();
   }
 
-  // شريط التقدم الرفيع + نقطة ذهبية + التوقيت
   const trackW = waveW;
   const trackX = waveStartX;
   const trackY = audioPanelY + 196 * s;
@@ -612,63 +782,75 @@ export async function renderShamarliCardBlob(
   ctx.stroke();
 
   ctx.direction = 'ltr';
-  ctx.font = `500 ${21 * s}px system-ui, -apple-system, sans-serif`;
+  ctx.font = `600 ${21 * s}px system-ui, -apple-system, sans-serif`;
   ctx.fillStyle = '#DFBA63';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillText(formatAudioClock(options.currentTime), trackX, trackY + 18 * s);
+  ctx.fillText(formatAudioClock(params.currentTime), trackX, trackY + 18 * s);
 
   ctx.fillStyle = 'rgba(247, 238, 219, 0.72)';
   ctx.textAlign = 'right';
-  ctx.fillText(formatAudioClock(options.duration), trackX + trackW, trackY + 18 * s);
+  ctx.fillText(formatAudioClock(params.duration), trackX + trackW, trackY + 18 * s);
   ctx.restore();
 
-  // 7) التذييل: شعار روح وريحان الأصلي (أخضر وذهبي) + الاسم بحجم هادئ لا ينافس الآية
-  const footerCenterY = 1766 * s;
-  const logoImg = await loadImage(options.logoUrl || '/logo.png');
-  const logoSize = 68 * s;
+  // 7) التذييل: شعار روح وريحان الأصلي + عبارة «بواسطة روح وريحان»
+  const footerCenterY = 1768 * s;
+  const logoSize = 62 * s;
 
   ctx.save();
-  const labelText = 'رَوْحٌ وَرَيْحَانٌ';
+  const labelText = 'بواسطة روح وريحان';
   ctx.direction = 'rtl';
   ctx.font = `700 ${28 * s}px "Amiri", "Tajawal", serif`;
   const labelW = ctx.measureText(labelText).width;
   const totalBrandW = logoSize + 18 * s + labelW;
   const brandStartX = width / 2 + totalBrandW / 2;
 
-  // الشعار الدائري الأصلي على يمين الاسم
-  const logoCx = brandStartX - logoSize / 2;
-  const logoCy = footerCenterY;
+  drawLogoBadge(ctx, params.logoImg, brandStartX - logoSize / 2, footerCenterY, logoSize, s);
 
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(logoCx, logoCy, logoSize / 2, 0, Math.PI * 2);
-  ctx.fillStyle = '#0F3B2E';
-  ctx.fill();
-  ctx.clip();
-  if (logoImg) {
-    ctx.drawImage(
-      logoImg,
-      logoCx - logoSize / 2,
-      logoCy - logoSize / 2,
-      logoSize,
-      logoSize
-    );
-  }
-  ctx.restore();
-
-  ctx.beginPath();
-  ctx.arc(logoCx, logoCy, logoSize / 2 + 1.5 * s, 0, Math.PI * 2);
-  ctx.strokeStyle = 'rgba(201, 162, 75, 0.85)';
-  ctx.lineWidth = 2 * s;
-  ctx.stroke();
-
-  // اسم التطبيق بخط هادئ بجوار الشعار
-  ctx.fillStyle = 'rgba(247, 238, 219, 0.88)';
+  ctx.fillStyle = 'rgba(247, 238, 219, 0.90)';
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
   ctx.fillText(labelText, brandStartX - logoSize - 18 * s, footerCenterY + 2 * s);
   ctx.restore();
+}
+
+/**
+ * توليد صورة بطاقة الآية/الآيات العمودية الفاخرة (PNG) بدقة 1080×1920 أو 2160×3840.
+ */
+export async function renderShamarliCardBlob(
+  options: ShamarliCardRenderOptions
+): Promise<Blob> {
+  if (typeof document !== 'undefined' && document.fonts) {
+    try {
+      await document.fonts.ready;
+    } catch {
+      // ignore
+    }
+  }
+
+  const resolution = options.resolution || '1080x1920';
+  const width = resolution === '2160x3840' ? 2160 : 1080;
+  const height = resolution === '2160x3840' ? 3840 : 1920;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Canvas 2D context unavailable');
+  }
+
+  const logoImg = await loadCardImage(options.logoUrl || '/logo.png');
+  const layout = prepareShamarliCardLayout(ctx, options);
+
+  drawShamarliCardToContext(ctx, layout, {
+    reciterName: options.reciterName || '',
+    progress: options.progress,
+    currentTime: options.currentTime,
+    duration: options.duration,
+    logoImg,
+    translationText: options.translationText,
+  });
 
   return await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(

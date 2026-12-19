@@ -95,6 +95,10 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const backdropPointerDownRef = useRef<boolean>(false);
   const [activeCardAyah, setActiveCardAyah] = useState<ShamarliAudioCardAyah>(selectedAyah);
+  const [shamarliRange, setShamarliRange] = useState<{ start: number; end: number }>({
+    start: selectedAyah.numberInSurah,
+    end: selectedAyah.numberInSurah,
+  });
 
   // عند فتح النافذة: اعرض الآية النشطة إن كانت التلاوة تعمل، وإلا فاعرض الآية التي فُتحت عليها النافذة
   useEffect(() => {
@@ -481,7 +485,11 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
                       activeShamarliAyah.surah.name.startsWith('سورة')
                         ? activeShamarliAyah.surah.name
                         : `سورة ${activeShamarliAyah.surah.name}`
-                    } — الآية ${toEasternArabicDigits(activeShamarliAyah.numberInSurah)}`
+                    } — ${
+                      shamarliRange.end > shamarliRange.start
+                        ? `الآيات ${toEasternArabicDigits(shamarliRange.start)} - ${toEasternArabicDigits(shamarliRange.end)}`
+                        : `الآية ${toEasternArabicDigits(activeShamarliAyah.numberInSurah)}`
+                    }`
                   : fullRangeRef}
               </p>
             </div>
@@ -635,6 +643,11 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
             isPlaying={isPlayingAudio}
             ayahTiming={ayahTiming}
             onTogglePlayPause={onTogglePlayPause}
+            onRangeChange={(start, end) =>
+              setShamarliRange((prev) =>
+                prev.start === start && prev.end === end ? prev : { start, end }
+              )
+            }
             onNotify={onNotify}
             showExportControls
           />

@@ -175,20 +175,20 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
         style={
           isControlsVisible
             ? {
-                backgroundColor: 'var(--mushaf-bar-bg, rgba(244, 235, 215, 0.94))',
+                backgroundColor: 'var(--mushaf-bar-bg, rgba(244, 235, 215, 0.96))',
                 borderColor: 'var(--mushaf-bar-border, #C5B58B)',
                 color: 'var(--mushaf-meta-text, #263628)',
               }
             : undefined
         }
-        className={`w-full shrink-0 overflow-hidden transition-all duration-200 flex items-center justify-between gap-1.5 ${
+        className={`w-full shrink-0 overflow-hidden transition-all duration-200 flex items-center justify-between gap-2 ${
           isControlsVisible
-            ? 'h-[42px] px-2.5 sm:px-4 border-b opacity-100 pointer-events-auto'
+            ? 'min-h-[46px] py-1.5 px-3 sm:px-4 border-b opacity-100 pointer-events-auto shadow-sm'
             : 'h-0 min-h-0 p-0 m-0 border-b-0 opacity-0 pointer-events-none'
         }`}
       >
         {/* اليمين: الجزء الحالي + اسم السورة ورقم ترتيبها */}
-        <div className="flex items-center gap-1.5 min-w-0">
+        <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
           <button
             type="button"
             data-testid="mushaf-top-juz-corner"
@@ -197,14 +197,14 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
               onOpenJuzModal();
             }}
             title={`${currentJuzVerbal} — اضغط لفتح فهرس الأجزاء`}
-            className="inline-flex items-center h-[30px] px-2 sm:px-2.5 rounded-xl border text-[11px] sm:text-[12.5px] font-extrabold whitespace-nowrap shrink-0 cursor-pointer select-none transition-colors hover:brightness-95 active:scale-95"
+            className="inline-flex items-center h-[32px] px-2 sm:px-2.5 rounded-xl border text-[11px] sm:text-[12.5px] font-extrabold whitespace-nowrap shrink-0 cursor-pointer select-none transition-colors hover:brightness-95 active:scale-95"
             style={{
               backgroundColor: 'var(--mushaf-bar-btn-bg, #FCF8EE)',
               borderColor: 'var(--mushaf-meta-border, #C7AE77)',
               color: 'var(--mushaf-meta-text, #263628)',
             }}
           >
-            <span>{currentJuzVerbal}</span>
+            <span className="truncate">{currentJuzVerbal}</span>
           </button>
 
           <button
@@ -215,14 +215,14 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
               onOpenSurahModal();
             }}
             title={`سورة ${currentSurahName} (${toArabicDigits(currentSurahNumber)}) — اضغط لفتح فهرس السور`}
-            className="inline-flex items-center gap-1 h-[30px] px-2 sm:px-2.5 rounded-xl border text-[11.5px] sm:text-[13px] font-extrabold min-w-0 cursor-pointer select-none transition-colors hover:brightness-95 active:scale-95"
+            className="inline-flex items-center gap-1 h-[32px] px-2.5 sm:px-3 rounded-xl border text-[11.5px] sm:text-[13px] font-extrabold min-w-0 flex-1 max-w-[210px] sm:max-w-xs cursor-pointer select-none transition-colors hover:brightness-95 active:scale-95"
             style={{
               backgroundColor: 'var(--mushaf-bar-btn-bg, #FCF8EE)',
               borderColor: 'var(--mushaf-meta-border, #C7AE77)',
               color: 'var(--mushaf-meta-text, #263628)',
             }}
           >
-            <span className="font-surah-title text-[13.5px] sm:text-[15px] leading-none truncate">
+            <span className="font-surah-title text-[13px] sm:text-[14.5px] leading-none truncate">
               سورة {currentSurahName}
             </span>
             <span
@@ -236,7 +236,7 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
         </div>
 
         {/* اليسار: الحزب الحالي + دائرتا (ف) و(س) الصغيرتان */}
-        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             data-testid="mushaf-hizb-badge"
@@ -246,7 +246,7 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
             }}
             title={hizbFullLabel || `الحزب ${toArabicDigits(hizbNum)}`}
             aria-label={hizbFullLabel || `الحزب ${toArabicDigits(hizbNum)}`}
-            className="inline-flex items-center gap-1 h-[30px] px-2 sm:px-2.5 rounded-xl border text-[11px] sm:text-[12px] font-extrabold whitespace-nowrap cursor-pointer select-none transition-colors hover:brightness-95 active:scale-95"
+            className="inline-flex items-center gap-1 h-[32px] px-2 sm:px-2.5 rounded-xl border text-[11px] sm:text-[12px] font-extrabold whitespace-nowrap cursor-pointer select-none transition-colors hover:brightness-95 active:scale-95"
             style={{
               backgroundColor: 'var(--mushaf-bar-btn-bg, #FCF8EE)',
               borderColor: 'var(--mushaf-meta-border, #C7AE77)',
@@ -254,7 +254,7 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
             }}
           >
             <span className="text-[#1B6B3A]">الحزب {toArabicDigits(hizbNum)}</span>
-            {quarterFraction && <span className="opacity-80">({quarterFraction})</span>}
+            {quarterFraction && <span className="opacity-80 hidden sm:inline">({quarterFraction})</span>}
           </button>
 
           {/* دائرة (ف) لفضل السورة */}
@@ -272,7 +272,7 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
               borderColor: 'var(--mushaf-meta-border, #C7AE77)',
               color: '#1B6B3A',
             }}
-            className="w-[26px] h-[26px] sm:w-[28px] sm:h-[28px] rounded-full border flex items-center justify-center text-[12px] sm:text-[13px] font-extrabold leading-none cursor-pointer select-none hover:brightness-95 active:scale-95 transition-all"
+            className="w-[28px] h-[28px] sm:w-[30px] sm:h-[30px] rounded-full border flex items-center justify-center text-[12px] sm:text-[13px] font-extrabold leading-none cursor-pointer select-none hover:brightness-95 active:scale-95 transition-all shrink-0"
           >
             ف
           </button>
@@ -292,7 +292,7 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
               borderColor: 'var(--mushaf-meta-border, #C7AE77)',
               color: '#1B6B3A',
             }}
-            className="w-[26px] h-[26px] sm:w-[28px] sm:h-[28px] rounded-full border flex items-center justify-center text-[12px] sm:text-[13px] font-extrabold leading-none cursor-pointer select-none hover:brightness-95 active:scale-95 transition-all"
+            className="w-[28px] h-[28px] sm:w-[30px] sm:h-[30px] rounded-full border flex items-center justify-center text-[12px] sm:text-[13px] font-extrabold leading-none cursor-pointer select-none hover:brightness-95 active:scale-95 transition-all shrink-0"
           >
             س
           </button>

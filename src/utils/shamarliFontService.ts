@@ -9,11 +9,9 @@ import { ShamarliAyahCropData, loadShamarliAyahCrop } from './shamarliPageCroppe
  * - لا استبدال بخط عربي عادي يدّعي أنه الشمرلي لأي آية من المصحف.
  */
 
-export const SHAMARLI_FONT_MAP_URL =
-  'https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-shamarli-fonts/main/shamarli-glyph-map.json';
+export const SHAMARLI_FONT_MAP_URL = '/data/shamarli-glyph-map.json';
 
-export const SHAMARLI_FONT_BASE_URL =
-  'https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-shamarli-fonts/main/fonts';
+export const SHAMARLI_FONT_BASE_URL = '/fonts/shamarli';
 
 export const SAHIH_INTERNATIONAL_API_BASE = 'https://api.alquran.cloud/v1/ayah';
 

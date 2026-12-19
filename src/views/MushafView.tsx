@@ -1850,7 +1850,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
   } | null>(null);
   const [highlightedWord, setHighlightedWord] = useState(-1);
   useEffect(() => {
-    const playingThis = isPlayingAyahAudio && selectedAyah && playingAyahNumber === ((selectedAyah as any).number ?? selectedAyah.ayahNumber);
+    const playingThis = isPlayingAyahAudio && selectedAyah && playingAyahNumber === ((selectedAyah as any).number ?? (selectedAyah as any).numberInSurah ?? 1);
     if (!playingThis || !selectedAyah) { setHighlightedWord(-1); return; }
     const words = (selectedAyah.text || '').trim().split(/\s+/).filter(Boolean);
     if (!words.length) return;
@@ -2361,7 +2361,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
       targetPosition?: 'first' | 'last',
       options?: { preservePlayback?: boolean }
     ) => {
-      const preservePlayback = Boolean(options?.preservePlayback) || isPlayingAyahAudioRef.current || playingAyahRef.current !== null; // قلب الصفحة لا يُسكت التلاوة؛ لا يقف الصوت إلا بإيقاف المستخدم حتى نهاية السورة
+      const preservePlayback = Boolean(options?.preservePlayback) || isPlayingAyahAudioRef.current || playingAyahNumber !== null; // قلب الصفحة لا يُسكت التلاوة؛ لا يقف الصوت إلا بإيقاف المستخدم حتى نهاية السورة
       const ed = activeMushafEditionRef.current;
       const clamped = Math.max(ed.minPage, Math.min(ed.maxPage, Math.floor(newPage) || ed.minPage));
       currentPageRef.current = clamped;

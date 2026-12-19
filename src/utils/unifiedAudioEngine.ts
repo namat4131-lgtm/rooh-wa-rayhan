@@ -763,7 +763,12 @@ class UnifiedAudioEngine {
   } {
     const audio = this.primaryAudio;
     const currentTime = audio && Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
-    const duration = audio && Number.isFinite(audio.duration) ? audio.duration : 0;
+    const duration =
+      audio && Number.isFinite(audio.duration) && audio.duration > 0
+        ? audio.duration
+        : this.activeTrack?.durationSeconds && this.activeTrack.durationSeconds > 0
+          ? this.activeTrack.durationSeconds
+          : 0;
     const isPlaying = Boolean(audio && !audio.paused && !audio.ended);
     return {
       currentTime,

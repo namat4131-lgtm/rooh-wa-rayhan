@@ -58,11 +58,13 @@ async function fetchMp3Buffer(url: string, timeoutMs = 15000): Promise<ArrayBuff
   }
 }
 
+export const CORS_FALLBACK_RECITER_NAME = 'مشاري راشد العفاسي (بديل متاح)';
+
 export function getAyahAudioUrlCandidates(
   reciter: Reciter,
   surahNumber: number,
   ayahNumberInSurah: number,
-  globalAyahNumber: number
+  _globalAyahNumber: number
 ): string[] {
   const urls: string[] = [];
   const s = String(surahNumber).padStart(3, '0');
@@ -72,9 +74,10 @@ export function getAyahAudioUrlCandidates(
     urls.push(`https://everyayah.com/data/${reciter.everyAyahFolder}/${s}${a}.mp3`);
   }
 
-  // بديل موثوق يدعم CORS لتلاوة الآية المفردة إذا تعذّر مجلد القارئ
-  if (globalAyahNumber >= 1 && globalAyahNumber <= 6236) {
-    urls.push(`https://cdn.islamic.network/quran/audio/128/ar.alafasy/${globalAyahNumber}.mp3`);
+  // بديل موثوق يدعم CORS بالكامل (access-control-allow-origin: *) لتلاوة الآية المفردة
+  const fallbackUrl = `https://everyayah.com/data/Alafasy_128kbps/${s}${a}.mp3`;
+  if (!urls.includes(fallbackUrl)) {
+    urls.push(fallbackUrl);
   }
 
   return urls;

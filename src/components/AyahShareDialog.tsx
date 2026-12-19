@@ -438,13 +438,13 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
           onClose();
         }
       }}
-      className="fixed inset-0 z-[75] bg-black/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
+      className="fixed inset-0 z-[75] bg-black/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center px-0 pt-0 pb-[calc(0.875rem_+_env(safe-area-inset-bottom,0px))] sm:p-4 animate-fade-in"
     >
       <div
         onPointerDown={(e) => e.stopPropagation()}
         onTouchStart={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-[440px] max-h-[92dvh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] border p-4 sm:p-5 shadow-2xl space-y-4"
+        className="w-full sm:max-w-[440px] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-1.75rem)] overflow-y-auto overscroll-contain rounded-[28px] border px-4 pt-4 pb-[calc(1.25rem_+_env(safe-area-inset-bottom,0px))] sm:p-5 shadow-2xl space-y-4"
         style={{
           backgroundColor: 'var(--theme-surface)',
           borderColor: 'var(--theme-border)',

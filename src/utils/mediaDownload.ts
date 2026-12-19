@@ -28,7 +28,7 @@ export const IMAGE_SHARE_FALLBACK_TOAST =
 
 const pendingRevokeTimers = new Set<number>();
 
-function scheduleRevokeObjectUrl(url: string, delayMs = 150): void {
+function scheduleRevokeObjectUrl(url: string, delayMs = 60000): void {
   if (typeof window === 'undefined') return;
   const timerId = window.setTimeout(() => {
     pendingRevokeTimers.delete(timerId);
@@ -256,4 +256,40 @@ export function buildSafeMediaFileName(baseName: string, ext: string): string {
 
 export function getVideoFileExtension(mimeType: string): 'mp4' | 'webm' {
   return mimeType.toLowerCase().includes('mp4') ? 'mp4' : 'webm';
+}
+
+
+/**
+ * حفظ الفيديو بحيث يظهر في الاستديو/المعرض على الهاتف:
+ * المتصفح لا يستطيع الكتابة مباشرة في MediaStore، لذلك على الهاتف نفتح
+ * ورقة مشاركة النظام بالملف نفسه ليختار المستخدم «حفظ في الجهاز/الصور»،
+ * وعلى الحاسوب أو عند تعذر المشاركة ننزّل الملف مباشرة (MP4 يُفهرس في المعرض).
+ */
+export async function saveVideoToGallery(
+  blob: Blob,
+  fileName: string,
+): Promise<BlobDownloadResult> {
+  const isMobile =
+    typeof navigator !== 'undefined' &&
+    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  if (isMobile && typeof navigator !== 'undefined' && 'share' in navigator) {
+    try {
+      const file = new File([blob], fileName, {
+        type: blob.type || 'video/mp4',
+      });
+      const nav = navigator as Navigator & {
+        canShare?: (data: ShareData) => boolean;
+      };
+      if (!nav.canShare || nav.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: 'حفظ الفيديو في المعرض',
+        });
+        return { ok: true };
+      }
+    } catch (err) {
+      if (isAbortError(err)) return { ok: false, error: 'aborted' };
+    }
+  }
+  return downloadBlobToDevice(blob, fileName);
 }

@@ -8,6 +8,7 @@ import {
   MicOff,
   Palette,
   RotateCcw,
+  Search,
   Volume2,
 } from 'lucide-react';
 import type { MushafEditionDefinition } from '../data/mushafEditions';
@@ -75,6 +76,7 @@ export interface UnifiedMushafStageProps {
   onImageError: (e: React.SyntheticEvent<HTMLImageElement>) => void;
   onRetryImage: () => void;
   onToggleAyah: (ayah: PageAyah) => void;
+  onOpenSearch: () => void;
 }
 
 /**
@@ -140,6 +142,7 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
   onImageError,
   onRetryImage,
   onToggleAyah,
+  onOpenSearch,
 }) => {
   const isShamarliEdition = edition.id === 'shamarli';
   const westernPageStr = toWesternPageNumber(currentPage);
@@ -713,6 +716,26 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
             className="w-[34px] h-[34px] sm:w-[36px] sm:h-[36px] rounded-full border flex items-center justify-center hover:brightness-95 active:scale-95 transition-all cursor-pointer select-none shadow-2xs shrink-0"
           >
             <Palette className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            data-testid="mushaf-search-btn"
+            tabIndex={isControlsVisible ? 0 : -1}
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenSearch();
+            }}
+            title="البحث عن آية في القرآن الكريم"
+            aria-label="البحث عن آية في القرآن الكريم"
+            style={{
+              backgroundColor: 'var(--mushaf-bar-btn-bg, #FCF8EE)',
+              borderColor: 'var(--mushaf-meta-border, #C7AE77)',
+              color: '#1B6B3A',
+            }}
+            className="w-[34px] h-[34px] sm:w-[36px] sm:h-[36px] rounded-full border flex items-center justify-center hover:brightness-95 active:scale-95 transition-all cursor-pointer select-none shadow-2xs shrink-0"
+          >
+            <Search className="w-4 h-4" />
           </button>
         </div>
       </footer>

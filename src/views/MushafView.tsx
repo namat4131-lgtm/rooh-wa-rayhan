@@ -3891,24 +3891,15 @@ export const MushafView: React.FC<MushafViewProps> = ({
 
   const handleToggleAyahFromOverlay = useCallback(
     (ayah: PageAyah) => {
-      if (
-        selectedAyah &&
-        selectedAyah.surah.number === ayah.surah.number &&
-        selectedAyah.numberInSurah === ayah.numberInSurah
-      ) {
-        if (isAyahSheetOpen) {
-          setIsAyahSheetOpen(false);
-          setSheetExpanded(false);
-          setSelectedAyah(null);
-        } else {
-          setIsAyahSheetOpen(true);
-          if (isControlsVisible) toggleControls(false);
-        }
-      } else {
-        handleSelectAyahAndOpenSheet(ayah);
+      setSelectedAyah(ayah);
+      setSheetDragOffsetY(0);
+      setIsAyahSheetOpen(true);
+      void preloadPageTafsir('muyassar', currentPageRef.current);
+      if (isControlsVisible) {
+        toggleControls(false);
       }
     },
-    [selectedAyah, isAyahSheetOpen, isControlsVisible, toggleControls, handleSelectAyahAndOpenSheet]
+    [isControlsVisible, toggleControls]
   );
 
   // النقر الموحد على صفحة المصحف لإظهار/إخفاء الشريطين العلوي والسفلي (بينما التقليب بالسحب)
@@ -4384,6 +4375,10 @@ export const MushafView: React.FC<MushafViewProps> = ({
           void handleOpenTafsirFromBar();
         }}
         onOpenThemesModal={() => setIsMushafThemeModalOpen(true)}
+        onOpenSearch={() => {
+          setJumpModalTab('search');
+          setIsJumpModalOpen(true);
+        }}
         onOpenBookmarksSheet={() => setIsBookmarksSheetOpen(true)}
         onExitTarteel={() => setIsTarteelMode(false)}
         onGoToPage={(targetPage) => goToPage(targetPage)}

@@ -48,7 +48,7 @@ import {
   VIDEO_SHARE_FALLBACK_TOAST,
   buildSafeMediaFileName,
   downloadBlobToDevice,
-  shareBlobWithFallback,
+  shareBlobWithFallback, saveVideoToGallery,
 } from '../utils/mediaDownload';
 import { getSurahAyahsLocal } from '../utils/pageAyahs';
 
@@ -544,14 +544,14 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
     setCurrentTime(clamped * displayDuration);
   };
 
-  const triggerBlobDownload = (blob: Blob, filename: string) => {
-    setActionNotice('جارٍ بدء تنزيل الفيديو...');
-    const res = downloadBlobToDevice(blob, filename);
+  const triggerBlobDownload = async (blob: Blob, filename: string) => {
+    setActionNotice('جارٍ تجهيز الفيديو كاملاً للحفظ في المعرض...');
+    const res = await saveVideoToGallery(blob, filename);
     if (res.ok) {
-      setActionNotice('تم إرسال الفيديو إلى مجلد التنزيلات (Downloads) في جهازك.');
-      onNotify('تم بدء تنزيل الفيديو إلى مجلد التنزيلات');
+      setActionNotice('تم تجهيز الفيديو كاملاً؛ اختر «حفظ في الجهاز/الصور» ليظهر في الاستديو/المعرض.');
+      onNotify('تم تجهيز الفيديو كاملاً للحفظ في المعرض');
     } else {
-      setActionNotice(res.error || 'تعذّر بدء تنزيل الفيديو.');
+      setActionNotice(res.error || 'تعذّر حفظ الفيديو في المعرض.');
     }
   };
 
@@ -928,7 +928,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
       const fileName = buildSafeMediaFileName(baseName, 'png');
       const file = new File([blob], fileName, { type: 'image/png' });
       setPreparedCardImage({ file, blob, fileName });
-      const res = downloadBlobToDevice(blob, fileName);
+      const res = await saveVideoToGallery(blob, filename);
       if (res.ok) {
         setActionNotice('تم إرسال صورة البطاقة إلى مجلد التنزيلات (Downloads).');
         onNotify('تم بدء تنزيل صورة البطاقة');
@@ -1600,7 +1600,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
                   className="min-h-[46px] px-2 py-2 rounded-xl bg-[#2B1A12] hover:bg-[#3A2419] text-[#F7EEDB] border border-[#C9A24B]/65 text-xs font-extrabold flex items-center justify-center gap-1.5 transition active:scale-[0.98] cursor-pointer"
                 >
                   <Download className="w-4 h-4 text-[#DFBA63] shrink-0" />
-                  <span>تنزيل</span>
+                  <span>حفظ في المعرض</span>
                 </button>
 
                 <button

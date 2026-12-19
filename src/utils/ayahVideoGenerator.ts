@@ -1400,7 +1400,7 @@ export async function generateShamarliRangeVideo(
     const ext = rawMime.toLowerCase().includes('mp4') ? 'mp4' : 'webm';
     const finalMime =
       rawMime.split(';')[0].trim().toLowerCase() || (ext === 'mp4' ? 'video/mp4' : 'video/webm');
-    const blob = new Blob(chunks, { type: finalMime });
+    let blob = new Blob(chunks, { type: finalMime }); blob = await fixRecordedVideoDuration(blob, finalMime, totalDuration); const actualDuration = await probeBlobVideoDuration(blob); if (actualDuration !== null && totalDuration > 5 && actualDuration < totalDuration - 2) { throw new Error('الفيديو الناتج ناقص المدة عن التلاوة، أعد التوليد مع بقاء التطبيق مفتوحاً حتى الاكتمال.'); }
     // تفريغ مصفوفة الشظايا المؤقتة فوراً لتقليص استهلاك الذاكرة إلى النصف
     chunks.length = 0;
 
@@ -1449,5 +1449,182 @@ export async function generateShamarliRangeVideo(
     }
     await cleanupMedia();
     throw err;
+  }
+}
+
+function probeBlobVideoDuration(blob: Blob): Promise<number | null> {
+    return new Promise((resolve) => {
+          const url = URL.createObjectURL(blob);
+              const video = document.createElement('video');
+                  let settled = false;
+                      const finish = (val: number | null) => {
+                              if (settled) return;
+                                    settled = true;
+                                          window.clearTimeout(timer);
+                                                video.removeAttribute('src');
+                                                      URL.revokeObjectURL(url);
+                                                            resolve(val);
+                      };
+                          const timer = window.setTimeout(() => finish(null), 6000);
+                              video.preload = 'metadata';
+                                  video.onloadedmetadata = () => {
+                                          if (Number.isFinite(video.duration) && video.duration > 0) finish(video.duration);
+                                                else { try { video.currentTime = 1e7; } catch { finish(null); } }
+                                  };
+                                      video.ondurationchange = () => {
+                                              if (Number.isFinite(video.duration) && video.duration > 0) finish(video.duration);
+                                      };
+                                          video.onerror = () => finish(null);
+                                              video.src = url;
+    });
+}
+
+                                      
+
+/**
+ * بعض متصفحات الهاتف تكتب في رأس MP4 مدة أول جزء فقط (نحو 3 ثوانٍ)
+ * رغم أن بيانات الفيديو والصوت كاملة، فتقرأ تطبيقات التواصل المدة الخاطئة
+ * وتقتطع الفيديو عند المشاركة. نصحح حقول المدة في mvhd/tkhd/mdhd/mehd
+ * إلى المدة الحقيقية المسجلة، دون إنقاص أي مدة صحيحة أطول.
+ */
+function fixMp4DurationMetadata(view: DataView, byteLength: number, targetSec: number): void {
+  let movieTimescale = 0;
+  const walk = (start: number, end: number, visit: (type: string, payload: number) => void) => {
+    let pos = start;
+    while (pos + 8 <= end) {
+      let size = view.getUint32(pos);
+      const type = String.fromCharCode(view.getUint8(pos + 4), view.getUint8(pos + 5), view.getUint8(pos + 6), view.getUint8(pos + 7));
+      let header = 8;
+      if (size === 1 && pos + 16 <= end) {
+        size = view.getUint32(pos + 8) * 4294967296 + view.getUint32(pos + 12);
+        header = 16;
+      } else if (size === 0) {
+        size = end - pos;
+      }
+      if (size < header || pos + size > end + 8) break;
+      const boxEnd = Math.min(pos + size, end);
+      visit(type, pos + header);
+      if (['moov', 'trak', 'mdia', 'mvex', 'edts'].includes(type)) walk(pos + header, boxEnd, visit);
+      pos += size;
+    }
+  };
+  const readTimescale = (payload: number): number =>
+    view.getUint8(payload) === 1 ? view.getUint32(payload + 20) : view.getUint32(payload + 12);
+  walk(0, byteLength, (type, payload) => {
+    if (type === 'mvhd') movieTimescale = readTimescale(payload);
+  });
+  const patch = (payload: number, offset: number, is64: boolean, timescale: number) => {
+    if (!timescale) return;
+    const at = payload + offset;
+    const current = is64 ? Number(view.getBigUint64(at)) / timescale : view.getUint32(at) / timescale;
+    if (current >= targetSec - 0.5) return;
+    const value = Math.round(targetSec * timescale);
+    if (is64) view.setBigUint64(at, BigInt(value));
+    else view.setUint32(at, value);
+  };
+  walk(0, byteLength, (type, payload) => {
+    const version = view.getUint8(payload);
+    if (type === 'mvhd' || type === 'mdhd') patch(payload, version === 1 ? 24 : 16, version === 1, readTimescale(payload));
+    else if (type === 'tkhd') patch(payload, version === 1 ? 28 : 20, version === 1, movieTimescale);
+    else if (type === 'mehd') patch(payload, 4, version === 1, movieTimescale);
+  });
+}
+
+/**
+ * ملفات WebM من MediaRecorder كثيراً ما تخلو من عنصر Duration أو تحمل
+ * قيمة ناقصة، فتظهر مدتها ثواني قليلة في تطبيقات التواصل. نكتب المدة
+ * الحقيقية في عنصر Duration داخل Info، ونضيفه إن كان غائباً.
+ */
+function fixWebmDurationMetadata(bytes: Uint8Array, targetSec: number): Uint8Array {
+  const readVint = (pos: number, keepMarker: boolean) => {
+    const first = bytes[pos];
+    if (!first) return null;
+    let len = 1;
+    let mask = 0x80;
+    while (len <= 8 && !(first & mask)) { len += 1; mask >>= 1; }
+    if (len > 8 || pos + len > bytes.length) return null;
+    let value = keepMarker ? first : first & (mask - 1);
+    for (let i = 1; i < len; i += 1) value = value * 256 + bytes[pos + i];
+    const unknown = !keepMarker && value === Math.pow(2, 7 * len) - 1;
+    return { value, len, unknown };
+  };
+  const encodeSize = (value: number, width: number): number[] => {
+    const out = new Array<number>(width).fill(0);
+    let v = value;
+    for (let i = width - 1; i >= 0; i -= 1) { out[i] = v % 256; v = Math.floor(v / 256); }
+    out[0] |= 0x80 >> (width - 1);
+    return out;
+  };
+  let infoIdPos = -1;
+  const scanLimit = Math.min(bytes.length - 4, 65536);
+  for (let i = 0; i < scanLimit; i += 1) {
+    if (bytes[i] === 0x15 && bytes[i + 1] === 0x49 && bytes[i + 2] === 0xa9 && bytes[i + 3] === 0x66) { infoIdPos = i; break; }
+  }
+  if (infoIdPos < 0) return bytes;
+  const infoSize = readVint(infoIdPos + 4, false);
+  if (!infoSize || infoSize.unknown) return bytes;
+  const infoStart = infoIdPos + 4 + infoSize.len;
+  const infoEnd = Math.min(infoStart + infoSize.value, bytes.length);
+  let timestampScale = 1000000;
+  let durationPos = -1;
+  let durationSize = 0;
+  let pos = infoStart;
+  while (pos < infoEnd) {
+    const id = readVint(pos, true);
+    if (!id) break;
+    const size = readVint(pos + id.len, false);
+    if (!size || size.unknown) break;
+    const dataPos = pos + id.len + size.len;
+    if (id.value === 0x2ad7b1) {
+      let v = 0;
+      for (let i = 0; i < size.value; i += 1) v = v * 256 + bytes[dataPos + i];
+      if (v > 0) timestampScale = v;
+    } else if (id.value === 0x4489) {
+      durationPos = dataPos;
+      durationSize = size.value;
+    }
+    pos = dataPos + size.value;
+  }
+  const durationValue = (targetSec * 1e9) / timestampScale;
+  if (durationPos >= 0 && (durationSize === 4 || durationSize === 8)) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const current = durationSize === 8 ? view.getFloat64(durationPos) : view.getFloat32(durationPos);
+    if ((current * timestampScale) / 1e9 < targetSec - 0.5) {
+      if (durationSize === 8) view.setFloat64(durationPos, durationValue);
+      else view.setFloat32(durationPos, durationValue);
+    }
+    return bytes;
+  }
+  const element = new Uint8Array(11);
+  element[0] = 0x44; element[1] = 0x89; element[2] = 0x88;
+  new DataView(element.buffer).setFloat64(3, durationValue);
+  const newInfoSize = infoSize.value + element.length;
+  let width = 1;
+  while (newInfoSize >= Math.pow(2, 7 * width) - 1) width += 1;
+  const head = bytes.slice(0, infoIdPos + 4);
+  const tail = bytes.slice(infoStart);
+  const out = new Uint8Array(head.length + width + element.length + tail.length);
+  out.set(head, 0);
+  out.set(encodeSize(newInfoSize, width), head.length);
+  out.set(element, head.length + width);
+  out.set(tail, head.length + width + element.length);
+  return out;
+}
+
+async function fixRecordedVideoDuration(blob: Blob, mime: string, expectedSec: number): Promise<Blob> {
+  if (!expectedSec || expectedSec <= 0) return blob;
+  const targetSec = expectedSec + 0.8;
+  try {
+    const buffer = await blob.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    const isWebm = mime.includes('webm') || (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3);
+    if (isWebm) {
+      const fixed = fixWebmDurationMetadata(bytes, targetSec);
+      return new Blob([fixed.buffer as ArrayBuffer], { type: mime });
+    }
+    fixMp4DurationMetadata(new DataView(buffer), buffer.byteLength, targetSec);
+    return new Blob([buffer], { type: mime });
+  } catch {
+    return blob;
   }
 }

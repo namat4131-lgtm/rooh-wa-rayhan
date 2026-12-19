@@ -3788,15 +3788,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
         setIsTarteelMode(false);
         return true;
       }
-      if (!s.isControlsVisible) {
-        s.toggleControls(true);
-        return true;
-      }
-      if (handleExitMushafRef.current) {
-        handleExitMushafRef.current();
-        return true;
-      }
-      return false;
+      s.toggleControls(!s.isControlsVisible);      return true;
     });
   }, []);
 
@@ -4435,12 +4427,12 @@ export const MushafView: React.FC<MushafViewProps> = ({
                   <span key={i} className={i === highlightedWord ? 'rounded-md bg-[#C9A24B] px-1 text-[#10231A] transition-colors' : 'px-0.5 transition-colors'}>{word}{' '}</span>
                 ))}
               </p>
-              <p className="mt-2 text-[11px] font-bold text-[#C9A24B]">{selectedAyah.surahName}: {selectedAyah.ayahNumber} • بواسطة روح وريحان</p>
+              <p className="mt-2 text-[11px] font-bold text-[#C9A24B]">بواسطة روح وريحان</p>
             </div>
             <div dir="rtl" className="grid grid-cols-3 gap-2">
               <button type="button" onClick={() => handleCopyAyah(selectedAyah, true)} className="min-h-[44px] rounded-xl border border-[#C9A24B]/60 font-bold text-sm">نسخ الآية</button>
               <button type="button" onClick={handleOpenShareDialog} className="min-h-[44px] rounded-xl border border-[#C9A24B]/60 font-bold text-sm">مشاركة</button>
-              <button type="button" onClick={handlePlayAyah} className="min-h-[44px] rounded-xl bg-[#1a7f4b] text-white font-bold text-sm">تلاوة</button>
+              <button type="button" onClick={() => handlePlayAyahAudio(selectedAyah)} className="min-h-[44px] rounded-xl bg-[#1a7f4b] text-white font-bold text-sm">تلاوة</button>
             </div>
               {/* CARD 1: الفاصل الأحمر & فاصل آخر... */}
               <div

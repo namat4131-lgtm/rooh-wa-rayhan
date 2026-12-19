@@ -242,7 +242,7 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
   const formattedPlainShareText = [
     formattedVersesBody,
     `[${fullRangeRef}]`,
-    ...(includeAttribution ? ['بواسطة تطبيق روح وريحان'] : []),
+    ...(includeAttribution ? ['بواسطة روح وريحان'] : []),
   ].join('\n\n');
 
   const triggerDownloadBlob = (blob: Blob, fileName: string) => {
@@ -356,7 +356,7 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
         formattedVersesBody,
       ];
       if (includeAttribution) {
-        audioCaptionLines.push('بواسطة تطبيق روح وريحان');
+        audioCaptionLines.push('بواسطة روح وريحان');
       }
       const audioCaption = audioCaptionLines.join('\n\n');
 
@@ -584,7 +584,7 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
         )}
 
         {/* خيارات المشاركة: بطاقة الشمرلي الفاخرة / صورة / نص / تلاوة مسموعة */}
-        <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="نوع المشاركة">
+        {false && (<><div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="نوع المشاركة">
           {[
             { id: 'shamarli' as const, label: 'الشمرلي', Icon: Clapperboard },
             { id: 'image' as const, label: 'صورة', Icon: ImageIcon },
@@ -628,7 +628,7 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
           })}
         </div>
 
-        {shareMode === 'shamarli' && (
+        </>)} {shareMode === 'shamarli' && (
           <ShamarliAudioCard
             ayah={activeShamarliAyah}
             reciter={selectedReciter}
@@ -744,7 +744,7 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
             </p>
             {includeAttribution && (
               <p className="text-[11px] font-semibold" style={{ color: 'var(--theme-text-muted)' }}>
-                بواسطة تطبيق روح وريحان
+                بواسطة روح وريحان
               </p>
             )}
           </div>
@@ -817,7 +817,7 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
           </div>
         )}
 
-        {/* خيار إضافة عبارة «بواسطة تطبيق روح وريحان» وأزرار التنفيذ للأنماط الكلاسيكية */}
+        {/* خيار إضافة عبارة «بواسطة روح وريحان» وأزرار التنفيذ للأنماط الكلاسيكية */}
         {shareMode !== 'shamarli' && (
         <>
         <div
@@ -839,7 +839,7 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
                 className="text-[12.5px] font-bold leading-snug"
                 style={{ color: 'var(--theme-text-heading)' }}
               >
-                إضافة «بواسطة تطبيق روح وريحان»
+                إضافة «بواسطة روح وريحان»
               </div>
               <div className="text-[11px]" style={{ color: 'var(--theme-text-muted)' }}>
                 مع شعار روح وريحان أسفل البطاقة والنص
@@ -851,7 +851,7 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
             type="button"
             role="switch"
             aria-checked={includeAttribution}
-            aria-label="إضافة بواسطة تطبيق روح وريحان"
+            aria-label="إضافة بواسطة روح وريحان"
             onClick={() => setIncludeAttribution((v) => !v)}
             className="w-11 h-6 rounded-full relative transition-colors cursor-pointer shrink-0 rwr-focus"
             style={{

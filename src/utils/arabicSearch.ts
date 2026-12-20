@@ -31,12 +31,17 @@ export interface SpeechTestResult {
 export function normalizeArabic(text: string): string {
   if (!text) return '';
   return text
+    // إزالة الياء الصغيرة العثمانية (مثل إِبْرَٰهِـۧمَ)
+    .replace(/\u0640\u06E7/g, 'ي')
+    .replace(/\u06E7/g, 'ي')
+    .replace(/\u06E5/g, 'و')
+    .replace(/\u06E6/g, 'ي')
     // إزالة التشكيل القرآني وعلامات الوقف والتجويد
     .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
     // إزالة التطويل (الكشيدة)
     .replace(/\u0640/g, '')
     // توحيد الألفات
-    .replace(/[إأآٱ]/g, 'ا')
+    .replace(/[إأآٱٲٳ]/g, 'ا')
     // توحيد التاء المربوطة
     .replace(/ة/g, 'ه')
     // توحيد الياء والألف المقصورة
@@ -48,6 +53,57 @@ export function normalizeArabic(text: string): string {
     .trim();
 }
 
+/**
+ * تسوية النص العربي للبحث داخل الرسم العثماني مع الإبقاء المؤقت على الألف الخنجرية (\u0670)
+ * لمطابقة الكلمات التي تختلف إملائيًا بين الرسم العثماني والإملاء الحديث
+ * (مثل: ٱلصَّٰبِرِينَ ↔ الصابرين، ٱلصَّلَوٰةِ ↔ الصلاة، ذَٰلِكَ ↔ ذلك، يَٰٓأَيُّهَا ↔ يا أيها).
+ */
+export function normalizeArabicForQuranSearch(text: string): string {
+  if (!text) return '';
+  return text
+    .replace(/\u0640\u06E7/g, 'ي')
+    .replace(/\u06E7/g, 'ي')
+    .replace(/\u06E5/g, 'و')
+    .replace(/\u06E6/g, 'ي')
+    .replace(/[\u0610-\u061A\u064B-\u065F\u06D6-\u06E4\u06E8-\u06ED\u0640]/g, '')
+    .replace(/[إأآٱٲٳ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/[ؤئ]/g, 'ء')
+    .replace(/ءا/g, 'ا')
+    .replace(/[0-9٠-٩﴿﴾()\[\]{}«»،؛:.؟!,]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function escapeRegExpChar(ch: string): string {
+  return ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function compileQuranSearchRegex(query: string): RegExp | null {
+  const base = normalizeArabicForQuranSearch(query);
+  const q = base.replace(/\u0670/g, 'ا').replace(/\s+/g, ' ').trim();
+  if (!q || q.length < 2) return null;
+
+  let pattern = '';
+  for (let i = 0; i < q.length; i += 1) {
+    const ch = q[i];
+    if (ch === ' ') {
+      // السماح بعدم وجود مسافة بعد «يا» لمطابقة «يَٰٓأَيُّهَا» عند البحث عن «يا أيها»
+      if (i >= 2 && q[i - 2] === 'ي' && q[i - 1] === 'ا') {
+        pattern += '\\s*';
+      } else {
+        pattern += '\\s+';
+      }
+    } else if (ch === 'ا') {
+      pattern += '(?:و\\u0670|ا|\\u0670)';
+    } else {
+      pattern += `${escapeRegExpChar(ch)}\\u0670?`;
+    }
+  }
+  return new RegExp(pattern);
+}
+
 import { getUnifiedQuranData } from './quranDataProvider';
 
 export async function getQuranData(): Promise<any[]> {
@@ -55,11 +111,11 @@ export async function getQuranData(): Promise<any[]> {
 }
 
 /**
- * بحث سريع في كافة آيات القرآن الكريم
+ * بحث سريع في كافة آيات القرآن الكريم مع دعم كامل للرسم العثماني والإملاء الحديث
  */
 export async function searchQuran(query: string, maxResults = 40): Promise<SearchResult[]> {
-  const cleanQuery = normalizeArabic(query);
-  if (!cleanQuery || cleanQuery.length < 2) return [];
+  const regex = compileQuranSearchRegex(query);
+  if (!regex) return [];
 
   const surahs = await getQuranData();
   const results: SearchResult[] = [];
@@ -67,8 +123,8 @@ export async function searchQuran(query: string, maxResults = 40): Promise<Searc
   for (const surah of surahs) {
     if (!surah.ayahs) continue;
     for (const ayah of surah.ayahs) {
-      const cleanAyah = normalizeArabic(ayah.text);
-      if (cleanAyah.includes(cleanQuery)) {
+      const cleanAyah = normalizeArabicForQuranSearch(ayah.text);
+      if (regex.test(cleanAyah)) {
         results.push({
           surahNumber: surah.number,
           surahName: surah.name,

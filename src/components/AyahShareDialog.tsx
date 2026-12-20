@@ -486,7 +486,7 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <img
-              src="/logo.png"
+              src="/rooh-wa-rayhan-logo.webp"
               alt="شعار روح وريحان"
               className="w-9 h-9 rounded-full object-cover border shrink-0"
               style={{ borderColor: 'var(--theme-border)' }}
@@ -862,7 +862,7 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <img
-              src="/logo.png"
+              src="/rooh-wa-rayhan-logo.webp"
               alt="شعار روح وريحان"
               className="w-7 h-7 rounded-full object-cover border shrink-0"
               style={{ borderColor: 'var(--theme-border)' }}

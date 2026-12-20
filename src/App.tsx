@@ -70,6 +70,9 @@ const DuasView = lazy(() =>
 const AboutAppView = lazy(() =>
   import('./components/AboutAppView').then((m) => ({ default: m.AboutAppView }))
 );
+const DesignStudioView = lazy(() =>
+  import('./components/DesignStudioView').then((m) => ({ default: m.DesignStudioView }))
+);
 const ShareCardModal = lazy(() =>
   import('./components/ShareCardModal').then((m) => ({ default: m.ShareCardModal }))
 );
@@ -108,7 +111,8 @@ type AppView =
   | 'adhan'
   | 'asma'
   | 'duas'
-  | 'about';
+  | 'about'
+  | 'studio';
 
 const APP_LOGO_SRC = '/logo.png';
 
@@ -773,7 +777,7 @@ export default function App() {
       }}
     >
       {/* الشريط العلوي: الشعار + زر الوضع الليلي/النهاري + زر السمات فقط */}
-      {currentView !== 'mushaf' && (
+      {currentView !== 'mushaf' && currentView !== 'studio' && (
         <header
           className="sticky top-0 z-30 w-full backdrop-blur-md border-b pt-[max(0.625rem,var(--rwr-safe-top,0px))] pb-2.5 pl-[max(1rem,var(--rwr-safe-left,0px))] pr-[max(1rem,var(--rwr-safe-right,0px))] sm:pl-[max(1.5rem,var(--rwr-safe-left,0px))] sm:pr-[max(1.5rem,var(--rwr-safe-right,0px))] transition-colors duration-200"
           style={{
@@ -946,6 +950,7 @@ export default function App() {
               onUpdateNotificationPrefs={handleUpdateNotificationPrefs}
               onOpenNotificationSettings={() => setIsNotificationSettingsOpen(true)}
               onOpenMushaf={() => navigateTo('mushaf')}
+              onOpenStudio={() => navigateTo('studio')}
               onOpenAzkar={() => {
                 setAzkarInitialCategory('morning');
                 navigateTo('azkar');
@@ -1019,6 +1024,9 @@ export default function App() {
           )}
           {currentView === 'about' && (
             <AboutAppView onBack={() => navigateTo('dashboard')} />
+          )}
+          {currentView === 'studio' && (
+            <DesignStudioView onBack={() => navigateTo('dashboard')} />
           )}
           </Suspense>
         </main>

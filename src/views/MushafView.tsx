@@ -125,6 +125,7 @@ export interface BookmarkRecord {
   surahNumber: number;
   surahName: string;
   dateStr: string;
+  markedAt?: number;
   isCustom?: boolean;
 }
 
@@ -467,48 +468,51 @@ function getArabicDate(): string {
 }
 
 const DEFAULT_COLORED_BOOKMARKS: Record<'red' | 'green' | 'blue', BookmarkRecord> = {
-  red: {
-    id: 'red',
-    colorType: 'red',
-    title: 'الفاصل الأحمر',
-    colorHex: '#d92d20',
-    bgClass: 'bg-rose-500/20 text-rose-300 border-rose-500',
-    borderClass: 'border-rose-500',
-    textClass: 'text-rose-600',
-    page: 100,
-    ayahNumberInSurah: 135,
-    surahNumber: 4,
-    surahName: 'النساء',
-    dateStr: '٢٠٢٦/٩/٦'
-  },
   green: {
     id: 'green',
     colorType: 'green',
-    title: 'الفاصل الأخضر',
+    title: 'أخضر',
     colorHex: '#1b8a4e',
     bgClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-500',
     borderClass: 'border-emerald-500',
     textClass: 'text-emerald-600',
-    page: 504,
-    ayahNumberInSurah: 15,
-    surahNumber: 46,
-    surahName: 'الأحقاف',
-    dateStr: '٢٠٢٦/٩/٦'
+    page: 0,
+    ayahNumberInSurah: 0,
+    surahNumber: 0,
+    surahName: '',
+    dateStr: '',
+    markedAt: 0,
+  },
+  red: {
+    id: 'red',
+    colorType: 'red',
+    title: 'أحمر',
+    colorHex: '#d92d20',
+    bgClass: 'bg-rose-500/20 text-rose-300 border-rose-500',
+    borderClass: 'border-rose-500',
+    textClass: 'text-rose-600',
+    page: 0,
+    ayahNumberInSurah: 0,
+    surahNumber: 0,
+    surahName: '',
+    dateStr: '',
+    markedAt: 0,
   },
   blue: {
     id: 'blue',
     colorType: 'blue',
-    title: 'الفاصل الأزرق',
+    title: 'أزرق',
     colorHex: '#2563eb',
     bgClass: 'bg-blue-500/20 text-blue-300 border-blue-500',
     borderClass: 'border-blue-500',
     textClass: 'text-blue-600',
-    page: 293,
-    ayahNumberInSurah: 1,
-    surahNumber: 18,
-    surahName: 'الكهف',
-    dateStr: '٢٠٢٦/٩/٦'
-  }
+    page: 0,
+    ayahNumberInSurah: 0,
+    surahNumber: 0,
+    surahName: '',
+    dateStr: '',
+    markedAt: 0,
+  },
 };
 
 // ============================================================================
@@ -1978,37 +1982,43 @@ export const MushafView: React.FC<MushafViewProps> = ({
         const savedV2 = localStorage.getItem('nur_mushaf_colored_bookmarks_v2');
         if (savedV2) {
           const parsed = JSON.parse(savedV2);
-          if (parsed.red && parsed.green && parsed.blue) return parsed;
+          if (parsed.red && parsed.green && parsed.blue) {
+            return {
+              green: { ...DEFAULT_COLORED_BOOKMARKS.green, ...parsed.green, id: 'green', colorType: 'green', title: 'أخضر', markedAt: Number(parsed.green.markedAt || (parsed.green.page > 0 ? 2 : 0)) },
+              red: { ...DEFAULT_COLORED_BOOKMARKS.red, ...parsed.red, id: 'red', colorType: 'red', title: 'أحمر', markedAt: Number(parsed.red.markedAt || (parsed.red.page > 0 ? 1 : 0)) },
+              blue: { ...DEFAULT_COLORED_BOOKMARKS.blue, ...parsed.blue, id: 'blue', colorType: 'blue', title: 'أزرق', markedAt: Number(parsed.blue.markedAt || (parsed.blue.page > 0 ? 3 : 0)) },
+            };
+          }
         }
         const legacy = localStorage.getItem('nur_mushaf_colored_bookmarks');
         if (legacy) {
           const old = JSON.parse(legacy);
           return {
-            red: {
-              ...DEFAULT_COLORED_BOOKMARKS.red,
-              ...(old.red || {}),
-              id: 'red',
-              colorType: 'red',
-              title: old.red?.title || 'الفاصل الأحمر'
-            },
             green: {
               ...DEFAULT_COLORED_BOOKMARKS.green,
               ...(old.green || {}),
               id: 'green',
               colorType: 'green',
-              title:
-                old.green?.title && old.green.title !== 'فاصل آخر'
-                  ? old.green.title
-                  : 'الفاصل الأخضر'
+              title: 'أخضر',
+              markedAt: old.green?.page > 0 ? Number(old.green.markedAt || 2) : 0,
+            },
+            red: {
+              ...DEFAULT_COLORED_BOOKMARKS.red,
+              ...(old.red || {}),
+              id: 'red',
+              colorType: 'red',
+              title: 'أحمر',
+              markedAt: old.red?.page > 0 ? Number(old.red.markedAt || 1) : 0,
             },
             blue: {
               ...DEFAULT_COLORED_BOOKMARKS.blue,
               ...(old.yellow || {}),
               id: 'blue',
               colorType: 'blue',
-              title: 'الفاصل الأزرق',
-              colorHex: '#2563eb'
-            }
+              title: 'أزرق',
+              colorHex: '#2563eb',
+              markedAt: old.yellow?.page > 0 ? Number(old.yellow.markedAt || 3) : 0,
+            },
           };
         }
       } catch {
@@ -3485,41 +3495,57 @@ export const MushafView: React.FC<MushafViewProps> = ({
     );
   };
 
-  // Save/Set one of the 3 colored bookmarks (الأحمر، الأخضر، الأزرق)
+  // Save/Move one of the 3 colored bookmarks (أخضر، أحمر، أزرق) — علامة واحدة لكل لون على مستوى التطبيق
   const handleSetColoredBookmark = (color: 'red' | 'green' | 'blue') => {
     const targetAyah = selectedAyah || (pageAyahs.length > 0 ? pageAyahs[0] : null);
+    const label = color === 'green' ? 'أخضر' : color === 'red' ? 'أحمر' : 'أزرق';
     const updated: BookmarkRecord = {
-      ...bookmarks[color],
+      ...DEFAULT_COLORED_BOOKMARKS[color],
+      title: label,
       page: currentPage,
       ayahNumberInSurah: targetAyah ? targetAyah.numberInSurah : 1,
       surahNumber: targetAyah ? targetAyah.surah.number : currentSurahNumber,
       surahName: targetAyah ? targetAyah.surah.name : currentSurahName,
-      dateStr: getArabicDate()
+      dateStr: getArabicDate(),
+      markedAt: Date.now(),
     };
 
     const nextPrimary = {
       ...bookmarks,
-      [color]: updated
+      [color]: updated,
     };
     persistBookmarks(nextPrimary, customBookmarks);
     showToast(
-      `تم حفظ ${updated.title} عند ${updated.surahName}: ${toArabicDigits(
+      `تم وضع علامة (${label}) عند ${updated.surahName}: ${toArabicDigits(
         updated.ayahNumberInSurah
-      )} - الصفحة ${toArabicDigits(currentPage)}`
+      )}`
     );
   };
 
   const handleClearColoredBookmark = (color: 'red' | 'green' | 'blue') => {
+    const label = color === 'green' ? 'أخضر' : color === 'red' ? 'أحمر' : 'أزرق';
     const cleared: BookmarkRecord = {
-      ...bookmarks[color],
+      ...DEFAULT_COLORED_BOOKMARKS[color],
+      title: label,
       page: 0,
       ayahNumberInSurah: 0,
       surahNumber: 0,
-      surahName: 'غير محدد',
-      dateStr: '—'
+      surahName: '',
+      dateStr: '',
+      markedAt: 0,
     };
     persistBookmarks({ ...bookmarks, [color]: cleared }, customBookmarks);
-    showToast(`تم تفريغ موضع ${bookmarks[color].title}`);
+    showToast(`تمت إزالة علامة (${label})`);
+  };
+
+  const lastActiveBookmark: BookmarkRecord | null = (['green', 'red', 'blue'] as const)
+    .map((c) => bookmarks[c])
+    .filter((bm) => bm && bm.page > 0)
+    .sort((a, b) => (b.markedAt || 0) - (a.markedAt || 0))[0] || null;
+
+  const handleResumeLastBookmark = () => {
+    if (!lastActiveBookmark || lastActiveBookmark.page < 1) return;
+    handleJumpToBookmark(lastActiveBookmark);
   };
 
   const handleCreateCustomBookmark = (e: React.FormEvent) => {
@@ -4283,6 +4309,17 @@ export const MushafView: React.FC<MushafViewProps> = ({
         selectedVerseKey={selectedVerseKey}
         isHighlightVisible={isHighlightVisible}
         isAudioPlaying={isPlayingAyahAudio}
+        ayahBookmarksMap={(['green', 'red', 'blue'] as const).reduce(
+          (acc, colorKey) => {
+            const bm = bookmarks[colorKey];
+            if (bm && bm.page > 0 && bm.surahNumber > 0 && bm.ayahNumberInSurah > 0) {
+              const k = `${bm.surahNumber}:${bm.ayahNumberInSurah}`;
+              acc[k] = acc[k] ? [...acc[k], colorKey] : [colorKey];
+            }
+            return acc;
+          },
+          {} as Record<string, Array<'red' | 'green' | 'blue'>>
+        )}
         pageAyahs={activePageAyahs}
         toArabicDigits={toArabicDigits}
         toWesternPageNumber={toWesternPageNumber}
@@ -4436,7 +4473,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
                 : 'max-h-[min(64dvh,calc(100dvh-var(--rwr-safe-top,0px)-2rem))]'
             }`}
           >
-            {/* Top Drag Handle + Header Bar (الأحقاف: ١٧ on right | Star & Share on left) */}
+            {/* رأس القائمة: زر إغلاق واضح + اسم السورة ورقم الآية فقط (بدون مشاركة أو قلب أو سابق أو تالي) */}
             <div
               onTouchStart={(e) => handleSheetDragStart(e.touches[0].clientY)}
               onTouchMove={(e) => handleSheetDragMove(e.touches[0].clientY)}
@@ -4450,404 +4487,227 @@ export const MushafView: React.FC<MushafViewProps> = ({
                 isDark ? 'border-white/10' : 'border-[#e2e0d8]'
               }`}
             >
-              {/* Centered Grab Handle Pill */}
               <div
                 onClick={() => setSheetExpanded((prev) => !prev)}
                 className={`w-11 h-1.5 rounded-full mx-auto mb-3 cursor-pointer ${
                   isDark ? 'bg-white/20' : 'bg-[#c9c7be]'
                 }`}
-                title="اسحب لأعلى أو لأسفل"
               />
 
-              <div className="flex items-center justify-between">
-                {/* Right Side (RTL): Surah Name : Ayah Number + Subtle Prev/Next Ayah steppers */}
-                <div className="flex items-center gap-2">
-                  <h3
-                    className={`text-[22px] sm:text-[24px] font-bold tracking-tight ${
-                      isDark ? 'text-[#f2ede2]' : 'text-[#1f2421]'
-                    }`}
-                  >
-                    {selectedAyah.surah.name}: {toArabicDigits(selectedAyah.numberInSurah)}
-                  </h3>
-                  <div className="flex items-center gap-0.5 mr-1">
-                    <button
-                      type="button"
-                      onClick={() => handleStepAyah('prev')}
-                      className={`p-1.5 rounded-lg cursor-pointer ${
-                        isDark
-                          ? 'text-neutral-400 hover:text-white hover:bg-white/10'
-                          : 'text-[#7a7d78] hover:text-[#1f2421] hover:bg-black/5'
-                      }`}
-                      title="الآية السابقة"
-                    >
-                      <ChevronRight className="w-5 h-5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleStepAyah('next')}
-                      className={`p-1.5 rounded-lg cursor-pointer ${
-                        isDark
-                          ? 'text-neutral-400 hover:text-white hover:bg-white/10'
-                          : 'text-[#7a7d78] hover:text-[#1f2421] hover:bg-black/5'
-                      }`}
-                      title="الآية التالية"
-                    >
-                      <ChevronLeft className="w-5 h-5" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Left Side (RTL): Favorite Heart (المفضلة) & Share Icon (المشاركة) in Ayah Green */}
-                <div className="flex items-center gap-5">
-                  <button
-                    type="button"
-                    onClick={() => handleToggleFavoriteAyah(selectedAyah)}
-                    className="p-1.5 text-[#1b8a4e] hover:opacity-80 active:scale-95 transition-transform cursor-pointer"
-                    title="المفضلة"
-                  >
-                    <Heart
-                      className={`w-6 h-6 ${
-                        isSelectedAyahFavorited ? 'fill-[#1b8a4e] text-[#1b8a4e]' : ''
-                      }`}
-                    />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleOpenShareDialog}
-                    className="p-1.5 text-[#1b8a4e] hover:opacity-80 active:scale-95 transition-transform cursor-pointer"
-                    title="مشاركة"
-                  >
-                    <Share2 className="w-6 h-6" />
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Scrollable Sheet Content (Ordered strictly as in the attached video, enlarged +1 step) */}
-            <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3">
-            <div dir="rtl" className="rounded-2xl border border-[#C9A24B]/50 bg-[#0B2A20] p-4 text-center shadow-inner">
-              <p style={{ fontFamily: "'UthmanicHafs','Amiri Quran',serif" }} className="text-[clamp(1.15rem,5vw,1.6rem)] leading-[2.2] font-bold text-[#FFF7E0]">
-                {(selectedAyah.text || '').trim().split(/\s+/).filter(Boolean).map((word, i) => (
-                  <span key={i} className={i === highlightedWord ? 'rounded-md bg-[#C9A24B] px-1 text-[#10231A] transition-colors' : 'px-0.5 transition-colors'}>{word}{' '}</span>
-                ))}
-              </p>
-              <p className="mt-2 text-[11px] font-bold text-[#C9A24B]">بواسطة روح وريحان</p>
-            </div>
-            <div dir="rtl" className="grid grid-cols-3 gap-2">
-              <button type="button" onClick={() => handleCopyAyah(selectedAyah, true)} className="min-h-[44px] rounded-xl border border-[#C9A24B]/60 font-bold text-sm">نسخ الآية</button>
-              <button type="button" onClick={handleOpenShareDialog} className="min-h-[44px] rounded-xl border border-[#C9A24B]/60 font-bold text-sm">مشاركة</button>
-              <button type="button" onClick={() => handlePlayAyahAudio(selectedAyah)} className="min-h-[44px] rounded-xl bg-[#1a7f4b] text-white font-bold text-sm">تلاوة</button>
-            </div>
-              {/* CARD 1: الفاصل الأحمر & فاصل آخر... */}
-              <div
-                className={`rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.06)] divide-y overflow-hidden ${
-                  isDark ? 'bg-[#22201c] divide-white/10' : 'bg-white divide-[#f0efea]'
-                }`}
-              >
-                {/* 1. الفاصل الأحمر */}
-                <div
-                  className={`w-full px-4 py-3.5 flex items-center justify-between gap-3 transition-colors ${
-                    isDark ? 'hover:bg-white/5' : 'hover:bg-[#faf9f5]'
+              <div className="flex items-center justify-between gap-3">
+                <h3
+                  className={`text-[20px] sm:text-[22px] font-bold tracking-tight truncate ${
+                    isDark ? 'text-[#f2ede2]' : 'text-[#1f2421]'
                   }`}
                 >
-                  <button
-                    type="button"
-                    onClick={() => handleSetColoredBookmark('red')}
-                    className="flex-1 flex items-center gap-3.5 text-right cursor-pointer"
-                  >
-                    <Bookmark className="w-5 h-5 text-[#d92d20] fill-[#d92d20] shrink-0" />
-                    <div className="flex-1">
-                      <div
-                        className={`text-[17.5px] font-semibold ${
-                          isDark ? 'text-[#f2ede2]' : 'text-[#1f2421]'
-                        }`}
-                      >
-                        الفاصل الأحمر
-                      </div>
-                      <div
-                        className={`text-[13.5px] mt-0.5 flex items-center gap-2 ${
-                          isDark ? 'text-neutral-400' : 'text-[#7a7d78]'
-                        }`}
-                      >
-                        <span>{bookmarks.red.dateStr}</span>
-                        <span>
-                          {bookmarks.red.surahName}:{' '}
-                          {toArabicDigits(bookmarks.red.ayahNumberInSurah)} - الصفحة{' '}
-                          {toArabicDigits(bookmarks.red.page)}
-                        </span>
-                      </div>
-                    </div>
-                  </button>
+                  {selectedAyah.surah.name}: {toArabicDigits(selectedAyah.numberInSurah)}
+                </h3>
 
-                  {bookmarks.red.page > 0 && bookmarks.red.page !== currentPage && (
-                    <button
-                      type="button"
-                      onClick={() => handleJumpToBookmark(bookmarks.red)}
-                      className={`px-3 py-1.5 rounded-lg text-[#1b8a4e] text-[13px] font-bold shrink-0 cursor-pointer ${
-                        isDark
-                          ? 'bg-white/10 hover:bg-white/15'
-                          : 'bg-[#f3f2ed] hover:bg-[#e6e4dc]'
-                      }`}
-                    >
-                      انتقال
-                    </button>
-                  )}
-                </div>
-
-                {/* 2. فاصل آخر... */}
                 <button
                   type="button"
-                  onClick={() => setIsBookmarksSheetOpen(true)}
-                  className={`w-full px-4 py-3.5 flex items-center gap-3.5 text-right transition-colors cursor-pointer ${
-                    isDark ? 'hover:bg-white/5' : 'hover:bg-[#faf9f5]'
+                  onClick={() => setIsAyahSheetOpen(false)}
+                  aria-label="إغلاق"
+                  className={`p-1.5 rounded-full cursor-pointer ${
+                    isDark ? 'hover:bg-white/10 text-neutral-300' : 'hover:bg-black/5 text-[#5a5e58]'
                   }`}
                 >
-                  <BookmarkPlus className="w-5 h-5 text-[#1b8a4e] shrink-0" />
-                  <div className="flex-1 flex items-center justify-between">
-                    <span
-                      className={`text-[17.5px] font-medium ${
-                        isDark ? 'text-[#f2ede2]' : 'text-[#1f2421]'
-                      }`}
-                    >
-                      فاصل آخر...
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className="w-3 h-3 rounded-full bg-[#d92d20]"
-                        title={`الفاصل الأحمر: ص ${toArabicDigits(bookmarks.red.page)}`}
-                      />
-                      <span
-                        className="w-3 h-3 rounded-full bg-[#1b8a4e]"
-                        title={`الفاصل الأخضر: ص ${toArabicDigits(bookmarks.green.page)}`}
-                      />
-                      <span
-                        className="w-3 h-3 rounded-full bg-[#2563eb]"
-                        title={`الفاصل الأزرق: ص ${toArabicDigits(bookmarks.blue.page)}`}
-                      />
-                    </div>
-                  </div>
+                  <X className="w-5 h-5" />
                 </button>
               </div>
+            </div>
 
-              {/* CARD 2: تلاوة & تشغيل إلى... */}
+            {/* قائمة الآية المبسّطة: 4 عناصر فقط (التلاوة، اختيار القارئ، التفسير، العلامات) */}
+            <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-2.5">
+              {/* 1. التلاوة */}
               <div
-                className={`rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.06)] divide-y overflow-hidden ${
-                  isDark ? 'bg-[#22201c] divide-white/10' : 'bg-white divide-[#f0efea]'
-                }`}
-              >
-                {/* 3. تلاوة */}
-                <div
-                  className={`w-full px-4 py-3.5 flex items-center justify-between gap-3 transition-colors ${
-                    isDark ? 'hover:bg-white/5' : 'hover:bg-[#faf9f5]'
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => handlePlayAyahAudio(selectedAyah)}
-                    className="flex-1 flex items-center gap-3.5 text-right cursor-pointer"
-                  >
-                    {isPlayingAyahAudio && playingAyahNumber === selectedAyah.number ? (
-                      <Pause className="w-5 h-5 text-[#1b8a4e] shrink-0" />
-                    ) : (
-                      <Play className="w-5 h-5 text-[#1b8a4e] shrink-0" />
-                    )}
-                    <div className="flex-1">
-                      <span
-                        className={`text-[17.5px] font-medium block ${
-                          isDark ? 'text-[#f2ede2]' : 'text-[#1f2421]'
-                        }`}
-                      >
-                        {isPlayingAyahAudio && playingAyahNumber === selectedAyah.number
-                          ? 'إيقاف مؤقت'
-                          : isPausedAyahAudio && playingAyahNumber === selectedAyah.number
-                            ? 'استئناف التلاوة'
-                            : 'تلاوة'}
-                      </span>
-                      <span
-                        className={`text-[13px] block ${
-                          isDark ? 'text-neutral-400' : 'text-[#7a7d78]'
-                        }`}
-                      >
-                        {selectedReciter.name}
-                      </span>
-                    </div>
-                  </button>
-
-                  {(isPlayingAyahAudio || isPausedAyahAudio) && (
-                    <button
-                      type="button"
-                      onClick={stopPlaybackKeepReciter}
-                      title="إيقاف التلاوة"
-                      aria-label="إيقاف التلاوة"
-                      className={`p-2 rounded-lg text-red-600 shrink-0 cursor-pointer ${
-                        isDark
-                          ? 'bg-white/10 hover:bg-white/15'
-                          : 'bg-red-50 hover:bg-red-100'
-                      }`}
-                    >
-                      <Square className="w-4 h-4 fill-current" />
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => setIsAudioRecitersOpen(true)}
-                    className={`px-3 py-1.5 rounded-lg text-[#1b8a4e] text-[13px] font-semibold shrink-0 cursor-pointer ${
-                      isDark
-                        ? 'bg-white/10 hover:bg-white/15'
-                        : 'bg-[#f3f2ed] hover:bg-[#e6e4dc]'
-                    }`}
-                  >
-                    تغيير القارئ
-                  </button>
-                </div>
-
-                {/* 4. تشغيل إلى... */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    const lastOnPage =
-                      currentSurahAyahsOnPage[currentSurahAyahsOnPage.length - 1]
-                        ?.numberInSurah || selectedAyah.numberInSurah;
-                    setPlayUntilEndAyahNum(Math.max(selectedAyah.numberInSurah, lastOnPage));
-                    setIsPlayUntilOpen(true);
-                  }}
-                  className={`w-full px-4 py-3.5 flex items-center gap-3.5 text-right transition-colors cursor-pointer ${
-                    isDark ? 'hover:bg-white/5' : 'hover:bg-[#faf9f5]'
-                  }`}
-                >
-                  <SkipBack className="w-5 h-5 text-[#1b8a4e] shrink-0" />
-                  <span
-                    className={`text-[17.5px] font-medium ${
-                      isDark ? 'text-[#f2ede2]' : 'text-[#1f2421]'
-                    }`}
-                  >
-                    تشغيل إلى...
-                  </span>
-                </button>
-              </div>
-
-              {/* CARD 3: المكتبة (التفسير ومعاني الكلمات) */}
-              <div
-                className={`rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.06)] overflow-hidden ${
+                className={`rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.06)] overflow-hidden flex items-center justify-between gap-2 px-4 py-3.5 ${
                   isDark ? 'bg-[#22201c]' : 'bg-white'
                 }`}
               >
                 <button
                   type="button"
-                  onClick={() => {
-                    setIsLibraryOpen(true);
-                  }}
-                  className={`w-full px-4 py-3.5 flex items-center gap-3.5 text-right transition-colors cursor-pointer ${
-                    isDark ? 'hover:bg-white/5' : 'hover:bg-[#faf9f5]'
-                  }`}
+                  onClick={() => handlePlayAyahAudio(selectedAyah)}
+                  className="flex-1 flex items-center gap-3.5 text-right cursor-pointer"
                 >
-                  <BookOpen className="w-5 h-5 text-[#1b8a4e] shrink-0" />
-                  <div>
+                  {isPlayingAyahAudio && playingAyahNumber === selectedAyah.number ? (
+                    <Pause className="w-5 h-5 text-[#1b8a4e] shrink-0" />
+                  ) : (
+                    <Play className="w-5 h-5 text-[#1b8a4e] shrink-0" />
+                  )}
+                  <span
+                    className={`text-[17px] font-semibold ${
+                      isDark ? 'text-[#f2ede2]' : 'text-[#1f2421]'
+                    }`}
+                  >
+                    التلاوة
+                  </span>
+                </button>
+                {(isPlayingAyahAudio || isPausedAyahAudio) && (
+                  <button
+                    type="button"
+                    onClick={stopPlaybackKeepReciter}
+                    title="إيقاف"
+                    aria-label="إيقاف"
+                    className={`p-2 rounded-lg text-red-600 shrink-0 cursor-pointer ${
+                      isDark ? 'bg-white/10 hover:bg-white/15' : 'bg-red-50 hover:bg-red-100'
+                    }`}
+                  >
+                    <Square className="w-4 h-4 fill-current" />
+                  </button>
+                )}
+              </div>
+
+              {/* 2. اختيار القارئ */}
+              <button
+                type="button"
+                onClick={() => setIsAudioRecitersOpen(true)}
+                className={`w-full rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.06)] px-4 py-3.5 flex items-center justify-between gap-3 text-right cursor-pointer ${
+                  isDark ? 'bg-[#22201c] hover:bg-white/5' : 'bg-white hover:bg-[#faf9f5]'
+                }`}
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <Volume2 className="w-5 h-5 text-[#1b8a4e] shrink-0" />
+                  <div className="min-w-0">
                     <div
-                      className={`text-[17.5px] font-semibold ${
+                      className={`text-[17px] font-semibold ${
                         isDark ? 'text-[#f2ede2]' : 'text-[#1f2421]'
                       }`}
                     >
-                      المكتبة
+                      اختيار القارئ
                     </div>
                     <div
-                      className={`text-[13.5px] mt-0.5 ${
+                      className={`text-xs truncate ${
                         isDark ? 'text-neutral-400' : 'text-[#7a7d78]'
                       }`}
                     >
-                      التفسير ومعاني الكلمات
+                      {selectedReciter.name}
                     </div>
                   </div>
-                </button>
-              </div>
+                </div>
+              </button>
 
-              {/* CARD 4: الملاحظات */}
+              {/* 3. التفسير */}
+              <button
+                type="button"
+                onClick={() => setIsLibraryOpen(true)}
+                className={`w-full rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.06)] px-4 py-3.5 flex items-center gap-3.5 text-right cursor-pointer ${
+                  isDark ? 'bg-[#22201c] hover:bg-white/5' : 'bg-white hover:bg-[#faf9f5]'
+                }`}
+              >
+                <BookOpen className="w-5 h-5 text-[#1b8a4e] shrink-0" />
+                <span
+                  className={`text-[17px] font-semibold ${
+                    isDark ? 'text-[#f2ede2]' : 'text-[#1f2421]'
+                  }`}
+                >
+                  التفسير
+                </span>
+              </button>
+
+              {/* 4. العلامات (أخضر / أحمر / أزرق + إزالة + أكمل من آخر علامة وقف) */}
               <div
-                className={`rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.06)] overflow-hidden ${
+                className={`rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.06)] p-4 space-y-3 ${
                   isDark ? 'bg-[#22201c]' : 'bg-white'
                 }`}
               >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNoteDraftText(selectedAyahSavedNote?.noteText || '');
-                    setIsNotesOpen(true);
-                  }}
-                  className={`w-full px-4 py-3.5 flex items-center justify-between gap-3.5 text-right transition-colors cursor-pointer ${
-                    isDark ? 'hover:bg-white/5' : 'hover:bg-[#faf9f5]'
-                  }`}
-                >
-                  <div className="flex items-center gap-3.5">
-                    <Pencil className="w-5 h-5 text-[#1b8a4e] shrink-0" />
-                    <div>
+                <div className="flex items-center gap-2.5">
+                  <Bookmark className="w-5 h-5 text-[#1b8a4e] shrink-0" />
+                  <span
+                    className={`text-[17px] font-semibold ${
+                      isDark ? 'text-[#f2ede2]' : 'text-[#1f2421]'
+                    }`}
+                  >
+                    العلامات
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  {(['green', 'red', 'blue'] as const).map((colorKey) => {
+                    const bm = bookmarks[colorKey];
+                    const isHere =
+                      bm.page > 0 &&
+                      bm.surahNumber === selectedAyah.surah.number &&
+                      bm.ayahNumberInSurah === selectedAyah.numberInSurah;
+                    const hex =
+                      colorKey === 'green'
+                        ? '#1b8a4e'
+                        : colorKey === 'red'
+                        ? '#d92d20'
+                        : '#2563eb';
+                    const colorLabel =
+                      colorKey === 'green' ? 'أخضر' : colorKey === 'red' ? 'أحمر' : 'أزرق';
+                    return (
                       <div
-                        className={`text-[17.5px] font-medium ${
-                          isDark ? 'text-[#f2ede2]' : 'text-[#1f2421]'
+                        key={colorKey}
+                        className={`rounded-xl border p-2 flex flex-col items-center gap-1.5 ${
+                          isHere
+                            ? isDark
+                              ? 'border-white/40 bg-white/10'
+                              : 'border-[#1f2421]/30 bg-[#f3f2ed]'
+                            : isDark
+                            ? 'border-white/10 bg-white/5'
+                            : 'border-[#e6e4dc] bg-[#faf9f5]'
                         }`}
                       >
-                        الملاحظات
+                        <button
+                          type="button"
+                          onClick={() => handleSetColoredBookmark(colorKey)}
+                          className="w-full flex flex-col items-center gap-1 cursor-pointer"
+                        >
+                          <Bookmark
+                            className="w-5 h-5"
+                            style={{ color: hex, fill: bm.page > 0 ? hex : 'none' }}
+                          />
+                          <span
+                            className={`text-xs font-bold ${
+                              isDark ? 'text-[#f2ede2]' : 'text-[#1f2421]'
+                            }`}
+                          >
+                            {colorLabel}
+                          </span>
+                          {bm.page > 0 && (
+                            <span
+                              className={`text-[10px] truncate max-w-full ${
+                                isDark ? 'text-neutral-400' : 'text-[#7a7d78]'
+                              }`}
+                            >
+                              {bm.surahName}: {toArabicDigits(bm.ayahNumberInSurah)}
+                            </span>
+                          )}
+                        </button>
+                        {bm.page > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => handleClearColoredBookmark(colorKey)}
+                            className="text-[10.5px] font-bold text-rose-600 hover:underline cursor-pointer"
+                          >
+                            إزالة
+                          </button>
+                        )}
                       </div>
-                      {selectedAyahSavedNote && (
-                        <div className="text-[13px] text-[#1b8a4e] line-clamp-1 mt-0.5">
-                          {selectedAyahSavedNote.noteText}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  {Object.keys(ayahNotes).length > 0 && (
-                    <span
-                      className={`text-[13px] font-mono ${
-                        isDark ? 'text-neutral-400' : 'text-[#7a7d78]'
-                      }`}
-                    >
-                      ({toArabicDigits(Object.keys(ayahNotes).length)})
-                    </span>
-                  )}
-                </button>
-              </div>
+                    );
+                  })}
+                </div>
 
-              {/* CARD 5: نسخ الآية بالتشكيل وبدونه */}
-              <div
-                className={`rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.06)] divide-y overflow-hidden ${
-                  isDark ? 'bg-[#22201c] divide-white/10' : 'bg-white divide-[#f0efea]'
-                }`}
-              >
                 <button
                   type="button"
-                  onClick={() => handleCopyAyah(selectedAyah, true)}
-                  className={`w-full px-4 py-3.5 flex items-center gap-3.5 text-right transition-colors cursor-pointer ${
-                    isDark ? 'hover:bg-white/5' : 'hover:bg-[#faf9f5]'
+                  disabled={!lastActiveBookmark}
+                  onClick={handleResumeLastBookmark}
+                  className={`w-full min-h-[40px] rounded-xl px-3 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
+                    lastActiveBookmark
+                      ? 'bg-[#1b8a4e] hover:bg-[#15713f] text-white cursor-pointer'
+                      : isDark
+                      ? 'bg-white/5 text-neutral-500 cursor-not-allowed'
+                      : 'bg-[#f0efea] text-[#9a9c96] cursor-not-allowed'
                   }`}
                 >
-                  <Copy className="w-4.5 h-4.5 text-[#1b8a4e] shrink-0" />
-                  <span
-                    className={`text-[16.5px] font-medium ${
-                      isDark ? 'text-[#f2ede2]' : 'text-[#1f2421]'
-                    }`}
-                  >
-                    نسخ الآية بالتشكيل
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleCopyAyah(selectedAyah, false)}
-                  className={`w-full px-4 py-3.5 flex items-center gap-3.5 text-right transition-colors cursor-pointer ${
-                    isDark ? 'hover:bg-white/5' : 'hover:bg-[#faf9f5]'
-                  }`}
-                >
-                  <Copy
-                    className={`w-4.5 h-4.5 shrink-0 ${
-                      isDark ? 'text-neutral-400' : 'text-[#7a7d78]'
-                    }`}
-                  />
-                  <span
-                    className={`text-[16.5px] font-medium ${
-                      isDark ? 'text-[#f2ede2]' : 'text-[#1f2421]'
-                    }`}
-                  >
-                    نسخ الآية بدون تشكيل
+                  <CornerDownLeft className="w-3.5 h-3.5" />
+                  <span>
+                    {lastActiveBookmark
+                      ? `أكمل من آخر علامة وقف (${lastActiveBookmark.surahName}: ${toArabicDigits(
+                          lastActiveBookmark.ayahNumberInSurah
+                        )})`
+                      : 'أكمل من آخر علامة وقف (لا توجد علامة)'}
                   </span>
                 </button>
               </div>
@@ -4961,9 +4821,9 @@ export const MushafView: React.FC<MushafViewProps> = ({
           >
             <div className="flex items-center justify-between pb-2.5 border-b border-[#e2e0d8]">
               <div>
-                <h3 className="text-lg font-bold text-[#1f2421]">الفواصل الملونة</h3>
+                <h3 className="text-lg font-bold text-[#1f2421]">العلامات</h3>
                 <p className="text-xs text-[#7a7d78]">
-                  احفظ موضع قراءتك في ٣ فواصل ملونة مستقلة أو أنشئ فاصلاً إضافياً
+                  ثلاث علامات فقط (أخضر، أحمر، أزرق) — علامة واحدة لكل لون
                 </p>
               </div>
               <button
@@ -4976,9 +4836,8 @@ export const MushafView: React.FC<MushafViewProps> = ({
             </div>
 
             <div className="flex-1 overflow-y-auto space-y-3 pr-0.5">
-              {/* The 3 Independent Colored Bookmarks: Red, Green, Blue */}
               <div className="bg-white rounded-2xl shadow-xs divide-y divide-[#f0efea] overflow-hidden">
-                {(['red', 'green', 'blue'] as const).map((colorKey) => {
+                {(['green', 'red', 'blue'] as const).map((colorKey) => {
                   const bm = bookmarks[colorKey];
                   const iconColor =
                     colorKey === 'red'
@@ -4986,82 +4845,39 @@ export const MushafView: React.FC<MushafViewProps> = ({
                       : colorKey === 'green'
                       ? 'text-[#1b8a4e] fill-[#1b8a4e]'
                       : 'text-[#2563eb] fill-[#2563eb]';
-                  const isEditingThis = editingBookmarkId === bm.id;
+                  const colorLabel =
+                    colorKey === 'green' ? 'أخضر' : colorKey === 'red' ? 'أحمر' : 'أزرق';
 
                   return (
-                    <div key={bm.id} className="p-4 space-y-2.5">
+                    <div key={colorKey} className="p-4 space-y-2.5">
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-start gap-3">
                           <Bookmark className={`w-5 h-5 mt-0.5 shrink-0 ${iconColor}`} />
                           <div>
-                            {isEditingThis ? (
-                              <div className="flex items-center gap-1.5">
-                                <input
-                                  type="text"
-                                  value={editingBookmarkTitle}
-                                  onChange={(e) => setEditingBookmarkTitle(e.target.value)}
-                                  className="px-2.5 py-1 rounded-lg border border-[#d5d3cb] text-sm font-bold bg-[#faf9f5] focus:outline-none"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const nextTitle =
-                                      editingBookmarkTitle.trim() || bm.title;
-                                    persistBookmarks({
-                                      ...bookmarks,
-                                      [colorKey]: { ...bm, title: nextTitle }
-                                    });
-                                    setEditingBookmarkId(null);
-                                    showToast('تم تعديل اسم الفاصل');
-                                  }}
-                                  className="px-2.5 py-1 rounded-lg bg-[#1b8a4e] text-white text-xs font-bold"
-                                >
-                                  حفظ
-                                </button>
-                              </div>
-                            ) : (
-                              <div className="text-[15.5px] font-bold text-[#1f2421]">
-                                {bm.title}
-                              </div>
-                            )}
-
+                            <div className="text-[15.5px] font-bold text-[#1f2421]">
+                              {colorLabel}
+                            </div>
                             {bm.page > 0 ? (
                               <div className="text-xs text-[#7a7d78] mt-0.5">
-                                {bm.dateStr} &nbsp;·&nbsp; سورة {bm.surahName}: الآية{' '}
-                                {toArabicDigits(bm.ayahNumberInSurah)} - الصفحة{' '}
+                                سورة {bm.surahName}: الآية {toArabicDigits(bm.ayahNumberInSurah)} - الصفحة{' '}
                                 {toArabicDigits(bm.page)}
                               </div>
                             ) : (
-                              <div className="text-xs text-[#9c9e99] mt-0.5">
-                                غير محفوظ حالياً — اضغط «حفظ هنا» لتثبيته
-                              </div>
+                              <div className="text-xs text-[#9c9e99] mt-0.5">غير موضوعة</div>
                             )}
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-1">
+                        {bm.page > 0 && (
                           <button
                             type="button"
-                            onClick={() => {
-                              setEditingBookmarkId(bm.id);
-                              setEditingBookmarkTitle(bm.title);
-                            }}
-                            className="p-1.5 rounded-lg text-[#7a7d78] hover:text-[#1f2421] hover:bg-[#f3f2ed] cursor-pointer"
-                            title="تعديل اسم الفاصل"
+                            onClick={() => handleClearColoredBookmark(colorKey)}
+                            className="p-1.5 rounded-lg text-[#7a7d78] hover:text-[#d92d20] hover:bg-rose-50 cursor-pointer"
+                            title="إزالة العلامة"
                           >
-                            <Pencil className="w-3.5 h-3.5" />
+                            <Trash2 className="w-4 h-4" />
                           </button>
-                          {bm.page > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => handleClearColoredBookmark(colorKey)}
-                              className="p-1.5 rounded-lg text-[#7a7d78] hover:text-[#d92d20] hover:bg-rose-50 cursor-pointer"
-                              title="حذف موضع الفاصل"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-2 pt-1">
@@ -5070,7 +4886,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
                           onClick={() => handleSetColoredBookmark(colorKey)}
                           className="flex-1 py-2 px-3 rounded-xl bg-[#1b8a4e] hover:bg-[#15713f] text-white text-xs font-bold transition-colors cursor-pointer"
                         >
-                          حفظ في هذا الموضع ({selectedAyah?.surah.name || currentSurahName}:{' '}
+                          ضع العلامة هنا ({selectedAyah?.surah.name || currentSurahName}:{' '}
                           {toArabicDigits(selectedAyah?.numberInSurah || 1)})
                         </button>
 
@@ -5081,7 +4897,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
                             className="py-2 px-3.5 rounded-xl bg-[#f3f2ed] hover:bg-[#e5e3dc] text-[#1f2421] text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
                           >
                             <CornerDownLeft className="w-3.5 h-3.5 text-[#1b8a4e]" />
-                            <span>العودة إليه (ص {toArabicDigits(bm.page)})</span>
+                            <span>انتقال</span>
                           </button>
                         )}
                       </div>
@@ -5090,104 +4906,25 @@ export const MushafView: React.FC<MushafViewProps> = ({
                 })}
               </div>
 
-              {/* Create Another Custom Bookmark (إنشاء فاصل آخر) */}
-              <form
-                onSubmit={handleCreateCustomBookmark}
-                className="bg-white rounded-2xl p-4 shadow-xs space-y-3"
+              <button
+                type="button"
+                disabled={!lastActiveBookmark}
+                onClick={handleResumeLastBookmark}
+                className={`w-full min-h-[44px] rounded-xl px-4 text-xs font-bold flex items-center justify-center gap-2 transition-colors ${
+                  lastActiveBookmark
+                    ? 'bg-[#1b8a4e] hover:bg-[#15713f] text-white cursor-pointer'
+                    : 'bg-[#e5e3dc] text-[#8a8c86] cursor-not-allowed'
+                }`}
               >
-                <div className="text-xs font-bold text-[#1f2421] flex items-center gap-1.5">
-                  <Plus className="w-4 h-4 text-[#1b8a4e]" />
-                  <span>إنشاء فاصل آخر جديد في الموضع الحالي:</span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    placeholder="اسم الفاصل (مثال: ورد المراجعة، ختمة رمضان)..."
-                    value={newBookmarkTitle}
-                    onChange={(e) => setNewBookmarkTitle(e.target.value)}
-                    className="flex-1 px-3 py-2 rounded-xl bg-[#f4f3ee] border border-[#e2e0d8] text-xs text-[#1f2421] focus:outline-none focus:border-[#1b8a4e]"
-                  />
-
-                  <div className="flex items-center gap-1 bg-[#f4f3ee] p-1 rounded-xl border border-[#e2e0d8]">
-                    {(['red', 'green', 'blue'] as const).map((c) => (
-                      <button
-                        key={c}
-                        type="button"
-                        onClick={() => setNewBookmarkColor(c)}
-                        className={`w-6 h-6 rounded-lg flex items-center justify-center transition-transform ${
-                          newBookmarkColor === c ? 'scale-110 ring-2 ring-[#1f2421]/30' : 'opacity-60'
-                        }`}
-                      >
-                        <span
-                          className={`w-3.5 h-3.5 rounded-full ${
-                            c === 'red'
-                              ? 'bg-[#d92d20]'
-                              : c === 'green'
-                              ? 'bg-[#1b8a4e]'
-                              : 'bg-[#2563eb]'
-                          }`}
-                        />
-                      </button>
-                    ))}
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="px-3.5 py-2 rounded-xl bg-[#1b8a4e] text-white text-xs font-bold shrink-0 cursor-pointer"
-                  >
-                    إضافة
-                  </button>
-                </div>
-              </form>
-
-              {/* Additional Custom Bookmarks List */}
-              {customBookmarks.length > 0 && (
-                <div className="bg-white rounded-2xl shadow-xs divide-y divide-[#f0efea] overflow-hidden">
-                  {customBookmarks.map((cbm) => (
-                    <div
-                      key={cbm.id}
-                      className="p-3.5 flex items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-3">
-                        <Bookmark
-                          className="w-4 h-4 shrink-0"
-                          style={{ color: cbm.colorHex, fill: cbm.colorHex }}
-                        />
-                        <div>
-                          <div className="text-sm font-bold text-[#1f2421]">{cbm.title}</div>
-                          <div className="text-[11.5px] text-[#7a7d78]">
-                            {cbm.dateStr} · {cbm.surahName}:{' '}
-                            {toArabicDigits(cbm.ayahNumberInSurah)} - الصفحة{' '}
-                            {toArabicDigits(cbm.page)}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleJumpToBookmark(cbm)}
-                          className="px-2.5 py-1 rounded-lg bg-[#f3f2ed] hover:bg-[#e5e3dc] text-[#1b8a4e] text-xs font-bold cursor-pointer"
-                        >
-                          انتقال
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const filtered = customBookmarks.filter((x) => x.id !== cbm.id);
-                            persistBookmarks(bookmarks, filtered);
-                            showToast('تم حذف الفاصل');
-                          }}
-                          className="p-1.5 rounded-lg text-[#7a7d78] hover:text-[#d92d20] cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+                <CornerDownLeft className="w-4 h-4" />
+                <span>
+                  {lastActiveBookmark
+                    ? `أكمل من آخر علامة وقف (${lastActiveBookmark.surahName}: ${toArabicDigits(
+                        lastActiveBookmark.ayahNumberInSurah
+                      )})`
+                    : 'أكمل من آخر علامة وقف (لا توجد علامة)'}
+                </span>
+              </button>
             </div>
           </div>
         </div>

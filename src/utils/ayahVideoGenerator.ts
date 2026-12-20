@@ -10,10 +10,16 @@ import {
 } from './recitationTimingService';
 import {
   ShamarliAyahLoadResult,
-  fetchSahihInternational,
   loadShamarliAyahGlyphs,
 } from './shamarliFontService';
 import {
+  KingFahdTranslationLangId,
+  getTranslatedAyahOffline,
+  getTranslationSpec,
+} from '../services/kingFahdTranslations';
+import {
+  OFFICIAL_ROOH_LOGO_URL,
+  ShamarliCardResolution,
   ShamarliVideoThemeId,
   drawShamarliDynamicOverlayToContext,
   drawShamarliStaticLayerToContext,
@@ -32,6 +38,7 @@ export interface AyahVideoProgress {
   statusText: string;
   resolvedReciterName?: string;
   usedFallbackReciter?: boolean;
+  profileLabel?: string;
 }
 
 export interface GeneratedAyahVideo {
@@ -40,10 +47,11 @@ export interface GeneratedAyahVideo {
   mimeType: string;
   fileName: string;
   duration: number;
-  width: 1080;
-  height: 1920;
+  width: number;
+  height: number;
   resolvedReciterName: string;
   usedFallbackReciter: boolean;
+  profileLabel: string;
 }
 
 export interface AyahRangeAudioInfo {
@@ -51,6 +59,158 @@ export interface AyahRangeAudioInfo {
   resolvedReciterName: string;
   usedFallbackReciter: boolean;
   sourceKind: 'everyayah' | 'mp3quran-timed' | 'fallback-everyayah' | 'unavailable';
+}
+
+export interface VideoEncodingProfile {
+  resolution: ShamarliCardResolution;
+  width: number;
+  height: number;
+  fps: number;
+  videoBitsPerSecond: number;
+  audioBitsPerSecond: number;
+  label: string;
+  isLowEnd: boolean;
+}
+
+export type ExportQualityId = 'video-720' | 'video-1080' | 'image-1080' | 'image-2160';
+
+export interface ExportQualitySpec {
+  id: ExportQualityId;
+  kind: 'video' | 'image';
+  label: string;
+  width: number;
+  height: number;
+}
+
+export const EXPORT_QUALITY_OPTIONS: ExportQualitySpec[] = [
+  {
+    id: 'video-720',
+    kind: 'video',
+    label: 'فيديو 720×1280 — خفيفة للهواتف الضعيفة',
+    width: 720,
+    height: 1280,
+  },
+  {
+    id: 'video-1080',
+    kind: 'video',
+    label: 'فيديو 1080×1920 — عالية',
+    width: 1080,
+    height: 1920,
+  },
+  {
+    id: 'image-1080',
+    kind: 'image',
+    label: 'صورة 1080×1920',
+    width: 1080,
+    height: 1920,
+  },
+  {
+    id: 'image-2160',
+    kind: 'image',
+    label: 'صورة 2160×3840',
+    width: 2160,
+    height: 3840,
+  },
+];
+
+const EXPORT_QUALITY_STORAGE_KEY = 'rwr_studio_export_quality_v1';
+
+export function isWeakDeviceHint(): boolean {
+  const nav =
+    typeof navigator !== 'undefined'
+      ? (navigator as Navigator & { deviceMemory?: number; hardwareConcurrency?: number })
+      : null;
+  const mem = typeof nav?.deviceMemory === 'number' ? nav.deviceMemory : 8;
+  const cores = typeof nav?.hardwareConcurrency === 'number' ? nav.hardwareConcurrency : 8;
+  return mem <= 4 || cores <= 4;
+}
+
+export function getDefaultExportQuality(): ExportQualityId {
+  return isWeakDeviceHint() ? 'video-720' : 'video-1080';
+}
+
+export function getSavedExportQuality(): ExportQualityId {
+  try {
+    const raw = localStorage.getItem(EXPORT_QUALITY_STORAGE_KEY);
+    if (raw && EXPORT_QUALITY_OPTIONS.some((o) => o.id === raw)) {
+      return raw as ExportQualityId;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return getDefaultExportQuality();
+}
+
+export function saveExportQuality(quality: ExportQualityId): void {
+  try {
+    localStorage.setItem(EXPORT_QUALITY_STORAGE_KEY, quality);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function estimateExportSizeLabel(quality: ExportQualityId, durationSec: number): string {
+  if (quality === 'image-1080') {
+    return 'الحجم التقريبي: 0.6 – 1.2 م.ب';
+  }
+  if (quality === 'image-2160') {
+    return 'الحجم التقريبي: 1.5 – 3.5 م.ب';
+  }
+  const safeDur = Number.isFinite(durationSec) && durationSec > 0 ? durationSec : 0;
+  if (safeDur <= 0) {
+    return quality === 'video-720'
+      ? 'الحجم التقريبي: ~1.1 م.ب لكل 6 ثوانٍ'
+      : 'الحجم التقريبي: ~2.5 م.ب لكل 6 ثوانٍ';
+  }
+  const bps = quality === 'video-720' ? 1_400_000 + 96_000 : 3_200_000 + 128_000;
+  const approxMb = ((bps / 8) * safeDur) / (1024 * 1024);
+  const formatted = approxMb < 1 ? `${Math.max(100, Math.round(approxMb * 1024))} ك.ب` : `${approxMb.toFixed(1)} م.ب`;
+  return `الحجم التقريبي للملف: ~${formatted}`;
+}
+
+export function resolveVideoProfile(
+  forceLighter = false,
+  videoQualityOverride?: '720x1280' | '1080x1920'
+): VideoEncodingProfile {
+  if (forceLighter) {
+    return {
+      resolution: '540x960',
+      width: 540,
+      height: 960,
+      fps: 12,
+      videoBitsPerSecond: 900_000,
+      audioBitsPerSecond: 80_000,
+      label: 'جودة خفيفة (540×960)',
+      isLowEnd: true,
+    };
+  }
+
+  const chosen =
+    videoQualityOverride || (isWeakDeviceHint() ? '720x1280' : '1080x1920');
+
+  if (chosen === '720x1280') {
+    return {
+      resolution: '720x1280',
+      width: 720,
+      height: 1280,
+      fps: 15,
+      videoBitsPerSecond: 1_400_000,
+      audioBitsPerSecond: 96_000,
+      label: 'خفيفة للهواتف الضعيفة (720×1280)',
+      isLowEnd: true,
+    };
+  }
+
+  return {
+    resolution: '1080x1920',
+    width: 1080,
+    height: 1920,
+    fps: 24,
+    videoBitsPerSecond: 3_200_000,
+    audioBitsPerSecond: 128_000,
+    label: 'جودة عالية (1080×1920)',
+    isLowEnd: false,
+  };
 }
 
 export interface GenerateShamarliRangeVideoOptions {
@@ -63,15 +223,17 @@ export interface GenerateShamarliRangeVideoOptions {
   reciterLabel: string;
   logoUrl?: string;
   themeId?: ShamarliVideoThemeId;
+  translationLangId?: KingFahdTranslationLangId;
+  customBgDataUrl?: string | null;
+  videoQualityOverride?: '720x1280' | '1080x1920';
+  forceLighter?: boolean;
   signal: AbortSignal;
   onProgress: (progress: AyahVideoProgress) => void;
 }
 
-const VIDEO_WIDTH = 1080;
-const VIDEO_HEIGHT = 1920;
-const TAIL_MARGIN_MS = 700;
+const TAIL_MARGIN_MS = 650;
 const START_WARMUP_MS = 140;
-const MAX_TIMED_SURAH_BYTES = 25 * 1024 * 1024; // 25 MB safety cap for full-surah slicing
+const MAX_TIMED_SURAH_BYTES = 20 * 1024 * 1024; // 20 MB safety cap for full-surah slicing
 
 const durationCache = new Map<string, number>();
 
@@ -747,11 +909,19 @@ export async function generateShamarliRangeVideo(
     globalStartOffset,
     reciter,
     reciterLabel,
-    logoUrl = '/logo.png',
+    logoUrl = OFFICIAL_ROOH_LOGO_URL,
     themeId,
+    translationLangId = 'none',
+    customBgDataUrl = null,
+    videoQualityOverride,
+    forceLighter = false,
     signal,
     onProgress,
   } = options;
+
+  const profile = resolveVideoProfile(forceLighter, videoQualityOverride);
+  const VIDEO_WIDTH = profile.width;
+  const VIDEO_HEIGHT = profile.height;
 
   if (typeof MediaRecorder === 'undefined') {
     throw new Error('هذا المتصفح لا يدعم تسجيل الفيديو (MediaRecorder غير متاح).');
@@ -774,13 +944,18 @@ export async function generateShamarliRangeVideo(
     totalSec: 0,
     currentAyah: startAyah,
     totalAyahs,
-    statusText: 'جارٍ تحميل خط الشمرلي والشعار والترجمة...',
+    profileLabel: profile.label,
+    statusText: `جارٍ تحميل خط الشمرلي والشعار (${profile.label})...`,
   });
 
-  // 1) تحميل الشعار ونصوص/صور الشمرلي والترجمة مرة واحدة قبل بدء التسجيل مع إتاحة استجابة الواجهة
-  let logoImg = await loadCardImage(logoUrl);
+  // 1) تحميل الشعار والخلفية المخصصة ونصوص/صور الشمرلي على دفعات صغيرة مع إتاحة استجابة المتصفح
+  let [logoImg, customBgImg] = await Promise.all([
+    loadCardImage(logoUrl),
+    customBgDataUrl ? loadCardImage(customBgDataUrl) : Promise.resolve(null),
+  ]);
   throwIfAborted(signal);
 
+  const translationSpec = getTranslationSpec(translationLangId);
   const glyphResults: ShamarliAyahLoadResult[] = [];
   const translations: (string | null)[] = [];
   for (let i = 0; i < ayahNumbers.length; i += 1) {
@@ -788,7 +963,9 @@ export async function generateShamarliRangeVideo(
     const n = ayahNumbers[i];
     const [gRes, tRes] = await Promise.all([
       loadShamarliAyahGlyphs(surahNumber, n),
-      fetchSahihInternational(surahNumber, n),
+      translationSpec?.available
+        ? getTranslatedAyahOffline(translationLangId, surahNumber, n)
+        : Promise.resolve(null),
     ]);
     glyphResults.push(gRes);
     translations.push(tRes);
@@ -799,12 +976,13 @@ export async function generateShamarliRangeVideo(
       totalSec: 0,
       currentAyah: n,
       totalAyahs,
+      profileLabel: profile.label,
       statusText:
         totalAyahs > 1
           ? `جارٍ تجهيز رسم الآية ${toArabicDigits(n)} (${toArabicDigits(i + 1)}/${toArabicDigits(totalAyahs)})...`
-          : 'جارٍ تحميل خط الشمرلي والشعار والترجمة...',
+          : 'جارٍ تحميل خط الشمرلي والشعار...',
     });
-    if (i % 2 === 1) await yieldToMain();
+    await yieldToMain();
   }
 
   throwIfAborted(signal);
@@ -924,6 +1102,7 @@ export async function generateShamarliRangeVideo(
     }
     chunks.length = 0;
     logoImg = null;
+    customBgImg = null;
 
     try {
       await audioCtx.close();
@@ -1100,10 +1279,12 @@ export async function generateShamarliRangeVideo(
       glyphResult: glyphResults[0] as ShamarliAyahLoadResult,
       glyphResults,
       translationText: combinedTranslation || null,
+      translationDir: translationSpec?.dir || 'ltr',
+      translationAttribution: combinedTranslation ? translationSpec?.editionTitle || null : null,
       progress: 0,
       currentTime: 0,
       duration: totalDuration,
-      resolution: '1080x1920',
+      resolution: profile.resolution,
       logoUrl,
       themeId,
     });
@@ -1113,13 +1294,15 @@ export async function generateShamarliRangeVideo(
       drawShamarliStaticLayerToContext(staticCtx, layout, {
         reciterName: resolvedReciterName,
         logoImg,
+        customBgImg,
         translationText: combinedTranslation || null,
+        translationAttribution: combinedTranslation ? translationSpec?.editionTitle || null : null,
         activeAyahNumber: activeAyah,
       });
       ctx.drawImage(staticCanvas, 0, 0);
     };
 
-    // رسم الطبقات الثابتة مرة واحدة فقط (تدرج، إطار ذهبي، شعار، آيات الشمرلي، الترجمة، اسم القارئ)
+    // رسم الطبقات الثابتة مرة واحدة فقط (تدرج، إطار ذهبي، شعار رسمي، آيات الشمرلي، الترجمة المصرّحة، اسم القارئ)
     let lastRenderedStaticAyah: number | null = totalAyahs > 1 ? startAyah : null;
     renderStaticForAyah(lastRenderedStaticAyah);
 
@@ -1167,7 +1350,7 @@ export async function generateShamarliRangeVideo(
       throw new Error('هذا المتصفح لا يدعم التقاط الفيديو من لوحة الرسم (captureStream).');
     }
 
-    const videoStream = captureStreamFn.call(canvas, 30);
+    const videoStream = captureStreamFn.call(canvas, profile.fps);
     const combinedStream = new MediaStream([
       ...videoStream.getVideoTracks(),
       ...recordDest.stream.getAudioTracks(),
@@ -1180,8 +1363,8 @@ export async function generateShamarliRangeVideo(
       mimeType
         ? {
             mimeType,
-            videoBitsPerSecond: 6_000_000,
-            audioBitsPerSecond: 192_000,
+            videoBitsPerSecond: profile.videoBitsPerSecond,
+            audioBitsPerSecond: profile.audioBitsPerSecond,
           }
         : undefined
     );
@@ -1251,6 +1434,9 @@ export async function generateShamarliRangeVideo(
       }
     };
 
+    const minDrawIntervalMs = Math.max(40, Math.round(1000 / profile.fps));
+    let lastDrawMs = 0;
+
     const scheduleNextTick = () => {
       if (signal.aborted || isCleanedUp) return;
       if (typeof document !== 'undefined' && document.hidden) {
@@ -1258,11 +1444,24 @@ export async function generateShamarliRangeVideo(
           hiddenFallbackTimerId = null;
           updateTick();
           scheduleNextTick();
-        }, 120);
+        }, Math.max(120, minDrawIntervalMs));
+      } else if (profile.isLowEnd) {
+        hiddenFallbackTimerId = window.setTimeout(() => {
+          hiddenFallbackTimerId = null;
+          rafId = window.requestAnimationFrame(() => {
+            rafId = null;
+            updateTick();
+            scheduleNextTick();
+          });
+        }, minDrawIntervalMs);
       } else {
         rafId = window.requestAnimationFrame(() => {
           rafId = null;
-          updateTick();
+          const now = performance.now();
+          if (now - lastDrawMs >= minDrawIntervalMs) {
+            lastDrawMs = now;
+            updateTick();
+          }
           scheduleNextTick();
         });
       }
@@ -1438,6 +1637,7 @@ export async function generateShamarliRangeVideo(
       height: VIDEO_HEIGHT,
       resolvedReciterName,
       usedFallbackReciter,
+      profileLabel: profile.label,
     };
   } catch (err) {
     if (recorder && recorder.state !== 'inactive') {
@@ -1448,6 +1648,15 @@ export async function generateShamarliRangeVideo(
       }
     }
     await cleanupMedia();
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw err;
+    }
+    const rawMsg = err instanceof Error ? err.message : String(err || '');
+    if (/memory|alloc|quota|encoding|codec|out of memory|canvas/i.test(rawMsg)) {
+      throw new Error(
+        'تعذّر إكمال توليد الفيديو بسبب محدودية ذاكرة أو مُرمّز الجهاز. جرّب «إعادة المحاولة بجودة أخف».'
+      );
+    }
     throw err;
   }
 }

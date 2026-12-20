@@ -593,7 +593,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
         globalStartOffset,
         reciter,
         reciterLabel: reciter.name,
-        logoUrl: '/logo.png',
+        logoUrl: '/rooh-wa-rayhan-logo.png',
         themeId: videoThemeId,
         signal: controller.signal,
         onProgress: (p) => {
@@ -783,7 +783,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
         currentTime: 0,
         duration: displayDuration,
         resolution: '1080x1920',
-        logoUrl: '/logo.png',
+        logoUrl: '/rooh-wa-rayhan-logo.png',
         themeId: videoThemeId,
       })
         .then((blob) => {
@@ -862,7 +862,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
         currentTime: 0,
         duration: displayDuration,
         resolution: '1080x1920',
-        logoUrl: '/logo.png',
+        logoUrl: '/rooh-wa-rayhan-logo.png',
         themeId: videoThemeId,
       });
       const baseName =
@@ -918,7 +918,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
         currentTime: 0,
         duration: displayDuration,
         resolution: '1080x1920',
-        logoUrl: '/logo.png',
+        logoUrl: '/rooh-wa-rayhan-logo.png',
         themeId: videoThemeId,
       });
       const baseName =
@@ -928,7 +928,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
       const fileName = buildSafeMediaFileName(baseName, 'png');
       const file = new File([blob], fileName, { type: 'image/png' });
       setPreparedCardImage({ file, blob, fileName });
-      const res = await saveVideoToGallery(blob, filename);
+      const res = await saveVideoToGallery(blob, fileName);
       if (res.ok) {
         setActionNotice('تم إرسال صورة البطاقة إلى مجلد التنزيلات (Downloads).');
         onNotify('تم بدء تنزيل صورة البطاقة');
@@ -991,7 +991,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
                 style={{ borderColor: 'rgba(201,162,75,0.85)', backgroundColor: '#0F3B2E' }}
               >
                 <img
-                  src="/logo.png"
+                  src="/rooh-wa-rayhan-logo.webp"
                   alt="شعار روح وريحان"
                   className="w-full h-full object-cover"
                 />
@@ -1159,41 +1159,24 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
               </div>
             )}
 
-            {/* الترجمة الإنجليزية الكاملة Sahih International */}
-            <div className="w-full text-center space-y-1 pt-1">
-              <div className="mx-auto h-px w-16 bg-[#C9A24B]/30 mb-1.5" />
-              {isLoadingTranslation ? (
-                <p className="text-[11px] text-[#E6D8BE]/60" dir="ltr">
-                  Loading Sahih International translation...
+            {/* الترجمة المصرّحة أسفل الآية (تُعرض فقط عند توفر نص مصرّح منزّل محلياً) */}
+            {!isLoadingTranslation && combinedTranslation && (
+              <div className="w-full text-center space-y-1 pt-1">
+                <div className="mx-auto h-px w-16 bg-[#C9A24B]/30 mb-1.5" />
+                <p
+                  dir="ltr"
+                  data-no-safe-scroll-pad="true"
+                  className={`leading-relaxed font-serif max-h-[110px] overflow-y-auto px-1 ${
+                    selectedAyahCount > 2
+                      ? 'text-[11px] sm:text-[11.5px]'
+                      : 'text-[12px] sm:text-[13px]'
+                  }`}
+                  style={{ color: '#E6D8BE' }}
+                >
+                  {combinedTranslation}
                 </p>
-              ) : combinedTranslation ? (
-                <>
-                  <p
-                    dir="ltr"
-                    data-no-safe-scroll-pad="true"
-                    className={`leading-relaxed font-serif max-h-[110px] overflow-y-auto px-1 ${
-                      selectedAyahCount > 2
-                        ? 'text-[11px] sm:text-[11.5px]'
-                        : 'text-[12px] sm:text-[13px]'
-                    }`}
-                    style={{ color: '#E6D8BE' }}
-                  >
-                    {combinedTranslation}
-                  </p>
-                  <p
-                    dir="ltr"
-                    className="text-[10px] tracking-wider uppercase"
-                    style={{ color: 'rgba(223,186,99,0.78)' }}
-                  >
-                    — Sahih International
-                  </p>
-                </>
-              ) : (
-                <p className="text-[11px] text-[#E6D8BE]/60" dir="ltr">
-                  English translation unavailable offline
-                </p>
-              )}
-            </div>
+              </div>
+            )}
           </div>
 
           {/* منطقة القارئ والموجة الصوتية الذهبية المتزامنة مع التلاوة */}
@@ -1321,7 +1304,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
               }}
             >
               <img
-                src="/logo.png"
+                src="/rooh-wa-rayhan-logo.webp"
                 alt="شعار روح وريحان"
                 className="w-full h-full object-cover scale-[1.06]"
               />

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { backStack } from '../utils/backStack';
-import { Bell, BellOff, X, Volume2, Sunrise, Sunset, MoonStar, CheckCircle2 } from 'lucide-react';
+import { Bell, BellOff, X, Volume2, Sunrise, Sunset, Moon, CheckCircle2 } from 'lucide-react';
 import {
   AppNotificationPrefs,
   APP_NOTIFICATION_ICON,
@@ -230,7 +230,7 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
       key: 'sleepAzkar',
       label: 'حان موعد أذكار النوم',
       subtitle: 'تذكير مسائي يفتح قسم أذكار النوم مباشرة',
-      Icon: MoonStar,
+      Icon: Moon,
       timeField: 'sleepTime',
     },
   ];

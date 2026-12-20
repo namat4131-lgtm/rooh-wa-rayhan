@@ -43,6 +43,7 @@ export interface UnifiedMushafStageProps {
   selectedVerseKey: string;
   isHighlightVisible: boolean;
   isAudioPlaying?: boolean;
+  ayahBookmarksMap?: Record<string, Array<'red' | 'green' | 'blue'>>;
   pageAyahs: PageAyah[];
   toArabicDigits: (value: number | string) => string;
   toWesternPageNumber: (page: number) => string;
@@ -109,6 +110,7 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
   selectedVerseKey,
   isHighlightVisible,
   isAudioPlaying,
+  ayahBookmarksMap,
   pageAyahs,
   toArabicDigits,
   toWesternPageNumber,
@@ -200,8 +202,28 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
             : 'h-0 min-h-0 p-0 m-0 border-0 opacity-0 invisible pointer-events-none'
         }`}
       >
-        {/* اليمين: الجزء الحالي + اسم السورة ورقم ترتيبها */}
-        <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-1 overflow-hidden">
+        {/* اليمين: زر رجوع واضح + اسم السورة ورقمها بشكل مدمج */}
+        <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
+          <button
+            type="button"
+            data-testid="mushaf-top-back-btn"
+            tabIndex={isControlsVisible ? 0 : -1}
+            onClick={(e) => {
+              e.stopPropagation();
+              onBack();
+            }}
+            title="العودة"
+            aria-label="العودة"
+            style={{
+              backgroundColor: 'var(--mushaf-bar-btn-bg, #FCF8EE)',
+              borderColor: 'var(--mushaf-meta-border, #C7AE77)',
+              color: 'var(--mushaf-meta-text, #263628)',
+            }}
+            className="w-[32px] h-[32px] rounded-full border flex items-center justify-center shrink-0 cursor-pointer select-none transition-colors hover:brightness-95 active:scale-95"
+          >
+            <ArrowRight className="w-4 h-4" />
+          </button>
+
           <button
             type="button"
             data-testid="mushaf-top-juz-corner"
@@ -211,7 +233,7 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
               onOpenJuzModal();
             }}
             title={`${currentJuzVerbal} — اضغط لفتح فهرس الأجزاء`}
-            className="inline-flex items-center h-[32px] px-2 sm:px-2.5 rounded-xl border text-[11px] sm:text-[12.5px] font-extrabold whitespace-nowrap shrink-0 cursor-pointer select-none transition-colors hover:brightness-95 active:scale-95"
+            className="hidden sm:inline-flex items-center h-[32px] px-2.5 rounded-xl border text-[12px] font-extrabold whitespace-nowrap shrink-0 cursor-pointer select-none transition-colors hover:brightness-95 active:scale-95"
             style={{
               backgroundColor: 'var(--mushaf-bar-btn-bg, #FCF8EE)',
               borderColor: 'var(--mushaf-meta-border, #C7AE77)',
@@ -412,7 +434,25 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
                     {pngOverlaySegments.map((seg) => {
                       const isThisSelected =
                         isHighlightVisible && seg.verseKey === selectedVerseKey;
-                      if (!isThisSelected) return null;
+                      const bmColors = ayahBookmarksMap?.[seg.verseKey] || [];
+                      if (!isThisSelected && bmColors.length === 0) return null;
+                      const primaryBm = bmColors[0];
+                      const bmBg =
+                        primaryBm === 'red'
+                          ? 'rgba(217, 45, 32, 0.14)'
+                          : primaryBm === 'green'
+                          ? 'rgba(27, 138, 78, 0.16)'
+                          : primaryBm === 'blue'
+                          ? 'rgba(37, 99, 235, 0.14)'
+                          : undefined;
+                      const bmRing =
+                        primaryBm === 'red'
+                          ? 'inset 0 0 0 1px rgba(217, 45, 32, 0.35)'
+                          : primaryBm === 'green'
+                          ? 'inset 0 0 0 1px rgba(27, 138, 78, 0.35)'
+                          : primaryBm === 'blue'
+                          ? 'inset 0 0 0 1px rgba(37, 99, 235, 0.35)'
+                          : undefined;
                       return (
                         <div
                           key={seg.key}
@@ -421,12 +461,16 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
                             height: `${seg.heightPct}%`,
                             right: `${seg.rightPct}%`,
                             width: `${seg.widthPct}%`,
-                            backgroundColor: isAudioPlaying
-                              ? 'rgba(27, 138, 78, 0.22)'
-                              : 'var(--mushaf-highlight, rgba(181, 140, 58, 0.22))',
-                            boxShadow: isAudioPlaying
-                              ? 'inset 0 0 0 1.5px rgba(27, 138, 78, 0.45)'
-                              : 'inset 0 0 0 1px rgba(158, 123, 50, 0.42)',
+                            backgroundColor: isThisSelected
+                              ? isAudioPlaying
+                                ? 'rgba(27, 138, 78, 0.22)'
+                                : 'var(--mushaf-highlight, rgba(181, 140, 58, 0.22))'
+                              : bmBg,
+                            boxShadow: isThisSelected
+                              ? isAudioPlaying
+                                ? 'inset 0 0 0 1.5px rgba(27, 138, 78, 0.45)'
+                                : 'inset 0 0 0 1px rgba(158, 123, 50, 0.42)'
+                              : bmRing,
                           }}
                           className="absolute rounded-[6px] transition-all duration-200 ease-out"
                         />

@@ -20,7 +20,7 @@ import {
   Sun,
   CloudSun,
   Sunset,
-  MoonStar,
+  Clapperboard,
   Search,
   X,
   Loader2,
@@ -63,6 +63,7 @@ interface DashboardProps {
   onUpdateNotificationPrefs: (next: AppNotificationPrefs) => void;
   onOpenNotificationSettings: () => void;
   onOpenMushaf: () => void;
+  onOpenStudio: () => void;
   onOpenAzkar: () => void;
   onOpenSeerah: () => void;
   onOpenQibla: () => void;
@@ -106,7 +107,7 @@ const PRAYER_ICONS: Record<string, React.FC<{ className?: string }>> = {
   dhuhr: Sun,
   asr: CloudSun,
   maghrib: Sunset,
-  isha: MoonStar,
+  isha: Moon,
 };
 
 
@@ -118,6 +119,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onUpdateNotificationPrefs,
   onOpenNotificationSettings,
   onOpenMushaf,
+  onOpenStudio,
   onOpenAzkar,
   onOpenSeerah,
   onOpenQibla,
@@ -747,6 +749,48 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <span
               className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-transform group-hover:-translate-x-0.5"
               style={{ backgroundColor: 'rgba(255, 255, 255, 0.16)' }}
+            >
+              <ChevronLeft className="w-5 h-5 text-white" />
+            </span>
+          </button>
+
+          {/* بطاقة مستودع التصميم أسفل فتح المصحف مباشرة (كحلي ليلي بإطار ذهبي دون أي نجمة) */}
+          <button
+            type="button"
+            data-testid="open-studio-btn"
+            onClick={onOpenStudio}
+            style={{
+              background: 'linear-gradient(135deg, #0D2F5E 0%, #092143 55%, #0B2A54 100%)',
+              borderColor: '#C9A24B',
+            }}
+            className="relative overflow-hidden w-full min-h-[82px] rounded-[24px] border-2 px-5 sm:px-6 py-4 flex items-center justify-between gap-4 shadow-[0_12px_28px_-14px_rgba(9,33,67,0.55)] active:scale-[0.99] transition-all cursor-pointer rwr-focus group text-white"
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div
+                className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border"
+                style={{
+                  backgroundColor: 'rgba(201, 162, 75, 0.16)',
+                  borderColor: 'rgba(201, 162, 75, 0.65)',
+                }}
+              >
+                <Clapperboard className="w-6 h-6 text-[#F5DA8A]" />
+              </div>
+              <div className="text-right min-w-0">
+                <span className="block text-[10.5px] font-bold text-[#F5DA8A] tracking-wide mb-0.5">
+                  بطاقة · فيديو · مشاركة
+                </span>
+                <span className="block font-surah-title font-bold text-2xl sm:text-[25px] leading-snug text-white">
+                  مستودع التصميم
+                </span>
+                <span className="block text-xs text-white/80 font-medium">
+                  صمّم آية بصورة أو فيديو وشاركها
+                </span>
+              </div>
+            </div>
+
+            <span
+              className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 border border-white/25 transition-transform group-hover:-translate-x-0.5"
+              style={{ backgroundColor: 'rgba(255, 255, 255, 0.12)' }}
             >
               <ChevronLeft className="w-5 h-5 text-white" />
             </span>

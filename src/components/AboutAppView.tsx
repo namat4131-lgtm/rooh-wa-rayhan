@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowRight, ShieldCheck, MapPin, EyeOff, BookOpen, Headphones, FileCheck2 } from 'lucide-react';
+import { KING_FAHD_TRANSLATIONS } from '../services/kingFahdTranslations';
 
 interface AboutAppViewProps {
   onBack: () => void;
@@ -223,6 +224,53 @@ export const AboutAppView: React.FC<AboutAppViewProps> = ({ onBack }) => {
             <p className="font-bold" style={{ color: 'var(--theme-primary)' }}>
               المصدر والترخيص: مركز تفسير للدراسات القرآنية (CC BY 4.0) للتفاسير والعلوم المعروضة أعلاه.
             </p>
+          </div>
+
+          {/* ٤-ب) ترجمات معاني القرآن في مستودع التصميم */}
+          <div
+            className="rounded-2xl border p-4 space-y-3 text-xs sm:text-sm leading-relaxed"
+            style={{
+              backgroundColor: 'var(--theme-reading-bg)',
+              borderColor: 'var(--theme-border)',
+            }}
+          >
+            <h3 className="font-extrabold text-sm sm:text-[15px]" style={{ color: 'var(--theme-text-heading)' }}>
+              ترجمات معاني القرآن (مستودع التصميم — ١٠ لغات)
+            </h3>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              ملفات مجمع الملك فهد الرسمية للترجمات غير متاحة حالياً على بوابته{' '}
+              <LinkText href="https://qurancomplex.gov.sa/">https://qurancomplex.gov.sa/</LinkText>{' '}
+              (يعرض قسم الترجمات «قريباً» وروابط PDF القديمة تعيد 404/403، كما أن النسخ المؤرشفة ملفات صور طباعية بلا طبقة نصية). لذلك اعتمد التطبيق مصادر بديلة مرخّصة ومُتحقّق منها فعلياً (لا تُنسب هذه الترجمات إلى مجمع الملك فهد)، وتُحفظ كل لغة كملف مستقل يُنزَّل عند طلب المستخدم فقط ويعمل بعد ذلك دون إنترنت:
+            </p>
+            <p style={{ color: 'var(--theme-text-muted)' }}>
+              • <strong>Tanzil Project</strong> (٨ لغات): وفق شروط الاستخدام المنشورة في{' '}
+              <LinkText href="https://tanzil.net/trans/">https://tanzil.net/trans/</LinkText>{' '}
+              — للاستخدام غير التجاري فقط مع رابط رجوع إلزامي إلى صفحة الترجمات عند استخدام أكثر من ثلاث ترجمات.
+              <br />• <strong>QuranEnc.com</strong> (الصينية والكردية السورانية): وفق شروط إعادة النشر المنشورة في{' '}
+              <LinkText href="https://quranenc.com/en/home/about">https://quranenc.com/en/home/about</LinkText>{' '}
+              — يُسمح بالتنزيل وإعادة النشر دون تعديل أو إضافة أو حذف للمحتوى مع النسبة الواضحة إلى الناشر والمصدر.
+            </p>
+            <div className="space-y-2 pt-1">
+              {KING_FAHD_TRANSLATIONS.map((tr) => (
+                <div
+                  key={tr.id}
+                  className="rounded-xl border px-3 py-2 text-[11.5px] sm:text-xs leading-relaxed"
+                  style={{
+                    backgroundColor: 'var(--theme-surface)',
+                    borderColor: 'var(--theme-border)',
+                  }}
+                >
+                  <div className="font-bold" style={{ color: 'var(--theme-text-heading)' }}>
+                    {tr.nameAr} ({tr.nativeName}) — <span dir="ltr">{tr.translator}</span>
+                  </div>
+                  <div style={{ color: 'var(--theme-text-muted)' }}>
+                    المصدر: <span dir="ltr">{tr.sourceName}</span> ({tr.transId}) • الآيات: {tr.ayahCount.toLocaleString('en-US')}
+                    <br />
+                    الترخيص: {tr.licenseName} — <LinkText href={tr.licenseUrl}>{tr.licenseUrl}</LinkText>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
 
           {/* ٥) كتب الحديث — حزم المتون المرخصة */}

@@ -14,7 +14,7 @@ import {
   Sun,
   CloudSun,
   Sunset,
-  MoonStar,
+  Moon,
   ChevronDown,
   Smartphone,
 } from 'lucide-react';
@@ -52,7 +52,7 @@ const PRAYER_META: {
   { key: 'dhuhr', label: 'الظهر', Icon: Sun },
   { key: 'asr', label: 'العصر', Icon: CloudSun },
   { key: 'maghrib', label: 'المغرب', Icon: Sunset },
-  { key: 'isha', label: 'العشاء', Icon: MoonStar },
+  { key: 'isha', label: 'العشاء', Icon: Moon },
 ];
 
 

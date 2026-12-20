@@ -13,8 +13,6 @@ export const SHAMARLI_FONT_MAP_URL = '/data/shamarli-glyph-map.json';
 
 export const SHAMARLI_FONT_BASE_URL = '/fonts/shamarli';
 
-export const SAHIH_INTERNATIONAL_API_BASE = 'https://api.alquran.cloud/v1/ayah';
-
 export interface ShamarliGlyphMapSegment {
   page: number;
   font: string;
@@ -232,48 +230,15 @@ export async function loadShamarliAyahGlyphs(
 }
 
 /**
- * جلب ترجمة Sahih International الموثوقة (en.sahih) مع تخزين مؤقت في الذاكرة.
+ * تم إيقاف الجلب التلقائي لترجمة en.sahih من api.alquran.cloud التزاماً بتحميل
+ * حزم الترجمات المرخّصة المستضافة محلياً في /public/translations/<lang>.json عند
+ * طلب المستخدم فقط عبر kingFahdTranslations.
  */
 export async function fetchSahihInternational(
-  surah: number,
-  ayah: number
+  _surah: number,
+  _ayah: number
 ): Promise<string | null> {
-  const key = `${surah}:${ayah}`;
-  const cached = sahihTranslationCache.get(key);
-  if (cached) return cached;
-
-  const inflight = sahihInFlight.get(key);
-  if (inflight) return inflight;
-
-  const promise = (async () => {
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 10_000);
-    try {
-      const response = await fetch(
-        `${SAHIH_INTERNATIONAL_API_BASE}/${encodeURIComponent(String(surah))}:${encodeURIComponent(
-          String(ayah)
-        )}/en.sahih`,
-        { signal: controller.signal }
-      );
-      if (!response.ok) return null;
-      const json = (await response.json()) as {
-        code?: number;
-        data?: { text?: string };
-      };
-      const text = json?.data?.text?.trim();
-      if (!text) return null;
-      sahihTranslationCache.set(key, text);
-      return text;
-    } catch {
-      return null;
-    } finally {
-      window.clearTimeout(timeoutId);
-      sahihInFlight.delete(key);
-    }
-  })();
-
-  sahihInFlight.set(key, promise);
-  return promise;
+  return null;
 }
 
 /**

@@ -133,13 +133,14 @@ export const UnifiedSearchModal: React.FC<UnifiedSearchModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm"
+      data-safe-area-managed="true"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 pt-[max(0.75rem,var(--rwr-safe-top,0px))] pb-[max(0.75rem,var(--rwr-safe-bottom,0px))] pl-[max(0.5rem,var(--rwr-safe-left,0px))] pr-[max(0.5rem,var(--rwr-safe-right,0px))] sm:p-4 bg-black/60 backdrop-blur-sm"
       dir="rtl"
       role="dialog"
       aria-modal="true"
       aria-label="البحث الإسلامي الموحد"
     >
-      <div className="bg-[#0F2E26] text-[#F6F2E9] w-full max-w-2xl rounded-2xl shadow-2xl border border-[#4F936C]/40 flex flex-col max-h-[90vh] overflow-hidden">
+      <div className="bg-[#0F2E26] text-[#F6F2E9] w-full max-w-2xl rounded-2xl shadow-2xl border border-[#4F936C]/40 flex flex-col max-h-[calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-1.5rem)] h-[min(90dvh,calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-1.5rem))] overflow-hidden">
         {/* رأس النافذة */}
         <div className="p-4 border-b border-[#4F936C]/30 flex items-center justify-between bg-[#142621]">
           <div className="flex items-center space-x-2 space-x-reverse">
@@ -393,7 +394,7 @@ export const UnifiedSearchModal: React.FC<UnifiedSearchModalProps> = ({
         </div>
 
         {/* تذييل النافذة */}
-        <div className="p-3 bg-[#142621] border-t border-[#4F936C]/20 flex items-center justify-between text-xs text-[#B8B3A6]">
+        <div className="p-3 pb-[max(0.75rem,calc(var(--rwr-safe-bottom,0px)+0.5rem))] bg-[#142621] border-t border-[#4F936C]/20 flex items-center justify-between text-xs text-[#B8B3A6]">
           <span className="flex items-center">
             <CheckCircle2 className="w-3.5 h-3.5 ml-1 text-[#059669]" />
             فهرسة موثقة للمصادر الإسلامية المعتمدة

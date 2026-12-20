@@ -933,7 +933,7 @@ export const AyahActionDropdown: React.FC<AyahActionDropdownProps> = ({
         </div>
 
         {/* أسفل النافذة */}
-        <div className="p-2.5 sm:p-3 bg-[#FAF7F0] dark:bg-[#10201C] border-t border-[#D8D1C0] dark:border-[#243B34] flex items-center justify-between text-xs text-[#545149] dark:text-[#B8B3A6] shrink-0">
+        <div className="p-2.5 sm:p-3 pb-[max(0.75rem,calc(var(--rwr-safe-bottom,0px)+0.5rem))] sm:pb-3 bg-[#FAF7F0] dark:bg-[#10201C] border-t border-[#D8D1C0] dark:border-[#243B34] flex items-center justify-between text-xs text-[#545149] dark:text-[#B8B3A6] shrink-0">
           <span className="text-[11px] truncate">
             نصيحة: اضغط مطولاً على أي كلمة في الصفحة لفتح معجمها مباشرةً
           </span>

@@ -173,8 +173,8 @@ export const UnifiedMushafStage: React.FC<UnifiedMushafStageProps> = ({
         WebkitUserSelect: 'none',
         userSelect: 'none',
         backgroundColor: 'var(--mushaf-bg, #FAF5E8)',
-        paddingTop: 'var(--rwr-safe-top, 0px)',
-        paddingBottom: 'var(--rwr-safe-bottom, 0px)',
+        paddingTop: 'max(0.25rem, var(--rwr-safe-top, 0px))',
+        paddingBottom: 'max(0.375rem, var(--rwr-safe-bottom, 0px))',
         paddingLeft: 'var(--rwr-safe-left, 0px)',
         paddingRight: 'var(--rwr-safe-right, 0px)',
       }}

@@ -1062,7 +1062,7 @@ export const PrayerTimesModal: React.FC<PrayerTimesModalProps> = ({
       </main>
 
       {/* تذييل الصفحة */}
-      <footer className="mt-auto border-t border-[#D8D1C0] dark:border-[#243B34] bg-[#FAF7F0] dark:bg-[#10201C] px-4 py-3 pb-[max(0.75rem,var(--rwr-safe-bottom,0px))]">
+      <footer className="mt-auto border-t border-[#D8D1C0] dark:border-[#243B34] bg-[#FAF7F0] dark:bg-[#10201C] px-4 py-3 pb-[max(1.25rem,calc(var(--rwr-safe-bottom,0px)+0.75rem))]">
         <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs text-[#545149] dark:text-[#B8B3A6]">
           <span className="text-[11px] sm:text-xs font-medium">
             حساب فلكي محلي ١٠٠٪ دون حاجة للاتصال بالإنترنت

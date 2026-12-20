@@ -21,7 +21,7 @@ const LinkText: React.FC<{ href: string; children: React.ReactNode }> = ({ href,
 
 export const AboutAppView: React.FC<AboutAppViewProps> = ({ onBack }) => {
   return (
-    <div dir="rtl" className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-4 pb-10 space-y-5">
+    <div dir="rtl" className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-4 pb-[max(3rem,calc(var(--rwr-safe-bottom,0px)+2rem))] space-y-5">
       {/* الترويسة */}
       <div className="flex items-center justify-between gap-3">
         <button

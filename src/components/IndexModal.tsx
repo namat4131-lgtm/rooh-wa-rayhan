@@ -76,8 +76,11 @@ export const IndexModal: React.FC<IndexModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-2 sm:p-4 animate-fade-in">
-      <div className="bg-[#FFFDF8] dark:bg-[#142621] border border-[#D8D1C0] dark:border-[#243B34] rounded-3xl w-full max-w-2xl h-[90vh] flex flex-col shadow-2xl overflow-hidden text-[#1C1B18] dark:text-[#F6F2E9]">
+    <div
+      data-safe-area-managed="true"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-2 pt-[max(0.75rem,var(--rwr-safe-top,0px))] pb-[max(0.75rem,var(--rwr-safe-bottom,0px))] pl-[max(0.5rem,var(--rwr-safe-left,0px))] pr-[max(0.5rem,var(--rwr-safe-right,0px))] sm:p-4 animate-fade-in"
+    >
+      <div className="bg-[#FFFDF8] dark:bg-[#142621] border border-[#D8D1C0] dark:border-[#243B34] rounded-3xl w-full max-w-2xl max-h-[calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-1rem)] h-[min(90dvh,calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-1rem))] flex flex-col shadow-2xl overflow-hidden text-[#1C1B18] dark:text-[#F6F2E9]">
         
         {/* ترويسة نافذة الفهرس */}
         <div className="p-4 border-b border-[#D8D1C0] dark:border-[#243B34] flex items-center justify-between bg-[#FAF7F0] dark:bg-[#10201C]">
@@ -362,7 +365,7 @@ export const IndexModal: React.FC<IndexModalProps> = ({
         )}
 
         {/* تذييل النافذة */}
-        <div className="p-3 border-t border-[#D8D1C0] dark:border-[#243B34] flex items-center justify-between bg-[#FAF7F0] dark:bg-[#10201C] text-xs text-[#545149] dark:text-[#B8B3A6]">
+        <div className="p-3 pb-[max(0.75rem,calc(var(--rwr-safe-bottom,0px)+0.5rem))] border-t border-[#D8D1C0] dark:border-[#243B34] flex items-center justify-between bg-[#FAF7F0] dark:bg-[#10201C] text-xs text-[#545149] dark:text-[#B8B3A6]">
           <span>الصفحة الحالية المفتوحة: {toArabicDigits(currentPage)}</span>
           <button
             onClick={onClose}

@@ -153,14 +153,14 @@ export const AudioRecitersBottomSheet: React.FC<AudioRecitersBottomSheetProps> =
         stopPreviewAudio();
         onClose();
       }}
-      className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center bg-[#0F2E26]/50 dark:bg-black/75 backdrop-blur-sm p-0 sm:p-4 pt-[max(0.5rem,var(--rwr-safe-top,0px))] animate-fade-in"
+      className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center bg-[#0F2E26]/50 dark:bg-black/75 backdrop-blur-sm p-0 pt-[max(0.75rem,var(--rwr-safe-top,0px))] pb-[var(--rwr-safe-bottom,0px)] sm:p-4 sm:pt-[max(1rem,var(--rwr-safe-top,0px))] sm:pb-[max(1rem,var(--rwr-safe-bottom,0px))] animate-fade-in"
       role="dialog"
       aria-modal="true"
       aria-label="اختيار قارئ القرآن الكريم"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-[#FAF5E8] dark:bg-[#10201C] text-[#1C1B18] dark:text-[#F6F2E9] border-t sm:border border-[#D5C9AE] dark:border-[#243B34] rounded-t-[28px] sm:rounded-[28px] max-w-2xl w-full h-[min(92dvh,calc(100dvh-var(--rwr-safe-top,0px)-0.5rem))] sm:h-[min(90dvh,calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-1.5rem))] max-h-[calc(100dvh-var(--rwr-safe-top,0px)-0.5rem)] shadow-2xl flex flex-col overflow-hidden animate-slide-up"
+        className="bg-[#FAF5E8] dark:bg-[#10201C] text-[#1C1B18] dark:text-[#F6F2E9] border-t sm:border border-[#D5C9AE] dark:border-[#243B34] rounded-t-[28px] sm:rounded-[28px] max-w-2xl w-full h-[min(92dvh,calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-1rem))] sm:h-[min(90dvh,calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-2rem))] max-h-[calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-0.75rem)] shadow-2xl flex flex-col overflow-hidden animate-slide-up"
       >
         {/* الترويسة المدمجة */}
         <div className="px-4 sm:px-5 pt-2.5 pb-2.5 bg-[#FFFDF8] dark:bg-[#142621] border-b border-[#E3D9C1] dark:border-[#243B34] shrink-0">
@@ -437,7 +437,7 @@ export const AudioRecitersBottomSheet: React.FC<AudioRecitersBottomSheetProps> =
         </div>
 
         {/* التذييل */}
-        <div className="px-4 sm:px-5 py-2.5 bg-[#FFFDF8] dark:bg-[#142621] border-t border-[#E3D9C1] dark:border-[#243B34] flex items-center justify-between gap-3 text-xs shrink-0 pb-[calc(0.875rem_+_var(--rwr-safe-bottom,0px))]">
+        <div className="px-4 sm:px-5 py-2.5 bg-[#FFFDF8] dark:bg-[#142621] border-t border-[#E3D9C1] dark:border-[#243B34] flex items-center justify-between gap-3 text-xs shrink-0 pb-[max(1.25rem,calc(var(--rwr-safe-bottom,0px)+0.75rem))] sm:pb-2.5">
           <div className="flex items-center gap-1.5 min-w-0 text-[#545149] dark:text-[#B8B3A6]">
             <span className="shrink-0">القارئ المختار:</span>
             <strong className="text-[#1B6B3A] dark:text-emerald-300 truncate">

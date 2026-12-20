@@ -537,7 +537,7 @@ export const RecitersModal: React.FC<RecitersModalProps> = ({
           )}
         </div>
 
-        <div className="px-4 sm:px-5 pt-2.5 pb-[calc(0.875rem_+_var(--rwr-safe-bottom,0px))] sm:pb-2.5 bg-[#FFFDF8] dark:bg-[#142621] border-t border-[#D8D1C0] dark:border-[#243B34] flex items-center justify-between gap-3 text-xs shrink-0">
+        <div className="px-4 sm:px-5 pt-2.5 pb-[max(1.25rem,calc(var(--rwr-safe-bottom,0px)+0.75rem))] sm:pb-2.5 bg-[#FFFDF8] dark:bg-[#142621] border-t border-[#D8D1C0] dark:border-[#243B34] flex items-center justify-between gap-3 text-xs shrink-0">
           <div className="flex items-center gap-1.5 min-w-0 text-[#545149] dark:text-[#B8B3A6]">
             <span className="shrink-0">القارئ المختار:</span>
             <strong className="text-[#1B6B3A] dark:text-emerald-300 truncate">

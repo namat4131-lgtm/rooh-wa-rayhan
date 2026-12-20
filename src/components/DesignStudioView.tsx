@@ -1299,7 +1299,7 @@ export const DesignStudioView: React.FC<DesignStudioViewProps> = ({ onBack }) =>
 
       <div
         className="flex-1 w-full max-w-lg mx-auto px-3 sm:px-4 pt-3 space-y-3"
-        style={{ paddingBottom: 'max(1.5rem, var(--rwr-safe-bottom, 0px))' }}
+        style={{ paddingBottom: 'max(2.25rem, calc(var(--rwr-safe-bottom, 0px) + 1.25rem))' }}
       >
         {/* 1) بطاقة اختيار الآية (بحث عن آية | اسم السورة | من آية | إلى آية) */}
         <section

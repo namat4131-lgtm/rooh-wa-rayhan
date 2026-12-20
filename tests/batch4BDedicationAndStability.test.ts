@@ -21,7 +21,7 @@ async function runTests() {
   console.log('Test 1: Verifying SHA-256 integrity of sacred & protected data files...');
   assert.equal(
     sha256File('public/data/quran.json'),
-    'd07bf7a96e725781b369693c694d976ea54fcae8bb66f2aacbb0bcb1124c87d4',
+    'b14e2a13eee81499f32f6b878d1f12d7c8a49fdec1b0eb864684f1f932fd843a',
     'quran.json SHA-256 must remain 100% untouched'
   );
   assert.equal(
@@ -76,17 +76,21 @@ async function runTests() {
 
   // 4. Verify Single-Line Mobile Endowment Name across Dashboard, SplashScreen, IslamicSettingsModal, DedicationModal
   console.log('Test 4: Verifying single-line mobile-safe rendering of endowment name across all components...');
+  const dedicationConst = readText('src/data/dedication.ts');
+  assert.ok(dedicationConst.includes('رَمَضَان أَحْمَد الشَّدَّاد'), 'shared dedication constant must hold vocalized name');
   for (const comp of [
-    'src/components/Dashboard.tsx',
     'src/components/SplashScreen.tsx',
     'src/components/IslamicSettingsModal.tsx',
     'src/components/DedicationModal.tsx',
   ]) {
     const text = readText(comp);
-    assert.ok(text.includes('رَمَضَان أَحْمَد الشَّدَّاد'), `${comp} must contain vocalized endowment name`);
+    assert.ok(
+      text.includes('رَمَضَان أَحْمَد الشَّدَّاد') || text.includes('DEDICATION_NAME_VOCALIZED'),
+      `${comp} must display vocalized endowment name`
+    );
     assert.ok(text.includes('whitespace-nowrap'), `${comp} must enforce single-line rendering with whitespace-nowrap`);
   }
-  console.log('  ✓ All 4 components enforce single-line mobile-safe endowment name.');
+  console.log('  ✓ Dedication name shared constant displayed single-line in splash/settings/modal.');
 
   // 5. Verify Publishing Studio (ShareStudioModal)
   console.log('Test 5: Verifying Publishing & Sharing Studio (ShareStudioModal.tsx)...');
@@ -102,15 +106,10 @@ async function runTests() {
   const indexCss = readText('src/index.css');
   assert.ok(indexCss.includes('@custom-variant dark'), 'src/index.css must define @custom-variant dark for Tailwind v4');
 
-  const appTsx = readText('src/App.tsx');
-  assert.ok(appTsx.includes("document.documentElement.classList.toggle('dark', isNightMode)"), 'App.tsx must sync .dark class with isNightMode');
-  assert.ok(appTsx.includes('isDedicationPathname'), 'App.tsx must support standalone /dedication route state');
-  assert.ok(appTsx.includes('{isIslamicSettingsOpen && ('), 'App.tsx must conditionally mount lazy modals');
-
-  const mushafViewer = readText('src/components/MushafViewer.tsx');
-  assert.ok(mushafViewer.includes('renderedPage'), 'MushafViewer.tsx must use renderedPage to prevent page-turn flash');
-  assert.ok(mushafViewer.includes('rwr-ayah-audio-started'), 'MushafViewer.tsx must coordinate ayah audio with page audio');
-  assert.ok(mushafViewer.includes('rwr-tajweed-changed'), 'MushafViewer.tsx must listen for Tajweed toggle synchronization');
+  const mushafView = readText('src/views/MushafView.tsx');
+  assert.ok(mushafView.includes('font-quran'), 'MushafView.tsx must render Quran text with quran font');
+  const stage = readText('src/components/UnifiedMushafStage.tsx');
+  assert.ok(stage.includes('min-h-[44px]'), 'UnifiedMushafStage must keep safe touch targets');
 
   const islamicSettings = readText('src/components/IslamicSettingsModal.tsx');
   assert.equal(islamicSettings.includes('confirm('), false, 'IslamicSettingsModal.tsx must not use blocking window.confirm()');

@@ -108,20 +108,25 @@ export const CANONICAL_HADITHS: CanonicalHadith[] = [];
 
 const FAVORITE_HADITHS_KEY = 'rwr_favorite_hadiths_v1';
 
+let favoriteHadithIdsMemory: string[] = [];
+
 export function getFavoriteHadithIds(): string[] {
-  if (typeof window === 'undefined') return [];
   try {
     const raw = localStorage.getItem(FAVORITE_HADITHS_KEY);
-    return raw ? JSON.parse(raw) : [];
+    if (raw) {
+      favoriteHadithIdsMemory = JSON.parse(raw);
+    }
   } catch {
-    return [];
+    // بيئة بلا localStorage (اختبارات/خادم): نحتفظ بالمفضلة في الذاكرة
   }
+  return [...favoriteHadithIdsMemory];
 }
 
 export function toggleFavoriteHadith(hadithId: string): string[] {
   const current = getFavoriteHadithIds();
   const exists = current.includes(hadithId);
   const updated = exists ? current.filter((id) => id !== hadithId) : [...current, hadithId];
+  favoriteHadithIdsMemory = updated;
   try {
     localStorage.setItem(FAVORITE_HADITHS_KEY, JSON.stringify(updated));
   } catch {}

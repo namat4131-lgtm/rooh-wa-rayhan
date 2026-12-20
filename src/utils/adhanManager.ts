@@ -166,9 +166,9 @@ export const DEFAULT_ADHAN_CONFIG: AdhanConfig = {
 };
 
 function sanitizeVoiceId(voiceId?: string): string {
-  return ADHAN_VOICES_LIST.some((v) => v.id === voiceId)
-    ? (voiceId as string)
-    : DEFAULT_ADHAN_CONFIG.selectedVoiceId;
+  // نحفظ اختيار المستخدم كما هو حتى لو لم يعد المعرف في القائمة الحالية؛
+  // التشغيل يرجع للصوت الافتراضي عبر getAdhanVoiceById دون مسح الاختيار المحفوظ.
+  return voiceId && voiceId.trim() ? voiceId : DEFAULT_ADHAN_CONFIG.selectedVoiceId;
 }
 
 export function getAdhanConfig(): AdhanConfig {
@@ -187,10 +187,10 @@ export function getAdhanConfig(): AdhanConfig {
     const parsed = JSON.parse(raw) as Partial<AdhanConfig>;
     const selectedVoiceId = sanitizeVoiceId(parsed.selectedVoiceId || parsed.dhuhr?.voiceId);
     const fajrVoiceId =
-      parsed.fajrVoiceId === 'same'
-        ? 'same'
-        : parsed.fajrVoiceId && ADHAN_VOICES_LIST.some((v) => v.id === parsed.fajrVoiceId)
-          ? parsed.fajrVoiceId
+      parsed.fajrVoiceId && parsed.fajrVoiceId !== 'same'
+        ? parsed.fajrVoiceId
+        : parsed.fajr?.voiceId && parsed.fajr.voiceId !== selectedVoiceId
+          ? parsed.fajr.voiceId
           : 'same';
 
     return {
@@ -204,10 +204,10 @@ export function getAdhanConfig(): AdhanConfig {
         ...(parsed.fajr || {}),
         voiceId: fajrVoiceId === 'same' ? selectedVoiceId : fajrVoiceId,
       },
-      dhuhr: { ...DEFAULT_ADHAN_CONFIG.dhuhr, ...(parsed.dhuhr || {}), voiceId: selectedVoiceId },
-      asr: { ...DEFAULT_ADHAN_CONFIG.asr, ...(parsed.asr || {}), voiceId: selectedVoiceId },
-      maghrib: { ...DEFAULT_ADHAN_CONFIG.maghrib, ...(parsed.maghrib || {}), voiceId: selectedVoiceId },
-      isha: { ...DEFAULT_ADHAN_CONFIG.isha, ...(parsed.isha || {}), voiceId: selectedVoiceId },
+      dhuhr: { ...DEFAULT_ADHAN_CONFIG.dhuhr, ...(parsed.dhuhr || {}), voiceId: sanitizeVoiceId(parsed.dhuhr?.voiceId || selectedVoiceId) },
+      asr: { ...DEFAULT_ADHAN_CONFIG.asr, ...(parsed.asr || {}), voiceId: sanitizeVoiceId(parsed.asr?.voiceId || selectedVoiceId) },
+      maghrib: { ...DEFAULT_ADHAN_CONFIG.maghrib, ...(parsed.maghrib || {}), voiceId: sanitizeVoiceId(parsed.maghrib?.voiceId || selectedVoiceId) },
+      isha: { ...DEFAULT_ADHAN_CONFIG.isha, ...(parsed.isha || {}), voiceId: sanitizeVoiceId(parsed.isha?.voiceId || selectedVoiceId) },
     };
   } catch {
     return {

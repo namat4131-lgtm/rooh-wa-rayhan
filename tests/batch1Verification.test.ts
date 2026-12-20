@@ -21,7 +21,8 @@ const storageStore: Record<string, string> = {};
 
 import { saveLastViewedPage, getLastViewedPage, saveBookmark, getBookmarkedPages, removeBookmark } from '../src/utils/quranStorage';
 import { getKhatmahs, createKhatmah, updateKhatmahProgress, getActiveKhatmahId } from '../src/utils/khatmahTracker';
-import { CANONICAL_HADITHS, toggleFavoriteHadith, getFavoriteHadithIds } from '../src/data/canonicalHadiths';
+import { CANONICAL_BOOKS, CANONICAL_HADITHS, toggleFavoriteHadith, getFavoriteHadithIds } from '../src/data/canonicalHadiths';
+import * as fs from 'fs';
 import {
   addListeningHistoryItem,
   getListeningHistory,
@@ -131,10 +132,11 @@ console.log('   ✓ تم مسح السجل بالكامل بنجاح.\n');
 
 // 8. فحص نصوص الإهداء والأحاديث وصحتها
 console.log('8. التحقق من نصوص الإهداء ومصادر الأحاديث:');
-assert(CANONICAL_HADITHS.length === 12, 'قاعدة الأحاديث الأساسية يجب أن تحتوي 12 حديثاً ممثلاً للكتب السبعة');
-const funeralHadith = CANONICAL_HADITHS.find(h => h.bookId === 'muslim');
-assert(Boolean(funeralHadith), 'أحاديث صحيح مسلم متوفرة ومعتمدة');
-console.log('   ✓ نصوص الأحاديث والآيات ومصادرها معتمدة وموثقة من صحيح مسلم وكتب السنة.\n');
+// العقد الحالي: لا متون منسوخة داخل الحزمة؛ الكتب الثمانية حزم مرخصة عند الطلب
+assert(CANONICAL_BOOKS.length === 8, 'يجب أن تكون كتب الحديث الثمانية معرفة');
+assert(CANONICAL_HADITHS.length === 0, 'يُمنع تضمين متون أحاديث منسوخة داخل الحزمة');
+assert(fs.existsSync('src/services/licensedHadithService.ts'), 'خدمة حزم الحديث المرخصة مفقودة');
+console.log('   ✓ كتب الحديث الثمانية معرفة ومتونها حزم مرخصة عند الطلب دون نسخ داخل الحزمة.\n');
 
 // 9. اختبار مستودع مساحة المستخدم الموحدة (UserSpaceRepository)
 console.log('9. اختبار مستودع مساحة المستخدم الموحدة (UserSpaceRepository):');

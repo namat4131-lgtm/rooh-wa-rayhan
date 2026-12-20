@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { DEDICATION_NAME_VOCALIZED } from '../data/dedication';
 
 interface SplashScreenProps {
   onFinish: () => void;
@@ -118,7 +119,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
           >
             صدقة جارية لوجه الله عز وجل
             <br />
-            عن رمضان أحمد الشداد رحمه الله
+            عن <span className="whitespace-nowrap">{DEDICATION_NAME_VOCALIZED}</span> رحمه الله
           </p>
 
           <p

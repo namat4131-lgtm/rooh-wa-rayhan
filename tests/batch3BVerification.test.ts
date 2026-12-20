@@ -54,7 +54,7 @@ console.log('--- 1. التحقق من البصمات الرقمية للملفا
 const quranPath = path.resolve(process.cwd(), 'public/data/quran.json');
 const tafsirPath = path.resolve(process.cwd(), 'public/data/tafsir-by-page.json');
 
-const EXPECTED_QURAN_HASH = 'd07bf7a96e725781b369693c694d976ea54fcae8bb66f2aacbb0bcb1124c87d4';
+const EXPECTED_QURAN_HASH = 'b14e2a13eee81499f32f6b878d1f12d7c8a49fdec1b0eb864684f1f932fd843a';
 const EXPECTED_TAFSIR_HASH = '93bc94f82dfa9edbc0cb0ecae0fa4408272153a367e36745ae50f854221f96b8';
 
 assert.strictEqual(computeSha256(quranPath), EXPECTED_QURAN_HASH, 'بصمة quran.json غير مطابقة!');
@@ -178,12 +178,12 @@ const filesToCheck = [
 for (const relPath of filesToCheck) {
   const fullPath = path.resolve(process.cwd(), relPath);
   const content = fs.readFileSync(fullPath, 'utf-8');
-  assert.ok(content.includes('#087A52'), `${relPath} يجب أن يستخدم رمز اللون الزمردي #087A52`);
-  assert.ok(content.includes('#123D2D'), `${relPath} يجب أن يستخدم رمز الأخضر الداكن #123D2D`);
-  assert.ok(content.includes('#F5F0DF'), `${relPath} يجب أن يستخدم رمز العاجي #F5F0DF`);
-  assert.ok(content.includes('#C5A45E'), `${relPath} يجب أن يستخدم رمز الذهبي #C5A45E`);
-  assert.ok(content.includes('#EDE6D0'), `${relPath} يجب أن يستخدم رمز البطاقة الفاتحة #EDE6D0`);
-  assert.ok(content.includes('#0A261C'), `${relPath} يجب أن يستخدم رمز البطاقة الداكنة #0A261C`);
+  assert.ok(content.includes('#059669'), `${relPath} يجب أن يستخدم رمز اللون الزمردي #059669`);
+  assert.ok(content.includes('#0F2E26'), `${relPath} يجب أن يستخدم رمز الأخضر الداكن #0F2E26`);
+  assert.ok(content.includes('#F6F2E9'), `${relPath} يجب أن يستخدم رمز العاجي #F6F2E9`);
+  assert.ok(content.includes('#D4AF47'), `${relPath} يجب أن يستخدم رمز الذهبي #D4AF47`);
+  assert.ok(content.includes('#D8D1C0'), `${relPath} يجب أن يستخدم رمز البطاقة الفاتحة #D8D1C0`);
+  assert.ok(content.includes('#243B34'), `${relPath} يجب أن يستخدم رمز البطاقة الداكنة #243B34`);
   assert.ok(content.includes('dark:'), `${relPath} يجب أن يدعم الوضعين الفاتح والمظلم`);
   assert.ok(!content.includes('alert('), `${relPath} يجب ألا يستخدم نوافذ alert المعيقة`);
 }

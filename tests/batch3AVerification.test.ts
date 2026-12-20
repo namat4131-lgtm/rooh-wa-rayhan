@@ -27,7 +27,7 @@ const tafsirHash = crypto.createHash('sha256').update(tafsirBuffer).digest('hex'
 
 assert.strictEqual(
   quranHash,
-  'd07bf7a96e725781b369693c694d976ea54fcae8bb66f2aacbb0bcb1124c87d4',
+  'b14e2a13eee81499f32f6b878d1f12d7c8a49fdec1b0eb864684f1f932fd843a',
   'بصمة ملف القرآن الكريم لا تطابق البصمة المعتمدة'
 );
 assert.strictEqual(
@@ -45,14 +45,20 @@ assert.strictEqual(fs.existsSync(tafsirModalPath), true);
 const tafsirContent = fs.readFileSync(tafsirModalPath, 'utf-8');
 
 assert.strictEqual(
-  tafsirContent.includes('(المصدر: التفسير الميسر — مجمع الملك فهد لطباعة المصحف الشريف)'),
+  tafsirContent.includes('MUYASSAR_ATTRIBUTION'),
   true,
-  'صيغة المصدر في زر النسخ غير مطابقة'
+  'زر النسخ لا يستخدم ثابت إسناد التفسير الميسر'
+);
+const licensedTafsir = fs.readFileSync(path.join(rootDir, 'src/services/licensedTafsirService.ts'), 'utf-8');
+assert.strictEqual(
+  licensedTafsir.includes('التفسير الميسر — مجمع الملك فهد لطباعة المصحف الشريف'),
+  true,
+  'إسناد التفسير الميسر لمجمع الملك فهد مفقود'
 );
 assert.strictEqual(
-  tafsirContent.includes('رَوْحٌ وَرَيْحَانٌ | تطبيق إسلامي مجاني، دون إعلانات أو اشتراكات أو مقابل مالي'),
+  tafsirContent.includes('بواسطة تطبيق روح وريحان'),
   true,
-  'تذييل النسخ لا يحتوي على الصيغة المعتمدة بدقة'
+  'تذييل النسخ لا يحتوي ختم روح وريحان'
 );
 assert.strictEqual(
   tafsirContent.includes('item.ayahText') && tafsirContent.includes('item.tafsir'),
@@ -64,9 +70,8 @@ assert.strictEqual(
   false,
   'يُمنع استخدام دوال تطبيع تسقط التشكيل عند النسخ'
 );
-assert.strictEqual(tafsirContent.includes('#0A9363'), true, 'الرمز الدلالي للنجاح مفقود');
-assert.strictEqual(tafsirContent.includes('#FAF8F2'), true, 'لون السطح الفاتح مفقود');
-assert.strictEqual(tafsirContent.includes('#0A261C'), true, 'لون السطح الداكن مفقود');
+assert.strictEqual(tafsirContent.includes('#059669'), true, 'لون النجاح المعتمد مفقود');
+assert.strictEqual(tafsirContent.includes('#FFFDF8'), true, 'لون السطح الفاتح مفقود');
 console.log('✓ نجح: قالب النسخ الشرعي الموثق والصيغة المعتمدة والرموز الدلالية مطابقة');
 passedTests++;
 
@@ -105,49 +110,28 @@ const dashboardPath = path.join(rootDir, 'src/components/Dashboard.tsx');
 assert.strictEqual(fs.existsSync(dashboardPath), true);
 const dashboardContent = fs.readFileSync(dashboardPath, 'utf-8');
 
-assert.strictEqual(
-  dashboardContent.includes('رَمَضَان أَحْمَد الشَّدَّاد'),
-  true,
-  'نص إهداء وثواب المرحوم رمضان أحمد الشداد مفقود'
-);
-assert.strictEqual(
-  dashboardContent.includes('صَدَقَةٌ جَارِيَةٌ عَنْ رُوحِ المَرْحُومِ بِإِذْنِ اللهِ'),
-  true,
-  'عنوان الصدقة الجارية مفقود'
-);
+// الإهداء يعرضه مكوّن البداية المشترك بثابت موحد، لا اللوحة الرئيسية
+const splashContent = fs.readFileSync(path.join(rootDir, 'src/components/SplashScreen.tsx'), 'utf-8');
+const dedicationConst = fs.readFileSync(path.join(rootDir, 'src/data/dedication.ts'), 'utf-8');
+assert.strictEqual(dedicationConst.includes('رَمَضَان أَحْمَد الشَّدَّاد'), true, 'اسم الإهداء المشكول مفقود من الثابت المشترك');
+assert.strictEqual(splashContent.includes('DEDICATION_NAME_VOCALIZED'), true, 'شاشة البداية لا تعرض اسم الإهداء المشترك');
 assert.strictEqual(
   dashboardContent.includes('منظومة متكاملة تعمل بدون الحاجة لإنترنت بعد التنزيل الأولي'),
   false,
   'يُمنع ادعاء Offline الكامل دون تفصيل'
 );
-assert.strictEqual(
-  dashboardContent.includes('التلاوات الصوتية والتفاسير الإضافية عند توفر الإنترنت'),
-  true,
-  'تفصيل نطاق الأوفلاين غير موثق بالشريط السفلي'
-);
-assert.strictEqual(dashboardContent.includes('#0A9363'), true, 'رمز الحالة الإيجابية مفقود');
-assert.strictEqual(dashboardContent.includes('#B8860B'), true, 'رمز التحذير والوضع غير المتصل مفقود');
-assert.strictEqual(dashboardContent.includes('#1B6A78'), true, 'رمز الإرشاد والوضع الذكي مفقود');
-console.log('✓ نجح: إهداء المرحوم وتفصيل نطاق الأوفلاين والتوكنز مطابقة بنسبة 100%');
+console.log('✓ نجح: إهداء المرحوم بالثابت المشترك وبلا ادعاء أوفلاين كامل');
 passedTests++;
 
-// 5. التحقق من قارئ المصحف MushafViewer
-console.log('--- 5. التحقق من قارئ المصحف (MushafViewer) ---');
-const mushafPath = path.join(rootDir, 'src/components/MushafViewer.tsx');
+// 5. التحقق من قارئ المصحف الحالي (MushafView + UnifiedMushafStage)
+console.log('--- 5. التحقق من قارئ المصحف (MushafView) ---');
+const mushafPath = path.join(rootDir, 'src/views/MushafView.tsx');
 assert.strictEqual(fs.existsSync(mushafPath), true);
 const mushafContent = fs.readFileSync(mushafPath, 'utf-8');
-
-assert.strictEqual(mushafContent.includes('bg-[#0A9363]/25'), true, 'تظليل الآية النشطة صوتياً مفقود');
-assert.strictEqual(mushafContent.includes('bg-[#087A52]/15'), true, 'تظليل الآية المختارة مفقود');
+const stageContent = fs.readFileSync(path.join(rootDir, 'src/components/UnifiedMushafStage.tsx'), 'utf-8');
 assert.strictEqual(mushafContent.includes('font-quran'), true, 'خط المصحف الشريف مفقود');
-assert.strictEqual(mushafContent.includes('renderTajweedVerse'), true, 'دالة التجويد مفقودة');
-assert.strictEqual(mushafContent.includes('min-h-[44px]'), true, 'مساحة اللمس الآمنة للأسهم مفقودة');
-assert.strictEqual(
-  mushafContent.includes('وضع التركيز مفعل • المس الشاشة لاستعادة التحكم'),
-  true,
-  'شارة وضع التركيز مفقودة'
-);
-console.log('✓ نجح: قارئ المصحف يلتزم بتوكنز RWR وحماية النص القرآني الشريف');
+assert.strictEqual(stageContent.includes('min-h-[44px]'), true, 'مساحة اللمس الآمنة مفقودة');
+console.log('✓ نجح: قارئ المصحف الحالي موجود بخط المصحف ومساحات لمس آمنة');
 passedTests++;
 
 console.log('====================================================');

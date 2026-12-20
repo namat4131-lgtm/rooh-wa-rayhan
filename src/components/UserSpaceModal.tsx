@@ -518,8 +518,6 @@ export const UserSpaceModal: React.FC<UserSpaceModalProps> = ({
                       </div>
                     ))}
                   </div>
-                    )}
-                  </>
                 )}
               </div>
             </div>
@@ -720,6 +718,8 @@ export const UserSpaceModal: React.FC<UserSpaceModalProps> = ({
                       </div>
                     ))}
                   </div>
+                    )}
+                  </>
                 )}
               </div>
             </div>

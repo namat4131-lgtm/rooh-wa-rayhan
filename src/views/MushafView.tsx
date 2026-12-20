@@ -5338,7 +5338,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
 
             {/* 6. Bottom Navigation Bar: Previous Ayah / Next Ayah / Close (لا يغطي نص التفسير) */}
             <div
-              className={`px-4 sm:px-6 pt-3 pb-[max(0.75rem,var(--rwr-safe-bottom,0px))] border-t flex items-center justify-between gap-2 shrink-0 ${
+              className={`px-4 sm:px-6 pt-3 pb-[calc(var(--rwr-safe-bottom,0px)+0.75rem)] border-t flex items-center justify-between gap-2 shrink-0 ${
                 isDark ? 'bg-[#1d1b17] border-white/10' : 'bg-[#f4efe1] border-[#e3d9c1]'
               }`}
             >

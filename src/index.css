@@ -571,3 +571,18 @@ input[type="range"] {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Safe-area completion: always add breathing room on top of the device inset,
+   so bottom sheets and dialogs clear button/gesture navigation bars and
+   top bars clear the status bar/camera on every phone. UI design unchanged. */
+.fixed.inset-0.items-end:not([data-mushaf-root="true"]) > div {
+  padding-bottom: calc(var(--rwr-safe-bottom, 0px) + 0.75rem);
+  max-height: calc(100dvh - var(--rwr-safe-top, 0px) - 0.75rem);
+}
+.fixed.inset-0.items-center:not([data-mushaf-root="true"]) {
+  padding-top: calc(var(--rwr-safe-top, 0px) + 0.75rem);
+  padding-bottom: calc(var(--rwr-safe-bottom, 0px) + 0.75rem);
+}
+.fixed.inset-0:not([data-mushaf-root="true"]) > header.sticky.top-0 {
+  padding-top: calc(var(--rwr-safe-top, 0px) + 0.75rem);
+}

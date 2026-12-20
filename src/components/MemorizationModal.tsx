@@ -22,7 +22,8 @@ import {
   Trash2,
   Target,
   ArrowRight,
-  Volume2
+  Volume2,
+  Search
 } from 'lucide-react';
 import { RuhCardEmblem } from './RuhCardEmblem';
 import { Reciter } from '../types/quran';
@@ -30,6 +31,7 @@ import { RECITERS } from '../data/reciters';
 import { PAGES_META } from '../data/pages-meta';
 import { SURAHS_LIST } from '../data/surahs-list';
 import { toArabicDigits } from '../utils/arabicNumbers';
+import { normalizeArabic } from '../utils/arabicSearch';
 import { PageAyah, getAyahsForPage } from '../utils/pageAyahs';
 import {
   getRecitedPages,
@@ -211,6 +213,7 @@ export const MemorizationModal: React.FC<MemorizationModalProps> = ({
   const [selectedReciter, setSelectedReciter] = useState<Reciter>(
     () => RECITERS.find((r) => r.id === initialPlan.reciterId) || RECITERS[0]
   );
+  const [reciterSearch, setReciterSearch] = useState<string>('');
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isTextHidden, setIsTextHidden] = useState<boolean>(false);
   const [revealedAyahs, setRevealedAyahs] = useState<number[]>([]);
@@ -900,26 +903,68 @@ export const MemorizationModal: React.FC<MemorizationModalProps> = ({
                 </select>
               </div>
 
-              <div className="col-span-2 sm:col-span-1">
-                <label htmlFor="mem-reciter-select" className="block text-[#545149] dark:text-[#B8B3A6] mb-1 text-[11px] font-bold">
+              <div className="col-span-2 sm:col-span-1 space-y-1.5">
+                <label htmlFor="mem-reciter-select" className="block text-[#545149] dark:text-[#B8B3A6] text-[11px] font-bold">
                   القارئ المعلم:
                 </label>
-                <select
-                  id="mem-reciter-select"
-                  value={selectedReciter.id}
-                  onChange={(e) => {
-                    stopPlayback();
-                    const r = RECITERS.find((x) => x.id === e.target.value);
-                    if (r) setSelectedReciter(r);
-                  }}
-                  className="w-full min-h-[40px] bg-[#F6F2E9] dark:bg-[#0C1815] border border-[#D8D1C0] dark:border-[#D4AF47]/40 rounded-xl px-2.5 py-2 text-[#0F2E26] dark:text-[#F6F2E9] font-bold text-xs focus:outline-none truncate rwr-focus"
-                >
-                  {RECITERS.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
+                {(() => {
+                  const normQ = normalizeArabic(reciterSearch).toLowerCase();
+                  const filteredRecs = normQ
+                    ? RECITERS.filter(
+                        (r) =>
+                          normalizeArabic(r.name).toLowerCase().includes(normQ) ||
+                          normalizeArabic(r.subname || '').toLowerCase().includes(normQ) ||
+                          Boolean(r.moshafType && normalizeArabic(r.moshafType).toLowerCase().includes(normQ))
+                      )
+                    : RECITERS;
+                  return (
+                    <>
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-[#059669] pointer-events-none" />
+                        <input
+                          type="text"
+                          value={reciterSearch}
+                          onChange={(e) => setReciterSearch(e.target.value)}
+                          placeholder="ابحث عن قارئ..."
+                          aria-label="بحث عن قارئ"
+                          className="w-full h-8 pr-7 pl-7 rounded-lg bg-[#FFFDF8] dark:bg-[#10201C] border border-[#D8D1C0] dark:border-[#243B34] text-[11px] text-[#0F2E26] dark:text-[#F6F2E9] placeholder:text-[#7A7465] focus:outline-none focus:border-[#059669]"
+                        />
+                        {reciterSearch && (
+                          <button
+                            type="button"
+                            onClick={() => setReciterSearch('')}
+                            aria-label="مسح البحث"
+                            className="w-6 h-6 rounded text-[#545149] flex items-center justify-center absolute left-1 top-1/2 -translate-y-1/2 cursor-pointer"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                      {filteredRecs.length === 0 ? (
+                        <div className="text-[11px] font-semibold text-[#545149] dark:text-[#B8B3A6] py-1.5 text-center">
+                          لا يوجد قارئ مطابق للبحث.
+                        </div>
+                      ) : (
+                        <select
+                          id="mem-reciter-select"
+                          value={selectedReciter.id}
+                          onChange={(e) => {
+                            stopPlayback();
+                            const r = RECITERS.find((x) => x.id === e.target.value);
+                            if (r) setSelectedReciter(r);
+                          }}
+                          className="w-full min-h-[40px] bg-[#F6F2E9] dark:bg-[#0C1815] border border-[#D8D1C0] dark:border-[#D4AF47]/40 rounded-xl px-2.5 py-2 text-[#0F2E26] dark:text-[#F6F2E9] font-bold text-xs focus:outline-none truncate rwr-focus"
+                        >
+                          {filteredRecs.map((r) => (
+                            <option key={r.id} value={r.id}>
+                              {r.name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
             </div>
           </section>

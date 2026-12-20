@@ -17,6 +17,7 @@ import {
 import { Reciter } from '../types';
 import { toArabicDigits } from '../views/MushafView';
 import { unifiedAudioEngine } from '../utils/unifiedAudioEngine';
+import { normalizeArabic } from '../utils/arabicSearch';
 
 interface AudioRecitersBottomSheetProps {
   isOpen: boolean;
@@ -119,13 +120,14 @@ export const AudioRecitersBottomSheet: React.FC<AudioRecitersBottomSheetProps> =
   };
 
   const filteredReciters = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = normalizeArabic(searchQuery).toLowerCase();
     return ALL_RECITERS_MUSHAFS_LIST.filter((r) => {
       const matchesSearch =
         !q ||
-        r.name.toLowerCase().includes(q) ||
-        (r.riwayahName && r.riwayahName.toLowerCase().includes(q)) ||
-        r.country.toLowerCase().includes(q);
+        normalizeArabic(r.name).toLowerCase().includes(q) ||
+        (r.riwayahName && normalizeArabic(r.riwayahName).toLowerCase().includes(q)) ||
+        normalizeArabic(r.country || '').toLowerCase().includes(q) ||
+        normalizeArabic(r.style || '').toLowerCase().includes(q);
       const matchesStyle = selectedStyle === 'all' || r.style === selectedStyle;
       return matchesSearch && matchesStyle;
     });
@@ -435,7 +437,7 @@ export const AudioRecitersBottomSheet: React.FC<AudioRecitersBottomSheetProps> =
         </div>
 
         {/* التذييل */}
-        <div className="px-4 sm:px-5 py-2.5 bg-[#FFFDF8] dark:bg-[#142621] border-t border-[#E3D9C1] dark:border-[#243B34] flex items-center justify-between gap-3 text-xs shrink-0 pb-[max(var(--rwr-safe-bottom,0px),12px)]">
+        <div className="px-4 sm:px-5 py-2.5 bg-[#FFFDF8] dark:bg-[#142621] border-t border-[#E3D9C1] dark:border-[#243B34] flex items-center justify-between gap-3 text-xs shrink-0 pb-[calc(0.875rem_+_var(--rwr-safe-bottom,0px))]">
           <div className="flex items-center gap-1.5 min-w-0 text-[#545149] dark:text-[#B8B3A6]">
             <span className="shrink-0">القارئ المختار:</span>
             <strong className="text-[#1B6B3A] dark:text-emerald-300 truncate">

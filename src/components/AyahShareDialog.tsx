@@ -22,7 +22,7 @@ import {
 } from '../utils/shareCardGenerator';
 import { buildAyahRangeAudioFile } from '../utils/ayahAudioShare';
 import {
-  IMAGE_SHARE_FALLBACK_TOAST,
+  SHARE_UNAVAILABLE_MESSAGE,
   buildSafeMediaFileName,
   downloadBlobToDevice,
   shareBlobWithFallback,
@@ -321,7 +321,7 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
         mimeType: 'image/png',
         title: `سورة ${rawSurahName} — ${ayahRangeLabel}`,
         text: `${fullRangeRef} — بواسطة روح وريحان`,
-        fallbackToast: IMAGE_SHARE_FALLBACK_TOAST,
+        fallbackToast: SHARE_UNAVAILABLE_MESSAGE,
         onToast: onNotify,
       });
       if (shareResult === 'shared') {

@@ -185,7 +185,7 @@ export const AboutAppView: React.FC<AboutAppViewProps> = ({ onBack }) => {
             <p style={{ color: 'var(--theme-text-muted)' }}>
               نص القرآن: Tanzil Quran Text (Uthmani, Version 1.1) من مشروع Tanzil (
               <LinkText href="https://tanzil.net/download/">https://tanzil.net/download/</LinkText>
-              )، بترخيص Creative Commons Attribution 3.0 (CC BY 3.0): نسخ حرفية فقط دون تغيير، مع ذكر المصدر (Tanzil Project) ورابط tanzil.net وإبقاء إشعار الحقوق. قوبل النص حرفاً حرفاً بتاريخ 2026-12-15. الحالة: مصدّق.
+              )، بترخيص Creative Commons Attribution 3.0 (CC BY 3.0) للنص القرآني العربي فقط (وليس للترجمات): نسخ حرفية فقط دون تغيير، مع ذكر المصدر (Tanzil Project) ورابط tanzil.net وإبقاء إشعار الحقوق. قوبل النص حرفاً حرفاً بتاريخ 2026-12-15. الحالة: مصدّق.
             </p>
             <p style={{ color: 'var(--theme-text-muted)' }}>
               خط المصحف: خط مجمع الملك فهد KFGQPC HAFS (
@@ -235,20 +235,16 @@ export const AboutAppView: React.FC<AboutAppViewProps> = ({ onBack }) => {
             }}
           >
             <h3 className="font-extrabold text-sm sm:text-[15px]" style={{ color: 'var(--theme-text-heading)' }}>
-              ترجمات معاني القرآن (مستودع التصميم — ١٠ لغات)
+              ترجمات معاني القرآن (مستودع التصميم — ١٠ لغات من QuranEnc.com)
             </h3>
             <p style={{ color: 'var(--theme-text-muted)' }}>
-              ملفات مجمع الملك فهد الرسمية للترجمات غير متاحة حالياً على بوابته{' '}
-              <LinkText href="https://qurancomplex.gov.sa/">https://qurancomplex.gov.sa/</LinkText>{' '}
-              (يعرض قسم الترجمات «قريباً» وروابط PDF القديمة تعيد 404/403، كما أن النسخ المؤرشفة ملفات صور طباعية بلا طبقة نصية). لذلك اعتمد التطبيق مصادر بديلة مرخّصة ومُتحقّق منها فعلياً (لا تُنسب هذه الترجمات إلى مجمع الملك فهد)، وتُحفظ كل لغة كملف مستقل يُنزَّل عند طلب المستخدم فقط ويعمل بعد ذلك دون إنترنت:
+              جميع اللغات العشر في مستودع التصميم معتمدة حصراً من مصدر واحد مرخّص وموثّق هو{' '}
+              <strong>QuranEnc.com</strong> (موسوعة القرآن الكريم)، بعد التحقّق من شروط إعادة النشر الرسمية في{' '}
+              <LinkText href="https://quranenc.com/en/home/about">https://quranenc.com/en/home/about</LinkText>{' '}
+              التي تجيز تنزيل الترجمات وإعادة نشرها بشرطَين: (١) عدم التعديل أو الإضافة أو الحذف على نص الترجمة (جرى تحويلها لصيغة JSON وتقسيمها آيةً آية دون المساس بالنص نفسه)، و(٢) النسبة الواضحة إلى الناشر والمصدر <span dir="ltr">QuranEnc.com</span>. ولا تُنسب هذه الترجمات إلى مجمع الملك فهد لطباعة المصحف الشريف.
             </p>
             <p style={{ color: 'var(--theme-text-muted)' }}>
-              • <strong>Tanzil Project</strong> (٨ لغات): وفق شروط الاستخدام المنشورة في{' '}
-              <LinkText href="https://tanzil.net/trans/">https://tanzil.net/trans/</LinkText>{' '}
-              — للاستخدام غير التجاري فقط مع رابط رجوع إلزامي إلى صفحة الترجمات عند استخدام أكثر من ثلاث ترجمات.
-              <br />• <strong>QuranEnc.com</strong> (الصينية والكردية السورانية): وفق شروط إعادة النشر المنشورة في{' '}
-              <LinkText href="https://quranenc.com/en/home/about">https://quranenc.com/en/home/about</LinkText>{' '}
-              — يُسمح بالتنزيل وإعادة النشر دون تعديل أو إضافة أو حذف للمحتوى مع النسبة الواضحة إلى الناشر والمصدر.
+              تُحفظ كل لغة كملف مستقل يُنزَّل عند طلب المستخدم فقط ويعمل بعد ذلك دون إنترنت، مع إمكانية حذفها في أي وقت.
             </p>
             <div className="space-y-2 pt-1">
               {KING_FAHD_TRANSLATIONS.map((tr) => (
@@ -264,9 +260,13 @@ export const AboutAppView: React.FC<AboutAppViewProps> = ({ onBack }) => {
                     {tr.nameAr} ({tr.nativeName}) — <span dir="ltr">{tr.translator}</span>
                   </div>
                   <div style={{ color: 'var(--theme-text-muted)' }}>
-                    المصدر: <span dir="ltr">{tr.sourceName}</span> ({tr.transId}) • الآيات: {tr.ayahCount.toLocaleString('en-US')}
+                    المصدر: <span dir="ltr">{tr.sourceName}</span> • المعرّف: <span dir="ltr">{tr.transId}</span> • الإصدار: <span dir="ltr">v{tr.version}</span> ({tr.lastUpdate})
+                    <br />
+                    عدد الآيات: {tr.ayahCount.toLocaleString('en-US')} • الحجم: {(tr.estimatedSizeBytes / (1024 * 1024)).toFixed(2)} م.ب ({tr.estimatedSizeBytes.toLocaleString('en-US')} بايت)
                     <br />
                     الترخيص: {tr.licenseName} — <LinkText href={tr.licenseUrl}>{tr.licenseUrl}</LinkText>
+                    <br />
+                    صفحة الترجمة: <LinkText href={tr.sourceUrl}>{tr.sourceUrl}</LinkText>
                   </div>
                 </div>
               ))}

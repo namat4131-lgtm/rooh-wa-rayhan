@@ -26,6 +26,7 @@ import { Reciter } from '../types/quran';
 import { RECITERS } from '../data/reciters';
 import { toArabicDigits } from '../utils/arabicNumbers';
 import { saveBookmark } from '../utils/bookmarkStorage';
+import { normalizeArabic } from '../utils/arabicSearch';
 import {
   TafsirSource,
   TAFSIR_SOURCES,
@@ -146,12 +147,12 @@ export const AyahActionDropdown: React.FC<AyahActionDropdownProps> = ({
     .filter((r): r is Reciter => Boolean(r));
 
   const sortedReciters = RECITERS.filter((rec) => {
-    const q = reciterSearch.trim();
+    const q = normalizeArabic(reciterSearch).toLowerCase();
     if (!q) return true;
     return (
-      rec.name.includes(q) ||
-      rec.subname.includes(q) ||
-      Boolean(rec.moshafType && rec.moshafType.includes(q))
+      normalizeArabic(rec.name).toLowerCase().includes(q) ||
+      normalizeArabic(rec.subname || '').toLowerCase().includes(q) ||
+      Boolean(rec.moshafType && normalizeArabic(rec.moshafType).toLowerCase().includes(q))
     );
   }).sort((a, b) => {
     const aFavIdx = favoriteReciterIds.indexOf(a.id);
@@ -607,8 +608,18 @@ export const AyahActionDropdown: React.FC<AyahActionDropdownProps> = ({
                   value={reciterSearch}
                   onChange={(e) => setReciterSearch(e.target.value)}
                   placeholder="ابحث عن اسم القارئ أو الرواية..."
-                  className="w-full pr-8 pl-3 py-1.5 rounded-xl text-xs border bg-[#FFFDF8] dark:bg-[#142621] border-[#D8D1C0] dark:border-[#243B34] text-[#1C1B18] dark:text-[#F6F2E9] focus:outline-none focus:border-[#059669]"
+                  className="w-full pr-8 pl-8 py-1.5 rounded-xl text-xs border bg-[#FFFDF8] dark:bg-[#142621] border-[#D8D1C0] dark:border-[#243B34] text-[#1C1B18] dark:text-[#F6F2E9] focus:outline-none focus:border-[#059669]"
                 />
+                {reciterSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setReciterSearch('')}
+                    aria-label="مسح البحث"
+                    className="w-6 h-6 rounded-md text-[#545149] dark:text-[#B8B3A6] flex items-center justify-center absolute left-1.5 top-1/2 -translate-y-1/2 cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
               </div>
 
               {/* قسم "القراء المفضلون" الذي يعرض القراء المستخدمين مؤخراً والمفضلين في الأعلى */}
@@ -657,7 +668,11 @@ export const AyahActionDropdown: React.FC<AyahActionDropdownProps> = ({
               )}
 
               <div className="max-h-[300px] overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2 pr-0.5">
-                {sortedReciters.map((rec) => {
+                {sortedReciters.length === 0 ? (
+                  <div className="col-span-full py-6 text-center text-xs font-bold text-[#545149] dark:text-[#B8B3A6]">
+                    لا يوجد قارئ مطابق للبحث.
+                  </div>
+                ) : sortedReciters.map((rec) => {
                   const isCurrent = selectedReciter.id === rec.id;
                   const isFav = favoriteReciterIds.includes(rec.id);
                   const isRecent = recentReciterIds.includes(rec.id);

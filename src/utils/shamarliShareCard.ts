@@ -378,24 +378,30 @@ export const SHAMARLI_VIDEO_THEMES: ShamarliVideoThemeSpec[] = [
 
 const SHAMARLI_VIDEO_THEME_STORAGE_KEY = 'rwr_shamarli_video_theme_v1';
 const STUDIO_CUSTOM_BG_STORAGE_KEY = 'rwr_studio_custom_bg_v1';
+const STUDIO_BG_BRIGHTNESS_STORAGE_KEY = 'rwr_studio_bg_brightness_v1';
+const DEFAULT_STUDIO_BG_BRIGHTNESS_PCT = 50;
 const VALID_SHAMARLI_VIDEO_THEMES = new Set<string>(
   SHAMARLI_VIDEO_THEMES.map((t) => t.id)
 );
 
 export function getShamarliVideoThemeSpec(
-  themeId?: ShamarliVideoThemeId | null
+  themeId?: ShamarliVideoThemeId | 'custom' | null,
+  customThemeSpec?: ShamarliVideoThemeSpec | null
 ): ShamarliVideoThemeSpec {
+  if (themeId === 'custom' && customThemeSpec) {
+    return customThemeSpec;
+  }
   const match = themeId
     ? SHAMARLI_VIDEO_THEMES.find((t) => t.id === themeId)
     : undefined;
   return match || SHAMARLI_VIDEO_THEMES[0];
 }
 
-export function getSavedShamarliVideoTheme(): ShamarliVideoThemeId {
+export function getSavedShamarliVideoTheme(): ShamarliVideoThemeId | 'custom' {
   try {
     const saved = localStorage.getItem(SHAMARLI_VIDEO_THEME_STORAGE_KEY);
-    if (saved && VALID_SHAMARLI_VIDEO_THEMES.has(saved)) {
-      return saved as ShamarliVideoThemeId;
+    if (saved === 'custom' || (saved && VALID_SHAMARLI_VIDEO_THEMES.has(saved))) {
+      return saved as ShamarliVideoThemeId | 'custom';
     }
   } catch {
     // ignore storage failures
@@ -406,9 +412,9 @@ export function getSavedShamarliVideoTheme(): ShamarliVideoThemeId {
     : 'gold';
 }
 
-export function saveShamarliVideoTheme(themeId: ShamarliVideoThemeId): void {
+export function saveShamarliVideoTheme(themeId: ShamarliVideoThemeId | 'custom'): void {
   try {
-    if (VALID_SHAMARLI_VIDEO_THEMES.has(themeId)) {
+    if (themeId === 'custom' || VALID_SHAMARLI_VIDEO_THEMES.has(themeId)) {
       localStorage.setItem(SHAMARLI_VIDEO_THEME_STORAGE_KEY, themeId);
     }
   } catch {
@@ -438,6 +444,52 @@ export function saveStudioCustomBg(dataUrl: string | null): boolean {
   }
 }
 
+export function clampStudioBgBrightness(pct: number): number {
+  if (!Number.isFinite(pct)) return DEFAULT_STUDIO_BG_BRIGHTNESS_PCT;
+  return Math.max(0, Math.min(100, Math.round(pct)));
+}
+
+/**
+ * تحويل نسبة السطوع (0% معتم جداً → 100% ساطع بالكامل) إلى شفافية طبقة التعتيم السوداء.
+ */
+export function bgBrightnessToOverlayAlpha(pct: number): number {
+  const safe = clampStudioBgBrightness(pct);
+  return Number(Math.max(0.04, Math.min(0.92, 1 - (safe / 100) * 0.92)).toFixed(3));
+}
+
+export function bgBrightnessToInnerCardAlpha(pct: number): number {
+  const overlay = bgBrightnessToOverlayAlpha(pct);
+  return Number(Math.max(0.24, Math.min(0.76, 0.24 + overlay * 0.5)).toFixed(3));
+}
+
+export function getSavedStudioBgBrightness(): number {
+  try {
+    const raw = localStorage.getItem(STUDIO_BG_BRIGHTNESS_STORAGE_KEY);
+    if (raw === null || raw === '') return DEFAULT_STUDIO_BG_BRIGHTNESS_PCT;
+    const parsed = Number(raw);
+    return clampStudioBgBrightness(parsed);
+  } catch {
+    return DEFAULT_STUDIO_BG_BRIGHTNESS_PCT;
+  }
+}
+
+export function saveStudioBgBrightness(pct: number): boolean {
+  try {
+    localStorage.setItem(
+      STUDIO_BG_BRIGHTNESS_STORAGE_KEY,
+      String(clampStudioBgBrightness(pct))
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export type CardBackgroundMediaSource =
+  | HTMLImageElement
+  | HTMLVideoElement
+  | HTMLCanvasElement;
+
 export interface ShamarliCardRenderOptions {
   surahNumber: number;
   surahName: string;
@@ -454,8 +506,11 @@ export interface ShamarliCardRenderOptions {
   duration: number;
   resolution?: ShamarliCardResolution;
   logoUrl?: string;
-  themeId?: ShamarliVideoThemeId;
+  themeId?: ShamarliVideoThemeId | 'custom';
+  customThemeSpec?: ShamarliVideoThemeSpec | null;
   customBgDataUrl?: string | null;
+  customBgSource?: CardBackgroundMediaSource | null;
+  bgBrightnessPct?: number;
 }
 
 interface GlyphToken {
@@ -504,23 +559,33 @@ export function loadCardImage(url: string): Promise<HTMLImageElement | null> {
   });
 }
 
-function drawCoverImage(
+export function drawCoverImage(
   ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
+  source: CardBackgroundMediaSource,
   x: number,
   y: number,
   w: number,
   h: number
 ): void {
-  const iw = img.naturalWidth || img.width;
-  const ih = img.naturalHeight || img.height;
+  const iw =
+    'videoWidth' in source && source.videoWidth
+      ? source.videoWidth
+      : 'naturalWidth' in source && source.naturalWidth
+      ? source.naturalWidth
+      : source.width;
+  const ih =
+    'videoHeight' in source && source.videoHeight
+      ? source.videoHeight
+      : 'naturalHeight' in source && source.naturalHeight
+      ? source.naturalHeight
+      : source.height;
   if (!iw || !ih) return;
   const scale = Math.max(w / iw, h / ih);
   const sw = w / scale;
   const sh = h / scale;
   const sx = (iw - sw) / 2;
   const sy = (ih - sh) / 2;
-  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+  ctx.drawImage(source, sx, sy, sw, sh, x, y, w, h);
 }
 
 function wrapTextLines(
@@ -697,7 +762,10 @@ export function prepareShamarliCardLayout(
   const innerW = width - innerX * 2;
   const innerH = 1446 * s;
   const contentWidth = innerW - 96 * s;
-  const theme = getShamarliVideoThemeSpec(options.themeId ?? getSavedShamarliVideoTheme());
+  const theme = getShamarliVideoThemeSpec(
+    options.themeId ?? getSavedShamarliVideoTheme(),
+    options.customThemeSpec
+  );
 
   const startNum = options.ayahNumber;
   const endNum =
@@ -994,18 +1062,27 @@ export function drawShamarliStaticLayerToContext(
   params: {
     reciterName: string;
     logoImg: HTMLImageElement | null;
-    customBgImg?: HTMLImageElement | null;
+    customBgImg?: CardBackgroundMediaSource | null;
+    bgBrightnessPct?: number;
+    transparentBackground?: boolean;
     translationText: string | null;
     translationAttribution?: string | null;
     activeAyahNumber?: number | null;
   }
 ): void {
   const { width, height, s, innerX, innerY, innerW, innerH, contentWidth, theme } = layout;
+  const hasCustomMedia = Boolean(params.customBgImg || params.transparentBackground);
+  const brightnessPct =
+    typeof params.bgBrightnessPct === 'number'
+      ? params.bgBrightnessPct
+      : DEFAULT_STUDIO_BG_BRIGHTNESS_PCT;
 
-  // 1) الإطار الخارجي الداكن العميق (أو صورة خلفية مخصصة من ملفات المستخدم مع تظليل خفيف)
-  if (params.customBgImg) {
+  // 1) الإطار الخارجي الداكن العميق (أو خلفية صورة/فيديو مخصصة بدرجة السطوع المثبتة)
+  if (params.transparentBackground) {
+    ctx.clearRect(0, 0, width, height);
+  } else if (params.customBgImg) {
     drawCoverImage(ctx, params.customBgImg, 0, 0, width, height);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.56)';
+    ctx.fillStyle = `rgba(0, 0, 0, ${bgBrightnessToOverlayAlpha(brightnessPct)})`;
     ctx.fillRect(0, 0, width, height);
   } else {
     const outerGrad = ctx.createLinearGradient(0, 0, 0, height);
@@ -1039,8 +1116,8 @@ export function drawShamarliStaticLayerToContext(
   // 3) البطاقة الداخلية ذات الإطار الذهبي الرفيع
   ctx.save();
   drawRoundedRect(ctx, innerX, innerY, innerW, innerH, 32 * s);
-  if (params.customBgImg) {
-    ctx.fillStyle = 'rgba(10, 14, 18, 0.55)';
+  if (hasCustomMedia) {
+    ctx.fillStyle = `rgba(10, 14, 18, ${bgBrightnessToInnerCardAlpha(brightnessPct)})`;
   } else {
     const innerGrad = ctx.createLinearGradient(0, innerY, 0, innerY + innerH);
     innerGrad.addColorStop(0, theme.cardInnerTop);
@@ -1341,7 +1418,8 @@ export function drawShamarliCardToContext(
     currentTime: number;
     duration: number;
     logoImg: HTMLImageElement | null;
-    customBgImg?: HTMLImageElement | null;
+    customBgImg?: CardBackgroundMediaSource | null;
+    bgBrightnessPct?: number;
     translationText: string | null;
     translationAttribution?: string | null;
   }
@@ -1350,6 +1428,7 @@ export function drawShamarliCardToContext(
     reciterName: params.reciterName,
     logoImg: params.logoImg,
     customBgImg: params.customBgImg,
+    bgBrightnessPct: params.bgBrightnessPct,
     translationText: params.translationText,
     translationAttribution: params.translationAttribution,
   });
@@ -1380,9 +1459,11 @@ export async function renderShamarliCardBlob(
     throw new Error('Canvas 2D context unavailable');
   }
 
-  const [logoImg, customBgImg] = await Promise.all([
+  const [logoImg, loadedBgImg] = await Promise.all([
     loadCardImage(options.logoUrl || OFFICIAL_ROOH_LOGO_URL),
-    options.customBgDataUrl ? loadCardImage(options.customBgDataUrl) : Promise.resolve(null),
+    !options.customBgSource && options.customBgDataUrl
+      ? loadCardImage(options.customBgDataUrl)
+      : Promise.resolve(null),
   ]);
 
   const layout = prepareShamarliCardLayout(ctx, options);
@@ -1392,7 +1473,8 @@ export async function renderShamarliCardBlob(
     currentTime: options.currentTime,
     duration: options.duration,
     logoImg,
-    customBgImg,
+    customBgImg: options.customBgSource || loadedBgImg,
+    bgBrightnessPct: options.bgBrightnessPct,
     translationText: options.translationText,
     translationAttribution: options.translationAttribution,
   });

@@ -1,7 +1,43 @@
 export type NativeFileShareResult = 'shared' | 'aborted' | 'downloaded' | 'unsupported' | 'failed';
 
+export interface RoohBridgeInterface {
+  shareFile?: (base64: string, fileName: string, mimeType: string) => unknown;
+  saveToGallery?: (
+    base64: string,
+    fileName: string,
+    mimeType: string
+  ) => boolean | string | number | Promise<boolean | string | number> | unknown;
+}
+
+function getRoohBridge(): RoohBridgeInterface | null {
+  if (typeof window === 'undefined') return null;
+  const candidate = (window as unknown as { RoohBridge?: RoohBridgeInterface }).RoohBridge;
+  return candidate && typeof candidate === 'object' ? candidate : null;
+}
+
+/**
+ * يحوّل الملف الكامل (Blob) إلى نص Base64 دون أي قصّ أو اقتطاع.
+ */
+export function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result;
+      if (typeof result !== 'string') {
+        reject(new Error('تعذّر تحويل الملف إلى Base64.'));
+        return;
+      }
+      const commaIdx = result.indexOf(',');
+      resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
+    };
+    reader.onerror = () => reject(reader.error || new Error('فشلت قراءة الملف.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
 export interface BlobDownloadResult {
   ok: boolean;
+  method?: 'bridge' | 'browser';
   error?: string;
 }
 
@@ -16,15 +52,11 @@ export interface ShareBlobWithFallbackOptions {
   mimeType: string;
   title: string;
   text: string;
-  fallbackToast: string;
+  fallbackToast?: string;
   onToast?: (message: string) => void;
 }
 
-export const VIDEO_SHARE_FALLBACK_TOAST =
-  'المشاركة المباشرة غير مدعومة في هذا المتصفح، تم تنزيل الفيديو — يمكنك مشاركته من مجلد التنزيلات';
-
-export const IMAGE_SHARE_FALLBACK_TOAST =
-  'المشاركة المباشرة غير مدعومة في هذا المتصفح، تم تنزيل الصورة — يمكنك مشاركتها من مجلد التنزيلات';
+export const SHARE_UNAVAILABLE_MESSAGE = 'المشاركة غير متاحة هنا';
 
 const pendingRevokeTimers = new Set<number>();
 
@@ -79,6 +111,20 @@ function normalizeFileNameExtension(fileName: string, ext: string): string {
   return `${fileName}.${cleanExt}`;
 }
 
+function normalizeMimeAndName(
+  blob: Blob,
+  fileName: string,
+  mimeType: string
+): { fileName: string; mimeType: string } {
+  const rawMime = (mimeType || blob.type || '').trim();
+  const baseMime = rawMime.split(';')[0].trim().toLowerCase() || 'application/octet-stream';
+  const expectedExt = inferExtensionForMime(baseMime);
+  const normalizedName = expectedExt
+    ? normalizeFileNameExtension(fileName, expectedExt)
+    : fileName;
+  return { fileName: normalizedName, mimeType: baseMime };
+}
+
 /**
  * يبني قائمة مرشّحي الملف للمشاركة بشكل متزامن تماماً:
  * 1) الملف كما هو بنوع المصدر الأصلي.
@@ -124,14 +170,13 @@ function pickShareableFile(candidates: File[]): File | null {
 /**
  * تنزيل Blob مباشرة عبر المتصفح إلى مجلد التنزيلات (Downloads) في الجهاز
  * دون تخزينه داخل IndexedDB أو OPFS أو Cache API ودون إنشاء نسخ وسيطة.
- * يلغي Object URL فور بدء التنزيل (تأخير دقيق جدًا لضمان فتح مجرى التنزيل في Chromium/Android WebView).
  */
 export function downloadBlobToDevice(blob: Blob | null | undefined, fileName: string): BlobDownloadResult {
   if (!blob || blob.size === 0) {
-    return { ok: false, error: 'الملف غير جاهز للتنزيل حالياً.' };
+    return { ok: false, method: 'browser', error: 'الملف غير جاهز للتنزيل حالياً.' };
   }
   if (typeof document === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) {
-    return { ok: false, error: 'هذا المتصفح لا يدعم تنزيل الملفات مباشرة.' };
+    return { ok: false, method: 'browser', error: 'هذا المتصفح لا يدعم تنزيل الملفات مباشرة.' };
   }
 
   let objectUrl: string | null = null;
@@ -148,7 +193,7 @@ export function downloadBlobToDevice(blob: Blob | null | undefined, fileName: st
     anchor.remove();
     anchor = null;
     scheduleRevokeObjectUrl(objectUrl, 150);
-    return { ok: true };
+    return { ok: true, method: 'browser' };
   } catch {
     if (anchor) {
       try {
@@ -164,27 +209,80 @@ export function downloadBlobToDevice(blob: Blob | null | undefined, fileName: st
         // ignore
       }
     }
-    return { ok: false, error: 'تعذّر بدء تنزيل الملف في هذا المتصفح.' };
+    return { ok: false, method: 'browser', error: 'تعذّر بدء تنزيل الملف في هذا المتصفح.' };
   }
 }
 
 /**
- * فحص حقيقي لدعم مشاركة ملف معيّن عبر Web Share API مع التحقق من نسخة MIME المطبّعة.
+ * حفظ الملف في معرض الصور/التنزيلات (وظيفة زر التنزيل فقط — لا يُستدعى أبداً من زر المشاركة):
+ * 1) يستدعي RoohBridge.saveToGallery(base64, fileName, mimeType) داخل غلاف APK إن وُجد.
+ * 2) وإلا ينزّل الملف عبر المتصفح.
+ */
+export async function saveFileToGalleryOrDownload(options: {
+  blob: Blob | null | undefined;
+  fileName: string;
+  mimeType: string;
+}): Promise<BlobDownloadResult> {
+  const { blob, fileName, mimeType } = options;
+  if (!blob || blob.size === 0) {
+    return { ok: false, error: 'الملف غير جاهز للحفظ حالياً.' };
+  }
+
+  const bridge = getRoohBridge();
+  if (bridge && typeof bridge.saveToGallery === 'function') {
+    try {
+      const normalized = normalizeMimeAndName(blob, fileName, mimeType);
+      const base64 = await blobToBase64(blob);
+      const rawRes = await Promise.resolve(
+        bridge.saveToGallery(base64, normalized.fileName, normalized.mimeType)
+      );
+      const ok =
+        rawRes === true ||
+        rawRes === 1 ||
+        rawRes === 'ok' ||
+        rawRes === 'OK' ||
+        rawRes === 'success' ||
+        rawRes === 'true';
+      return ok
+        ? { ok: true, method: 'bridge' }
+        : { ok: false, method: 'bridge', error: 'تعذّر حفظ الملف في معرض الصور.' };
+    } catch {
+      return { ok: false, method: 'bridge', error: 'تعذّر حفظ الملف في معرض الصور.' };
+    }
+  }
+
+  return downloadBlobToDevice(blob, fileName);
+}
+
+/**
+ * فحص حقيقي لدعم مشاركة ملف معيّن عبر الجسر الأصلي أو Web Share API.
  */
 export function canShareFileNatively(file: File): boolean {
+  const bridge = getRoohBridge();
+  if (bridge && typeof bridge.shareFile === 'function') return true;
   const candidates = buildShareFileCandidates(file, file.name, file.type);
   return pickShareableFile(candidates) !== null;
 }
 
 /**
- * مشاركة ملف صورة/فيديو/صوت جاهز مسبقاً (للحفاظ على تفعيل المستخدم user-activation).
- * يجرّب الملف الأصلي أولاً ثم نسخة بنوع MIME مُطبَّع بلا باراميتر codecs متزامناً قبل أي await.
- * يتجاهل AbortError بصمت تام.
+ * مشاركة ملف صورة/فيديو/صوت فعلي فقط (دون أي تنزيل إطلاقاً).
  */
 export async function shareFileNatively(
   file: File,
   meta?: ShareFileMeta
 ): Promise<NativeFileShareResult> {
+  const bridge = getRoohBridge();
+  if (bridge && typeof bridge.shareFile === 'function') {
+    try {
+      const normalized = normalizeMimeAndName(file, file.name, file.type);
+      const base64 = await blobToBase64(file);
+      bridge.shareFile(base64, normalized.fileName, normalized.mimeType);
+      return 'shared';
+    } catch {
+      return 'failed';
+    }
+  }
+
   const candidates = buildShareFileCandidates(file, file.name, file.type);
   const selectedFile = pickShareableFile(candidates);
   if (!selectedFile) {
@@ -207,20 +305,37 @@ export async function shareFileNatively(
 }
 
 /**
- * الإجراء الموحّد لمشاركة بطاقة أو فيديو مسموع:
- * يبني الملف لحظة النقر متزامناً (مع بديل MIME بلا باراميتر codecs عند الحاجة)،
- * يستدعي navigator.canShare({ files }) ثم navigator.share({ title, text, files }) مباشرة قبل أي await،
- * يتجاهل AbortError بصمت، وعند عدم الدعم أو الخطأ ينزّل الملف تلقائياً ويُظهر تنبيهاً عابراً (toast).
+ * مشاركة الملف الفعلي (صورة/فيديو) فقط — ممنوع منعاً باتاً أي سقوط إلى التنزيل:
+ * 1) يستدعي RoohBridge.shareFile(base64, fileName, mimeType) داخل غلاف APK إن وُجد.
+ * 2) وإلا يستدعي Web Share API بالملف نفسه (navigator.canShare({ files })).
+ * 3) وإلا يعيد 'unsupported' مع رسالة صادقة «المشاركة غير متاحة هنا» دون أي تنزيل.
  */
-export async function shareBlobWithFallback({
+export async function shareFileOnly({
   blob,
   fileName,
   mimeType,
   title,
   text,
-  fallbackToast,
   onToast,
-}: ShareBlobWithFallbackOptions): Promise<'shared' | 'aborted' | 'downloaded' | 'failed'> {
+}: ShareBlobWithFallbackOptions): Promise<'shared' | 'aborted' | 'unsupported' | 'failed'> {
+  if (!blob || blob.size === 0) {
+    onToast?.(SHARE_UNAVAILABLE_MESSAGE);
+    return 'failed';
+  }
+
+  const bridge = getRoohBridge();
+  if (bridge && typeof bridge.shareFile === 'function') {
+    try {
+      const normalized = normalizeMimeAndName(blob, fileName, mimeType);
+      const base64 = await blobToBase64(blob);
+      bridge.shareFile(base64, normalized.fileName, normalized.mimeType);
+      return 'shared';
+    } catch {
+      onToast?.(SHARE_UNAVAILABLE_MESSAGE);
+      return 'failed';
+    }
+  }
+
   const candidates = buildShareFileCandidates(blob, fileName, mimeType);
   const selectedFile = pickShareableFile(candidates);
 
@@ -236,16 +351,22 @@ export async function shareBlobWithFallback({
       if (isAbortError(err)) {
         return 'aborted';
       }
+      onToast?.(SHARE_UNAVAILABLE_MESSAGE);
+      return 'failed';
     }
   }
 
-  const downloadName = selectedFile ? selectedFile.name : fileName;
-  const dl = downloadBlobToDevice(blob, downloadName);
-  if (dl.ok) {
-    onToast?.(fallbackToast);
-    return 'downloaded';
-  }
-  return 'failed';
+  onToast?.(SHARE_UNAVAILABLE_MESSAGE);
+  return 'unsupported';
+}
+
+/**
+ * اسم التوافق السابق — يمرّر مباشرة إلى shareFileOnly بلا أي تنزيل إطلاقاً.
+ */
+export async function shareBlobWithFallback(
+  options: ShareBlobWithFallbackOptions
+): Promise<'shared' | 'aborted' | 'unsupported' | 'failed'> {
+  return shareFileOnly(options);
 }
 
 export function buildSafeMediaFileName(baseName: string, ext: string): string {
@@ -258,38 +379,17 @@ export function getVideoFileExtension(mimeType: string): 'mp4' | 'webm' {
   return mimeType.toLowerCase().includes('mp4') ? 'mp4' : 'webm';
 }
 
-
 /**
- * حفظ الفيديو بحيث يظهر في الاستديو/المعرض على الهاتف:
- * المتصفح لا يستطيع الكتابة مباشرة في MediaStore، لذلك على الهاتف نفتح
- * ورقة مشاركة النظام بالملف نفسه ليختار المستخدم «حفظ في الجهاز/الصور»،
- * وعلى الحاسوب أو عند تعذر المشاركة ننزّل الملف مباشرة (MP4 يُفهرس في المعرض).
+ * حفظ الفيديو في معرض الصور/التنزيلات (وظيفة الحفظ فقط، يمرّر إلى saveFileToGalleryOrDownload).
  */
 export async function saveVideoToGallery(
   blob: Blob,
-  fileName: string,
+  fileName: string
 ): Promise<BlobDownloadResult> {
-  const isMobile =
-    typeof navigator !== 'undefined' &&
-    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  if (isMobile && typeof navigator !== 'undefined' && 'share' in navigator) {
-    try {
-      const file = new File([blob], fileName, {
-        type: blob.type || 'video/mp4',
-      });
-      const nav = navigator as Navigator & {
-        canShare?: (data: ShareData) => boolean;
-      };
-      if (!nav.canShare || nav.canShare({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title: 'حفظ الفيديو في المعرض',
-        });
-        return { ok: true };
-      }
-    } catch (err) {
-      if (isAbortError(err)) return { ok: false, error: 'aborted' };
-    }
-  }
-  return downloadBlobToDevice(blob, fileName);
+  return saveFileToGalleryOrDownload({
+    blob,
+    fileName,
+    mimeType: blob.type || 'video/mp4',
+  });
 }
+

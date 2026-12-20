@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { X, Download, Share2, Copy, Check } from 'lucide-react';
 import { toArabicDigits } from '../views/MushafView';
 import {
-  IMAGE_SHARE_FALLBACK_TOAST,
+  SHARE_UNAVAILABLE_MESSAGE,
   buildSafeMediaFileName,
   downloadBlobToDevice,
   shareBlobWithFallback,
@@ -424,7 +424,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
       mimeType: 'image/png',
       title: shareTitle,
       text: shareText,
-      fallbackToast: IMAGE_SHARE_FALLBACK_TOAST,
+      fallbackToast: SHARE_UNAVAILABLE_MESSAGE,
       onToast: showTransientNotice,
     });
   };

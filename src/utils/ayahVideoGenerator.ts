@@ -21,6 +21,9 @@ import {
   OFFICIAL_ROOH_LOGO_URL,
   ShamarliCardResolution,
   ShamarliVideoThemeId,
+  ShamarliVideoThemeSpec,
+  bgBrightnessToOverlayAlpha,
+  drawCoverImage,
   drawShamarliDynamicOverlayToContext,
   drawShamarliStaticLayerToContext,
   getShamarliDynamicAudioRegion,
@@ -52,6 +55,7 @@ export interface GeneratedAyahVideo {
   resolvedReciterName: string;
   usedFallbackReciter: boolean;
   profileLabel: string;
+  posterDataUrl: string | null;
 }
 
 export interface AyahRangeAudioInfo {
@@ -222,9 +226,12 @@ export interface GenerateShamarliRangeVideoOptions {
   reciter: Reciter;
   reciterLabel: string;
   logoUrl?: string;
-  themeId?: ShamarliVideoThemeId;
+  themeId?: ShamarliVideoThemeId | 'custom';
+  customThemeSpec?: ShamarliVideoThemeSpec | null;
   translationLangId?: KingFahdTranslationLangId;
   customBgDataUrl?: string | null;
+  customBgVideoUrl?: string | null;
+  bgBrightnessPct?: number;
   videoQualityOverride?: '720x1280' | '1080x1920';
   forceLighter?: boolean;
   signal: AbortSignal;
@@ -913,13 +920,21 @@ export async function generateShamarliRangeVideo(
     themeId,
     translationLangId = 'none',
     customBgDataUrl = null,
+    customBgVideoUrl = null,
+    bgBrightnessPct = 50,
     videoQualityOverride,
     forceLighter = false,
     signal,
     onProgress,
   } = options;
 
-  const profile = resolveVideoProfile(forceLighter, videoQualityOverride);
+  const hasVideoBg = Boolean(customBgVideoUrl);
+  // تخفيض خفيف للجودة/معدل الإطارات عند دمج خلفية فيديو متحركة لحماية الهواتف الضعيفة
+  const effectiveQualityOverride =
+    hasVideoBg && videoQualityOverride === '1080x1920'
+      ? '720x1280'
+      : videoQualityOverride;
+  const profile = resolveVideoProfile(forceLighter, effectiveQualityOverride);
   const VIDEO_WIDTH = profile.width;
   const VIDEO_HEIGHT = profile.height;
 
@@ -948,11 +963,57 @@ export async function generateShamarliRangeVideo(
     statusText: `جارٍ تحميل خط الشمرلي والشعار (${profile.label})...`,
   });
 
-  // 1) تحميل الشعار والخلفية المخصصة ونصوص/صور الشمرلي على دفعات صغيرة مع إتاحة استجابة المتصفح
-  let [logoImg, customBgImg] = await Promise.all([
+  // 1) تحميل الشعار والخلفية المخصصة (صورة أو فيديو صامت متكرر)
+  let bgVideoEl: HTMLVideoElement | null = null;
+  const loadBgVideo = (url: string): Promise<HTMLVideoElement | null> =>
+    new Promise((resolve) => {
+      if (typeof document === 'undefined') {
+        resolve(null);
+        return;
+      }
+      const el = document.createElement('video');
+      el.muted = true;
+      el.defaultMuted = true;
+      el.loop = true;
+      el.playsInline = true;
+      el.preload = 'auto';
+      el.setAttribute('playsinline', '');
+      el.setAttribute('muted', '');
+      let settled = false;
+      const done = (res: HTMLVideoElement | null) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        el.onloadeddata = null;
+        el.onerror = null;
+        if (!res) {
+          try {
+            el.pause();
+            el.removeAttribute('src');
+            el.load();
+          } catch {
+            // ignore
+          }
+        }
+        resolve(res);
+      };
+      const timer = window.setTimeout(() => done(el.readyState >= 2 ? el : null), 6000);
+      el.onloadeddata = () => done(el);
+      el.onerror = () => done(null);
+      el.src = url;
+      try {
+        el.load();
+      } catch {
+        // ignore
+      }
+    });
+
+  let [logoImg, customBgImg, loadedBgVideo] = await Promise.all([
     loadCardImage(logoUrl),
-    customBgDataUrl ? loadCardImage(customBgDataUrl) : Promise.resolve(null),
+    !customBgVideoUrl && customBgDataUrl ? loadCardImage(customBgDataUrl) : Promise.resolve(null),
+    customBgVideoUrl ? loadBgVideo(customBgVideoUrl) : Promise.resolve(null),
   ]);
+  bgVideoEl = loadedBgVideo;
   throwIfAborted(signal);
 
   const translationSpec = getTranslationSpec(translationLangId);
@@ -1103,6 +1164,16 @@ export async function generateShamarliRangeVideo(
     chunks.length = 0;
     logoImg = null;
     customBgImg = null;
+    if (bgVideoEl) {
+      try {
+        bgVideoEl.pause();
+        bgVideoEl.removeAttribute('src');
+        bgVideoEl.load();
+      } catch {
+        // ignore
+      }
+      bgVideoEl = null;
+    }
 
     try {
       await audioCtx.close();
@@ -1287,18 +1358,28 @@ export async function generateShamarliRangeVideo(
       resolution: profile.resolution,
       logoUrl,
       themeId,
+      customThemeSpec: options.customThemeSpec || null,
     });
+
+    const bgOverlayAlpha = bgBrightnessToOverlayAlpha(bgBrightnessPct);
 
     const renderStaticForAyah = (activeAyah: number | null) => {
       if (!ctx || !staticCanvas || !staticCtx) return;
       drawShamarliStaticLayerToContext(staticCtx, layout, {
         reciterName: resolvedReciterName,
         logoImg,
-        customBgImg,
+        customBgImg: bgVideoEl ? null : customBgImg,
+        bgBrightnessPct,
+        transparentBackground: Boolean(bgVideoEl),
         translationText: combinedTranslation || null,
         translationAttribution: combinedTranslation ? translationSpec?.editionTitle || null : null,
         activeAyahNumber: activeAyah,
       });
+      if (bgVideoEl) {
+        drawCoverImage(ctx, bgVideoEl, 0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
+        ctx.fillStyle = `rgba(0, 0, 0, ${bgOverlayAlpha})`;
+        ctx.fillRect(0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
+      }
       ctx.drawImage(staticCanvas, 0, 0);
     };
 
@@ -1312,18 +1393,26 @@ export async function generateShamarliRangeVideo(
       if (!ctx || !staticCanvas) return;
       const clamped = Math.max(0, Math.min(totalDuration, elapsedSec));
       const ratio = totalDuration > 0 ? clamped / totalDuration : 0;
-      // إعادة رسم مستطيل لوحة الصوت فقط بدلاً من إعادة رسم 1080×1920 كاملة كل إطار
-      ctx.drawImage(
-        staticCanvas,
-        dynRegion.x,
-        dynRegion.y,
-        dynRegion.w,
-        dynRegion.h,
-        dynRegion.x,
-        dynRegion.y,
-        dynRegion.w,
-        dynRegion.h
-      );
+      if (bgVideoEl && bgVideoEl.readyState >= 2) {
+        // خلفية فيديو متحركة صامتة مع درجة السطوع المثبتة + الطبقة الأمامية الثابتة المخبّأة
+        drawCoverImage(ctx, bgVideoEl, 0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
+        ctx.fillStyle = `rgba(0, 0, 0, ${bgOverlayAlpha})`;
+        ctx.fillRect(0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
+        ctx.drawImage(staticCanvas, 0, 0);
+      } else {
+        // إعادة رسم مستطيل لوحة الصوت فقط بدلاً من إعادة رسم 1080×1920 كاملة كل إطار
+        ctx.drawImage(
+          staticCanvas,
+          dynRegion.x,
+          dynRegion.y,
+          dynRegion.w,
+          dynRegion.h,
+          dynRegion.x,
+          dynRegion.y,
+          dynRegion.w,
+          dynRegion.h
+        );
+      }
       drawShamarliDynamicOverlayToContext(ctx, layout, {
         progress: ratio,
         currentTime: clamped,
@@ -1332,6 +1421,13 @@ export async function generateShamarliRangeVideo(
     };
 
     drawFrame(0);
+    // التقاط إطار بطاقة الآية الحقيقي كغلاف معاينة للفيديو (poster) بدل الشاشة السوداء
+    let posterDataUrl: string | null = null;
+    try {
+      posterDataUrl = canvas.toDataURL('image/jpeg', 0.86);
+    } catch {
+      posterDataUrl = null;
+    }
     await yieldToMain();
 
     // 5) توجيه الصوت معاً إلى: وجهة التسجيل + سماعات الجهاز (بلا كتم)
@@ -1384,7 +1480,15 @@ export async function generateShamarliRangeVideo(
       recorder.onstop = () => resolve();
     });
 
-    // بدء المسجّل أولاً قبل تشغيل صوت التلاوة
+    // بدء المسجّل أولاً قبل تشغيل صوت التلاوة وفيديو الخلفية الصامت
+    if (bgVideoEl) {
+      try {
+        bgVideoEl.currentTime = 0;
+        await bgVideoEl.play();
+      } catch {
+        // continue gracefully if autoplay blocked
+      }
+    }
     recorder.start(250);
     await waitAbortable(START_WARMUP_MS, signal);
 
@@ -1590,6 +1694,13 @@ export async function generateShamarliRangeVideo(
 
     stopDrawLoops();
 
+    try {
+      if (recorder.state === 'recording') {
+        recorder.requestData();
+      }
+    } catch {
+      // ignore
+    }
     recorder.stop();
     await stoppedPromise;
 
@@ -1638,6 +1749,7 @@ export async function generateShamarliRangeVideo(
       resolvedReciterName,
       usedFallbackReciter,
       profileLabel: profile.label,
+      posterDataUrl,
     };
   } catch (err) {
     if (recorder && recorder.state !== 'inactive') {

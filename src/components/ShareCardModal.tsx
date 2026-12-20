@@ -10,7 +10,7 @@ import {
   renderShareCardBlob,
 } from '../utils/shareCardGenerator';
 import {
-  IMAGE_SHARE_FALLBACK_TOAST,
+  SHARE_UNAVAILABLE_MESSAGE,
   buildSafeMediaFileName,
   downloadBlobToDevice,
   shareBlobWithFallback,
@@ -185,7 +185,7 @@ export const ShareCardModal: React.FC = () => {
       mimeType: 'image/png',
       title: cardTitle,
       text: `${cardTitle} — بواسطة روح وريحان`,
-      fallbackToast: IMAGE_SHARE_FALLBACK_TOAST,
+      fallbackToast: SHARE_UNAVAILABLE_MESSAGE,
       onToast: showStatus,
     });
   };

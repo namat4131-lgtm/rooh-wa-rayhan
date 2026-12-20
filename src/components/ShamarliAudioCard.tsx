@@ -44,8 +44,7 @@ import {
 } from '../utils/recitationTimingService';
 import { unifiedAudioEngine } from '../utils/unifiedAudioEngine';
 import {
-  IMAGE_SHARE_FALLBACK_TOAST,
-  VIDEO_SHARE_FALLBACK_TOAST,
+  SHARE_UNAVAILABLE_MESSAGE,
   buildSafeMediaFileName,
   downloadBlobToDevice,
   shareBlobWithFallback, saveVideoToGallery,
@@ -141,9 +140,10 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
   const [isLoadingTranslation, setIsLoadingTranslation] = useState<boolean>(true);
 
   // السمة الداكنة المعتمدة للبطاقة والفيديو (محفوظة في localStorage ومطبقة على المعاينة والصورة والفيديو معاً)
-  const [videoThemeId, setVideoThemeId] = useState<ShamarliVideoThemeId>(() =>
-    getSavedShamarliVideoTheme()
-  );
+  const [videoThemeId, setVideoThemeId] = useState<ShamarliVideoThemeId>(() => {
+    const saved = getSavedShamarliVideoTheme();
+    return saved === 'custom' ? SHAMARLI_VIDEO_THEMES[0].id : saved;
+  });
   const themeSpec = useMemo(() => getShamarliVideoThemeSpec(videoThemeId), [videoThemeId]);
 
   // توقيتات التلاوة الحقيقية لمزامنة الآيات داخل البطاقة (لا تخمين زمني)
@@ -676,7 +676,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
       mimeType: generatedVideo.mimeType || generatedVideo.file.type || 'video/mp4',
       title: shareTitle,
       text: shareText,
-      fallbackToast: VIDEO_SHARE_FALLBACK_TOAST,
+      fallbackToast: SHARE_UNAVAILABLE_MESSAGE,
       onToast: onNotify,
     });
     if (shareRes === 'shared') {
@@ -835,7 +835,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
         mimeType: 'image/png',
         title: shareTitle,
         text: shareText,
-        fallbackToast: IMAGE_SHARE_FALLBACK_TOAST,
+        fallbackToast: SHARE_UNAVAILABLE_MESSAGE,
         onToast: onNotify,
       });
       if (shareRes === 'shared') {
@@ -878,7 +878,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
         mimeType: 'image/png',
         title: shareTitle,
         text: shareText,
-        fallbackToast: IMAGE_SHARE_FALLBACK_TOAST,
+        fallbackToast: SHARE_UNAVAILABLE_MESSAGE,
         onToast: onNotify,
       });
       if (shareRes === 'shared') {

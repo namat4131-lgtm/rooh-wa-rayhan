@@ -22,36 +22,38 @@ export interface KingFahdTranslationSpec {
   packUrl: string | null;
   /** الحجم الفعلي الدقيق للحزمة بالبايت ليُعرض للمستخدم قبل التنزيل */
   estimatedSizeBytes: number;
-  /** اسم المترجم / الجهة المعدّة للترجمة */
+  /** اسم المترجم / الناشر الرسمي */
   translator: string;
-  /** اسم المصدر المعتمد */
+  /** اسم المصدر المعتمد (QuranEnc.com حصراً) */
   sourceName: string;
-  /** رابط المصدر / صفحة الترجمة */
+  /** رابط صفحة الترجمة في QuranEnc */
   sourceUrl: string;
-  /** معرّف الإصدار لدى المصدر */
+  /** معرّف الترجمة الرسمي في QuranEnc */
   transId: string;
+  /** رقم الإصدار الرسمي في QuranEnc */
+  version: string;
+  /** تاريخ آخر تحديث رسمي في QuranEnc */
+  lastUpdate: string;
   /** اسم الترخيص الصريح */
   licenseName: string;
-  /** رابط نص الترخيص الرسمي */
+  /** رابط نص شروط إعادة النشر الرسمي في QuranEnc */
   licenseUrl: string;
   /** عدد الآيات المتحقّق منها */
   ayahCount: number;
-  /** سطر النسبة الظاهر على البطاقة المصدّرة والفيديو (صادق بلا ادعاء مجمع الملك فهد) */
+  /** سطر النسبة الظاهر على البطاقة المصدّرة والفيديو */
   editionTitle: string;
   /** وصف مساعد للمستخدم قبل التنزيل */
   statusMessageAr: string;
 }
 
 /**
- * اللغات العشر المعتمدة لمستودع التصميم من مصادر مرخّصة ومحقّقة:
- * نظراً لعدم توفر ملفات مجمع الملك فهد الرقمية حالياً على بوابته الرسمية
- * (بطاقة الترجمات «قريباً» وروابط PDF القديمة 404/403)، اعتمد المالك مصادر بديلة
- * مرخّصة صراحةً بعد قراءة شروطها:
- * - Tanzil Project (https://tanzil.net/trans/): للاستخدام غير التجاري مع رابط
- *   رجوع إلزامي إلى صفحة الترجمات عند استخدام أكثر من 3 ترجمات (8 لغات).
- * - QuranEnc.com (https://quranenc.com/en/home/about): إذن صريح بالتنزيل وإعادة
- *   النشر دون تعديل أو إضافة أو حذف مع النسبة إلى الناشر والمصدر QuranEnc.com
- *   (الكردية السورانية kurdish_bamoki v1.1.1، والصينية chinese_makin v1.0.2).
+ * اللغات العشر المعتمدة لمستودع التصميم من مصدر واحد موحّد ومرخّص:
+ * QuranEnc.com (موسوعة القرآن الكريم — https://quranenc.com/en/home/about)
+ *
+ * شروط إعادة النشر المعتمدة من QuranEnc:
+ * 1) دون أي تعديل أو إضافة أو حذف لنص الترجمة (جرى التحويل إلى JSON وتقسيمها
+ *    آيةً آية دون المساس بالنص نفسه).
+ * 2) النسبة الواضحة إلى الناشر والمصدر (QuranEnc.com) وذكر رقم إصدار كل ترجمة.
  *
  * كل لغة محفوظة كملف مستقل في /public/translations/<lang>.json (6,236 آية
  * مطابقة 100% لملف public/data/quran.json) ولا تُحمّل إلا عند طلب المستخدم.
@@ -64,15 +66,17 @@ export const KING_FAHD_TRANSLATIONS: KingFahdTranslationSpec[] = [
     dir: 'ltr',
     available: true,
     packUrl: '/translations/en.json',
-    estimatedSizeBytes: 926457,
-    translator: 'Saheeh International',
-    sourceName: 'Tanzil Project',
-    sourceUrl: 'https://tanzil.net/trans/',
-    transId: 'en.sahih',
-    licenseName: 'Tanzil Translations Terms of Use (غير تجاري مع رابط نسبة)',
-    licenseUrl: 'https://tanzil.net/trans/',
+    estimatedSizeBytes: 899895,
+    translator: 'Rowwad Translation Center',
+    sourceName: 'QuranEnc.com',
+    sourceUrl: 'https://quranenc.com/en/browse/english_rwwad',
+    transId: 'english_rwwad',
+    version: '1.0.22',
+    lastUpdate: '2026-12-09',
+    licenseName: 'QuranEnc Terms of Re-publishing (دون تعديل أو إضافة أو حذف مع النسبة)',
+    licenseUrl: 'https://quranenc.com/en/home/about',
     ayahCount: 6236,
-    editionTitle: 'Saheeh International — Tanzil Project',
+    editionTitle: 'Rowwad Translation Center (v1.0.22) — QuranEnc.com',
     statusMessageAr:
       'اضغط «تنزيل الترجمة» بالأسفل لحفظ الإنجليزية (6,236 آية) للعمل بدون إنترنت.',
   },
@@ -83,15 +87,17 @@ export const KING_FAHD_TRANSLATIONS: KingFahdTranslationSpec[] = [
     dir: 'ltr',
     available: true,
     packUrl: '/translations/es.json',
-    estimatedSizeBytes: 954359,
+    estimatedSizeBytes: 989140,
     translator: 'Muhammad Isa García',
-    sourceName: 'Tanzil Project',
-    sourceUrl: 'https://tanzil.net/trans/',
-    transId: 'es.garcia',
-    licenseName: 'Tanzil Translations Terms of Use (غير تجاري مع رابط نسبة)',
-    licenseUrl: 'https://tanzil.net/trans/',
+    sourceName: 'QuranEnc.com',
+    sourceUrl: 'https://quranenc.com/en/browse/spanish_garcia',
+    transId: 'spanish_garcia',
+    version: '1.0.2',
+    lastUpdate: '2026-02-26',
+    licenseName: 'QuranEnc Terms of Re-publishing (دون تعديل أو إضافة أو حذف مع النسبة)',
+    licenseUrl: 'https://quranenc.com/en/home/about',
     ayahCount: 6236,
-    editionTitle: 'Muhammad Isa García — Tanzil Project',
+    editionTitle: 'Muhammad Isa García (v1.0.2) — QuranEnc.com',
     statusMessageAr:
       'اضغط «تنزيل الترجمة» بالأسفل لحفظ الإسبانية (6,236 آية) للعمل بدون إنترنت.',
   },
@@ -102,15 +108,17 @@ export const KING_FAHD_TRANSLATIONS: KingFahdTranslationSpec[] = [
     dir: 'ltr',
     available: true,
     packUrl: '/translations/fr.json',
-    estimatedSizeBytes: 973086,
-    translator: 'Muhammad Hamidullah',
-    sourceName: 'Tanzil Project',
-    sourceUrl: 'https://tanzil.net/trans/',
-    transId: 'fr.hamidullah',
-    licenseName: 'Tanzil Translations Terms of Use (غير تجاري مع رابط نسبة)',
-    licenseUrl: 'https://tanzil.net/trans/',
+    estimatedSizeBytes: 1069673,
+    translator: 'Rachid Maach (Rashid Ma’ash)',
+    sourceName: 'QuranEnc.com',
+    sourceUrl: 'https://quranenc.com/en/browse/french_rashid',
+    transId: 'french_rashid',
+    version: '1.0.3',
+    lastUpdate: '2026-06-21',
+    licenseName: 'QuranEnc Terms of Re-publishing (دون تعديل أو إضافة أو حذف مع النسبة)',
+    licenseUrl: 'https://quranenc.com/en/home/about',
     ayahCount: 6236,
-    editionTitle: 'Muhammad Hamidullah — Tanzil Project',
+    editionTitle: 'Rachid Maach (v1.0.3) — QuranEnc.com',
     statusMessageAr:
       'اضغط «تنزيل الترجمة» بالأسفل لحفظ الفرنسية (6,236 آية) للعمل بدون إنترنت.',
   },
@@ -121,15 +129,17 @@ export const KING_FAHD_TRANSLATIONS: KingFahdTranslationSpec[] = [
     dir: 'ltr',
     available: true,
     packUrl: '/translations/ru.json',
-    estimatedSizeBytes: 1479323,
-    translator: 'Elmir Kuliev',
-    sourceName: 'Tanzil Project',
-    sourceUrl: 'https://tanzil.net/trans/',
-    transId: 'ru.kuliev',
-    licenseName: 'Tanzil Translations Terms of Use (غير تجاري مع رابط نسبة)',
-    licenseUrl: 'https://tanzil.net/trans/',
+    estimatedSizeBytes: 1480374,
+    translator: 'Rowwad Translation Center',
+    sourceName: 'QuranEnc.com',
+    sourceUrl: 'https://quranenc.com/en/browse/russian_rwwad',
+    transId: 'russian_rwwad',
+    version: '1.0.1',
+    lastUpdate: '2026-03-29',
+    licenseName: 'QuranEnc Terms of Re-publishing (دون تعديل أو إضافة أو حذف مع النسبة)',
+    licenseUrl: 'https://quranenc.com/en/home/about',
     ayahCount: 6236,
-    editionTitle: 'Elmir Kuliev — Tanzil Project',
+    editionTitle: 'Rowwad Translation Center (v1.0.1) — QuranEnc.com',
     statusMessageAr:
       'اضغط «تنزيل الترجمة» بالأسفل لحفظ الروسية (6,236 آية) للعمل بدون إنترنت.',
   },
@@ -140,15 +150,17 @@ export const KING_FAHD_TRANSLATIONS: KingFahdTranslationSpec[] = [
     dir: 'ltr',
     available: true,
     packUrl: '/translations/zh.json',
-    estimatedSizeBytes: 802736,
-    translator: 'Muhammad Makeen (Ma Jian)',
+    estimatedSizeBytes: 811415,
+    translator: 'Muhammad Makeen (مراجعة Muhammad Sulaiman)',
     sourceName: 'QuranEnc.com',
-    sourceUrl: 'https://quranenc.com/en/browse/chinese_makin',
-    transId: 'chinese_makin',
-    licenseName: 'QuranEnc Terms of Re-publishing (دون تعديل مع النسبة للمصدر)',
+    sourceUrl: 'https://quranenc.com/en/browse/chinese_suliman',
+    transId: 'chinese_suliman',
+    version: '1.0.8',
+    lastUpdate: '2025-10-09',
+    licenseName: 'QuranEnc Terms of Re-publishing (دون تعديل أو إضافة أو حذف مع النسبة)',
     licenseUrl: 'https://quranenc.com/en/home/about',
     ayahCount: 6236,
-    editionTitle: 'Muhammad Makeen (Ma Jian) — QuranEnc.com',
+    editionTitle: 'Muhammad Makeen / Muhammad Sulaiman (v1.0.8) — QuranEnc.com',
     statusMessageAr:
       'اضغط «تنزيل الترجمة» بالأسفل لحفظ الصينية (6,236 آية) للعمل بدون إنترنت.',
   },
@@ -159,15 +171,17 @@ export const KING_FAHD_TRANSLATIONS: KingFahdTranslationSpec[] = [
     dir: 'ltr',
     available: true,
     packUrl: '/translations/id.json',
-    estimatedSizeBytes: 1187799,
-    translator: 'Indonesian Ministry of Religious Affairs',
-    sourceName: 'Tanzil Project',
-    sourceUrl: 'https://tanzil.net/trans/',
-    transId: 'id.indonesian',
-    licenseName: 'Tanzil Translations Terms of Use (غير تجاري مع رابط نسبة)',
-    licenseUrl: 'https://tanzil.net/trans/',
+    estimatedSizeBytes: 1152539,
+    translator: 'Indonesian Ministry of Religious Affairs (إشراف Rowwad)',
+    sourceName: 'QuranEnc.com',
+    sourceUrl: 'https://quranenc.com/en/browse/indonesian_affairs',
+    transId: 'indonesian_affairs',
+    version: '1.0.1',
+    lastUpdate: '2025-06-23',
+    licenseName: 'QuranEnc Terms of Re-publishing (دون تعديل أو إضافة أو حذف مع النسبة)',
+    licenseUrl: 'https://quranenc.com/en/home/about',
     ayahCount: 6236,
-    editionTitle: 'Indonesian Ministry of Religious Affairs — Tanzil Project',
+    editionTitle: 'Indonesian Ministry of Religious Affairs (v1.0.1) — QuranEnc.com',
     statusMessageAr:
       'اضغط «تنزيل الترجمة» بالأسفل لحفظ الإندونيسية (6,236 آية) للعمل بدون إنترنت.',
   },
@@ -178,15 +192,17 @@ export const KING_FAHD_TRANSLATIONS: KingFahdTranslationSpec[] = [
     dir: 'rtl',
     available: true,
     packUrl: '/translations/ur.json',
-    estimatedSizeBytes: 1476227,
-    translator: 'Muhammad Junagarhi',
-    sourceName: 'Tanzil Project',
-    sourceUrl: 'https://tanzil.net/trans/',
-    transId: 'ur.junagarhi',
-    licenseName: 'Tanzil Translations Terms of Use (غير تجاري مع رابط نسبة)',
-    licenseUrl: 'https://tanzil.net/trans/',
+    estimatedSizeBytes: 1507496,
+    translator: 'Muhammad Ibrahim Junagarhi (إشراف Rowwad)',
+    sourceName: 'QuranEnc.com',
+    sourceUrl: 'https://quranenc.com/en/browse/urdu_junagarhi',
+    transId: 'urdu_junagarhi',
+    version: '1.1.3',
+    lastUpdate: '2025-08-13',
+    licenseName: 'QuranEnc Terms of Re-publishing (دون تعديل أو إضافة أو حذف مع النسبة)',
+    licenseUrl: 'https://quranenc.com/en/home/about',
     ayahCount: 6236,
-    editionTitle: 'Muhammad Junagarhi — Tanzil Project',
+    editionTitle: 'Muhammad Ibrahim Junagarhi (v1.1.3) — QuranEnc.com',
     statusMessageAr:
       'اضغط «تنزيل الترجمة» بالأسفل لحفظ الأردية (6,236 آية) للعمل بدون إنترنت.',
   },
@@ -197,15 +213,17 @@ export const KING_FAHD_TRANSLATIONS: KingFahdTranslationSpec[] = [
     dir: 'ltr',
     available: true,
     packUrl: '/translations/tr.json',
-    estimatedSizeBytes: 973176,
-    translator: 'Elmalılı Hamdi Yazır',
-    sourceName: 'Tanzil Project',
-    sourceUrl: 'https://tanzil.net/trans/',
-    transId: 'tr.yazir',
-    licenseName: 'Tanzil Translations Terms of Use (غير تجاري مع رابط نسبة)',
-    licenseUrl: 'https://tanzil.net/trans/',
+    estimatedSizeBytes: 943113,
+    translator: 'Rowwad Translation Center',
+    sourceName: 'QuranEnc.com',
+    sourceUrl: 'https://quranenc.com/en/browse/turkish_rwwad',
+    transId: 'turkish_rwwad',
+    version: '1.0.4',
+    lastUpdate: '2025-09-28',
+    licenseName: 'QuranEnc Terms of Re-publishing (دون تعديل أو إضافة أو حذف مع النسبة)',
+    licenseUrl: 'https://quranenc.com/en/home/about',
     ayahCount: 6236,
-    editionTitle: 'Elmalılı Hamdi Yazır — Tanzil Project',
+    editionTitle: 'Rowwad Translation Center (v1.0.4) — QuranEnc.com',
     statusMessageAr:
       'اضغط «تنزيل الترجمة» بالأسفل لحفظ التركية (6,236 آية) للعمل بدون إنترنت.',
   },
@@ -216,15 +234,17 @@ export const KING_FAHD_TRANSLATIONS: KingFahdTranslationSpec[] = [
     dir: 'rtl',
     available: true,
     packUrl: '/translations/ku.json',
-    estimatedSizeBytes: 1708446,
-    translator: 'Muhammad Salih Bamoki (إشراف Rowwad Translation Center)',
+    estimatedSizeBytes: 1708522,
+    translator: 'Muhammad Salih Bamoki (إشراف Rowwad)',
     sourceName: 'QuranEnc.com',
     sourceUrl: 'https://quranenc.com/en/browse/kurdish_bamoki',
     transId: 'kurdish_bamoki',
-    licenseName: 'QuranEnc Terms of Re-publishing (دون تعديل مع النسبة للمصدر)',
+    version: '1.1.1',
+    lastUpdate: '2023-02-16',
+    licenseName: 'QuranEnc Terms of Re-publishing (دون تعديل أو إضافة أو حذف مع النسبة)',
     licenseUrl: 'https://quranenc.com/en/home/about',
     ayahCount: 6236,
-    editionTitle: 'Muhammad Salih Bamoki — QuranEnc.com',
+    editionTitle: 'Muhammad Salih Bamoki (v1.1.1) — QuranEnc.com',
     statusMessageAr:
       'اضغط «تنزيل الترجمة» بالأسفل لحفظ الكردية السورانية (6,236 آية) للعمل بدون إنترنت.',
   },
@@ -235,26 +255,31 @@ export const KING_FAHD_TRANSLATIONS: KingFahdTranslationSpec[] = [
     dir: 'ltr',
     available: true,
     packUrl: '/translations/sv.json',
-    estimatedSizeBytes: 1055469,
-    translator: 'Knut Bernström',
-    sourceName: 'Tanzil Project',
-    sourceUrl: 'https://tanzil.net/trans/',
-    transId: 'sv.bernstrom',
-    licenseName: 'Tanzil Translations Terms of Use (غير تجاري مع رابط نسبة)',
-    licenseUrl: 'https://tanzil.net/trans/',
+    estimatedSizeBytes: 914656,
+    translator: 'Rowwad Translation Center',
+    sourceName: 'QuranEnc.com',
+    sourceUrl: 'https://quranenc.com/en/browse/swedish_rwwad',
+    transId: 'swedish_rwwad',
+    version: '1.0.2',
+    lastUpdate: '2026-06-28',
+    licenseName: 'QuranEnc Terms of Re-publishing (دون تعديل أو إضافة أو حذف مع النسبة)',
+    licenseUrl: 'https://quranenc.com/en/home/about',
     ayahCount: 6236,
-    editionTitle: 'Knut Bernström — Tanzil Project',
+    editionTitle: 'Rowwad Translation Center (v1.0.2) — QuranEnc.com',
     statusMessageAr:
       'اضغط «تنزيل الترجمة» بالأسفل لحفظ السويدية (6,236 آية) للعمل بدون إنترنت.',
   },
 ];
 
 const SELECTED_LANG_STORAGE_KEY = 'rwr_studio_translation_lang_v1';
-const IDB_DB_NAME = 'rwr_studio_translations_v2';
+const IDB_DB_NAME = 'rwr_studio_translations_v3';
 const IDB_STORE_NAME = 'packs';
 
 interface StoredTranslationPack {
   id: Exclude<KingFahdTranslationLangId, 'none'>;
+  transId?: string;
+  version?: string;
+  sourceName?: string;
   sizeBytes: number;
   downloadedAt: number;
   editionTitle: string;
@@ -262,7 +287,27 @@ interface StoredTranslationPack {
   verses: Record<string, string>;
 }
 
+const LEGACY_IDB_NAMES = [
+  'rwr_king_fahd_translations_v1',
+  'rwr_studio_translations_v2',
+];
+
 const memoryPackCache = new Map<string, StoredTranslationPack>();
+
+export function isStoredPackValidForSpec(
+  record: Partial<StoredTranslationPack> | null | undefined,
+  spec: KingFahdTranslationSpec
+): boolean {
+  if (!record || !record.verses || typeof record.verses !== 'object') return false;
+  if (record.transId !== spec.transId) return false;
+  if (record.version !== spec.version) return false;
+  if (record.sourceName !== spec.sourceName) return false;
+  const edLower = (record.editionTitle || '').toLowerCase();
+  if (edLower.includes('tanzil') || edLower.includes('bernström') || edLower.includes('bernstrom')) {
+    return false;
+  }
+  return Object.keys(record.verses).length >= spec.ayahCount;
+}
 
 export function getTranslationSpec(
   langId: KingFahdTranslationLangId
@@ -317,17 +362,89 @@ function openTranslationDb(): Promise<IDBDatabase> {
   });
 }
 
+/**
+ * يحذف أي قواعد بيانات قديمة وأي حزم محفوظة محلياً لا تطابق بصمة QuranEnc الحالية
+ * (معرّف الترجمة + رقم الإصدار + المصدر). يعيد قائمة اللغات التي أُزيلت لإشعار المستخدم.
+ */
+export async function purgeOutdatedTranslationPacks(): Promise<
+  Exclude<KingFahdTranslationLangId, 'none'>[]
+> {
+  const purged: Exclude<KingFahdTranslationLangId, 'none'>[] = [];
+  if (typeof indexedDB === 'undefined') return purged;
+
+  // حذف قواعد البيانات القديمة كلياً
+  for (const oldName of LEGACY_IDB_NAMES) {
+    try {
+      indexedDB.deleteDatabase(oldName);
+    } catch {
+      // ignore
+    }
+  }
+
+  try {
+    const db = await openTranslationDb();
+    const allRecords = await new Promise<StoredTranslationPack[]>((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE_NAME, 'readonly');
+      const req = tx.objectStore(IDB_STORE_NAME).getAll();
+      req.onsuccess = () => resolve((req.result as StoredTranslationPack[]) || []);
+      req.onerror = () => reject(req.error);
+    });
+
+    const toDelete: Exclude<KingFahdTranslationLangId, 'none'>[] = [];
+    for (const rec of allRecords) {
+      const spec = getTranslationSpec(rec.id);
+      if (!spec || !isStoredPackValidForSpec(rec, spec)) {
+        toDelete.push(rec.id);
+        memoryPackCache.delete(rec.id);
+      }
+    }
+
+    if (toDelete.length > 0) {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE_NAME, 'readwrite');
+        const store = tx.objectStore(IDB_STORE_NAME);
+        for (const id of toDelete) {
+          store.delete(id);
+        }
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      purged.push(...toDelete);
+    }
+    db.close();
+  } catch {
+    // ignore IDB errors
+  }
+
+  return purged;
+}
+
 export async function getDownloadedTranslationInfo(
   langId: Exclude<KingFahdTranslationLangId, 'none'>
-): Promise<{ downloaded: boolean; sizeBytes: number; downloadedAt: number | null }> {
+): Promise<{
+  downloaded: boolean;
+  sizeBytes: number;
+  downloadedAt: number | null;
+  invalidated?: boolean;
+}> {
+  const spec = getTranslationSpec(langId);
+  if (!spec) {
+    return { downloaded: false, sizeBytes: 0, downloadedAt: null };
+  }
+
   const cached = memoryPackCache.get(langId);
   if (cached) {
-    return {
-      downloaded: true,
-      sizeBytes: cached.sizeBytes,
-      downloadedAt: cached.downloadedAt,
-    };
+    if (isStoredPackValidForSpec(cached, spec)) {
+      return {
+        downloaded: true,
+        sizeBytes: cached.sizeBytes,
+        downloadedAt: cached.downloadedAt,
+      };
+    }
+    await deleteKingFahdTranslationPack(langId);
+    return { downloaded: false, sizeBytes: 0, downloadedAt: null, invalidated: true };
   }
+
   try {
     const db = await openTranslationDb();
     const record = await new Promise<StoredTranslationPack | undefined>((resolve, reject) => {
@@ -338,13 +455,19 @@ export async function getDownloadedTranslationInfo(
       req.onerror = () => reject(req.error);
     });
     db.close();
-    if (record && record.verses) {
-      memoryPackCache.set(langId, record);
-      return {
-        downloaded: true,
-        sizeBytes: record.sizeBytes,
-        downloadedAt: record.downloadedAt,
-      };
+
+    if (record) {
+      if (isStoredPackValidForSpec(record, spec)) {
+        memoryPackCache.set(langId, record);
+        return {
+          downloaded: true,
+          sizeBytes: record.sizeBytes,
+          downloadedAt: record.downloadedAt,
+        };
+      }
+      // حزمة قديمة أو من مصدر غير مطابق: احذفها فوراً ولا تعرضها أبداً
+      await deleteKingFahdTranslationPack(langId);
+      return { downloaded: false, sizeBytes: 0, downloadedAt: null, invalidated: true };
     }
   } catch {
     // ignore IDB read failures
@@ -362,11 +485,12 @@ export async function getTranslatedAyahOffline(
   if (!spec || !spec.available) return null;
 
   let pack = memoryPackCache.get(langId);
-  if (!pack) {
-    await getDownloadedTranslationInfo(langId);
+  if (!pack || !isStoredPackValidForSpec(pack, spec)) {
+    const info = await getDownloadedTranslationInfo(langId);
+    if (!info.downloaded) return null;
     pack = memoryPackCache.get(langId);
   }
-  if (!pack) return null;
+  if (!pack || !isStoredPackValidForSpec(pack, spec)) return null;
   return pack.verses[`${surahNumber}:${ayahNumber}`] || null;
 }
 
@@ -388,7 +512,7 @@ export async function downloadKingFahdTranslationPack(
 
   try {
     options?.onProgress?.(5);
-    const res = await fetch(spec.packUrl, { signal: options?.signal });
+    const res = await fetch(spec.packUrl, { signal: options?.signal, cache: 'no-cache' });
     if (!res.ok) {
       return {
         ok: false,
@@ -399,7 +523,12 @@ export async function downloadKingFahdTranslationPack(
     const text = await res.text();
     const sizeBytes = new Blob([text]).size;
     options?.onProgress?.(75);
-    const parsed = JSON.parse(text) as { verses?: Record<string, string> };
+    const parsed = JSON.parse(text) as {
+      transId?: string;
+      version?: string;
+      source?: string;
+      verses?: Record<string, string>;
+    };
     if (!parsed || typeof parsed.verses !== 'object' || !parsed.verses) {
       return {
         ok: false,
@@ -407,8 +536,22 @@ export async function downloadKingFahdTranslationPack(
         error: 'بنية حزمة الترجمة غير صالحة.',
       };
     }
+    if (
+      parsed.transId !== spec.transId ||
+      parsed.version !== spec.version ||
+      Object.keys(parsed.verses).length < spec.ayahCount
+    ) {
+      return {
+        ok: false,
+        sizeBytes: 0,
+        error: 'بصمة حزمة الترجمة لا تطابق إصدار QuranEnc المعتمد.',
+      };
+    }
     const record: StoredTranslationPack = {
       id: langId,
+      transId: spec.transId,
+      version: spec.version,
+      sourceName: spec.sourceName,
       sizeBytes,
       downloadedAt: Date.now(),
       editionTitle: spec.editionTitle,

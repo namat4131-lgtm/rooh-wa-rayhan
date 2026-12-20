@@ -15,6 +15,7 @@ import {
 import { Reciter } from '../types/quran';
 import { RECITERS } from '../data/reciters';
 import { toArabicDigits } from '../utils/arabicNumbers';
+import { normalizeArabic } from '../utils/arabicSearch';
 
 const FAVORITE_RECITERS_STORAGE_KEY = 'rwr_favorite_reciters_v1';
 
@@ -187,7 +188,7 @@ export const RecitersModal: React.FC<RecitersModalProps> = ({
   };
 
   const filteredReciters = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = normalizeArabic(searchQuery).toLowerCase();
 
     return RECITERS.filter((reciter) => {
       const style = getRecitationStyle(reciter);
@@ -195,10 +196,10 @@ export const RecitersModal: React.FC<RecitersModalProps> = ({
 
       const matchesSearch =
         !q ||
-        reciter.name.toLowerCase().includes(q) ||
-        reciter.subname.toLowerCase().includes(q) ||
-        (reciter.moshafType && reciter.moshafType.toLowerCase().includes(q)) ||
-        styleLabel.includes(q);
+        normalizeArabic(reciter.name).toLowerCase().includes(q) ||
+        normalizeArabic(reciter.subname || '').toLowerCase().includes(q) ||
+        (reciter.moshafType && normalizeArabic(reciter.moshafType).toLowerCase().includes(q)) ||
+        normalizeArabic(styleLabel).includes(q);
 
       if (!matchesSearch) return false;
       if (recitationStyle !== 'all' && style !== recitationStyle) return false;
@@ -231,18 +232,19 @@ export const RecitersModal: React.FC<RecitersModalProps> = ({
     <div
       dir="rtl"
       data-no-mushaf-swipe="true"
+      data-safe-area-managed="true"
       onClick={() => {
         stopPreviewAudio();
         onClose();
       }}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#0F2E26]/45 dark:bg-black/75 backdrop-blur-md p-0 sm:p-4 animate-fade-in select-none"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#0F2E26]/45 dark:bg-black/75 backdrop-blur-md p-0 sm:p-4 pt-[max(0.75rem,var(--rwr-safe-top,0px))] pb-[var(--rwr-safe-bottom,0px)] sm:pt-[max(1rem,var(--rwr-safe-top,0px))] sm:pb-[max(1rem,var(--rwr-safe-bottom,0px))] animate-fade-in select-none"
       role="dialog"
       aria-modal="true"
       aria-labelledby="reciters-modal-title"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-[#FAF5E8] dark:bg-[#10201C] border border-[#D8D1C0] dark:border-[#243B34] rounded-t-3xl sm:rounded-3xl w-full max-w-4xl h-[92dvh] sm:h-[90dvh] max-h-[94dvh] flex flex-col shadow-2xl overflow-hidden text-[#1C1B18] dark:text-[#F6F2E9]"
+        className="bg-[#FAF5E8] dark:bg-[#10201C] border border-[#D8D1C0] dark:border-[#243B34] rounded-t-3xl sm:rounded-3xl w-full max-w-4xl h-[min(92dvh,calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-0.75rem))] sm:h-[min(90dvh,calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-2rem))] max-h-[calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-0.75rem)] flex flex-col shadow-2xl overflow-hidden text-[#1C1B18] dark:text-[#F6F2E9]"
       >
         {/* الترويسة */}
         <div className="px-4 sm:px-5 py-3 border-b border-[#D8D1C0] dark:border-[#243B34] bg-[#FFFDF8] dark:bg-[#142621] flex items-center justify-between gap-3 shrink-0">
@@ -535,7 +537,7 @@ export const RecitersModal: React.FC<RecitersModalProps> = ({
           )}
         </div>
 
-        <div className="px-4 sm:px-5 py-2.5 bg-[#FFFDF8] dark:bg-[#142621] border-t border-[#D8D1C0] dark:border-[#243B34] flex items-center justify-between gap-3 text-xs shrink-0">
+        <div className="px-4 sm:px-5 pt-2.5 pb-[calc(0.875rem_+_var(--rwr-safe-bottom,0px))] sm:pb-2.5 bg-[#FFFDF8] dark:bg-[#142621] border-t border-[#D8D1C0] dark:border-[#243B34] flex items-center justify-between gap-3 text-xs shrink-0">
           <div className="flex items-center gap-1.5 min-w-0 text-[#545149] dark:text-[#B8B3A6]">
             <span className="shrink-0">القارئ المختار:</span>
             <strong className="text-[#1B6B3A] dark:text-emerald-300 truncate">

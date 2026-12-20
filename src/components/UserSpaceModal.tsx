@@ -16,11 +16,13 @@ import {
   Mic,
   Play,
   Plus,
-  Check
+  Check,
+  Search
 } from 'lucide-react';
 import { UserSpaceRepository, UserSpaceData, FAVORITE_RECITERS_EVENT } from '../repositories/userSpaceRepository';
 import { RECITERS } from '../data/reciters';
 import { toArabicDigits } from '../utils/arabicNumbers';
+import { normalizeArabic } from '../utils/arabicSearch';
 import { Reciter } from '../types/quran';
 
 interface UserSpaceModalProps {
@@ -55,6 +57,7 @@ export const UserSpaceModal: React.FC<UserSpaceModalProps> = ({
   const [data, setData] = useState<UserSpaceData>(UserSpaceRepository.getOverview());
   const [showClearHistoryConfirm, setShowClearHistoryConfirm] = useState<boolean>(false);
   const [reciterActionNotice, setReciterActionNotice] = useState<string | null>(null);
+  const [reciterSearch, setReciterSearch] = useState<string>('');
 
   // تحديث البيانات عند فتح النافذة أو تغير القراء المفضلين
   useEffect(() => {
@@ -156,16 +159,26 @@ export const UserSpaceModal: React.FC<UserSpaceModalProps> = ({
   const nonFavoriteReciters = RECITERS.filter(
     (r) => !data.favoriteReciterIds.includes(r.id)
   );
+  const normalizedReciterQuery = normalizeArabic(reciterSearch).toLowerCase();
+  const filteredNonFavoriteReciters = normalizedReciterQuery
+    ? nonFavoriteReciters.filter(
+        (r) =>
+          normalizeArabic(r.name).toLowerCase().includes(normalizedReciterQuery) ||
+          normalizeArabic(r.subname || '').toLowerCase().includes(normalizedReciterQuery) ||
+          Boolean(r.moshafType && normalizeArabic(r.moshafType).toLowerCase().includes(normalizedReciterQuery))
+      )
+    : nonFavoriteReciters;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-fade-in"
+      data-safe-area-managed="true"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,var(--rwr-safe-top,0px))] pb-[max(0.75rem,var(--rwr-safe-bottom,0px))] pl-[max(0.75rem,var(--rwr-safe-left,0px))] pr-[max(0.75rem,var(--rwr-safe-right,0px))] bg-black/60 backdrop-blur-sm animate-fade-in"
       role="dialog"
       aria-modal="true"
       aria-labelledby="user-space-title"
     >
       <div
-        className="w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl shadow-2xl overflow-hidden border border-[#C59B27]/55"
+        className="w-full max-w-4xl max-h-[calc(100dvh-var(--rwr-safe-top,0px)-var(--rwr-safe-bottom,0px)-1.5rem)] flex flex-col rounded-2xl shadow-2xl overflow-hidden border border-[#C59B27]/55"
         style={{ backgroundColor: '#F6F2E9', color: '#1C1B18' }}
       >
         {/* ترويسة مساحة المستخدم */}
@@ -505,6 +518,8 @@ export const UserSpaceModal: React.FC<UserSpaceModalProps> = ({
                       </div>
                     ))}
                   </div>
+                    )}
+                  </>
                 )}
               </div>
             </div>
@@ -653,8 +668,35 @@ export const UserSpaceModal: React.FC<UserSpaceModalProps> = ({
                     تم حفظ جميع القراء المتاحين في قائمتك المفضلة.
                   </p>
                 ) : (
+                  <>
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-[#059669] pointer-events-none" />
+                      <input
+                        type="text"
+                        value={reciterSearch}
+                        onChange={(e) => setReciterSearch(e.target.value)}
+                        placeholder="ابحث عن قارئ..."
+                        aria-label="بحث عن قارئ"
+                        className="w-full h-9 pr-8 pl-8 rounded-xl border border-[#D8D1C0] bg-white text-xs text-[#0F2E26] placeholder:text-[#7A7465] focus:outline-none focus:border-[#059669]"
+                      />
+                      {reciterSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setReciterSearch('')}
+                          aria-label="مسح البحث"
+                          className="w-6 h-6 rounded-md text-[#545149] flex items-center justify-center absolute left-1.5 top-1/2 -translate-y-1/2 cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                    {filteredNonFavoriteReciters.length === 0 ? (
+                      <p className="text-xs text-[#545149] font-semibold text-center py-4">
+                        لا يوجد قارئ مطابق للبحث.
+                      </p>
+                    ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-64 overflow-y-auto pr-1">
-                    {nonFavoriteReciters.map((reciter) => (
+                    {filteredNonFavoriteReciters.map((reciter) => (
                       <div
                         key={reciter.id}
                         className="p-3 rounded-xl border border-[#D8D1C0] bg-white hover:border-[#059669]/45 transition-all flex items-center justify-between gap-2"

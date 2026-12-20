@@ -18,7 +18,7 @@ import {
   toEasternArabicDigits,
 } from '../utils/shareCardGenerator';
 import {
-  IMAGE_SHARE_FALLBACK_TOAST,
+  SHARE_UNAVAILABLE_MESSAGE,
   buildSafeMediaFileName,
   downloadBlobToDevice,
   shareBlobWithFallback,
@@ -357,7 +357,7 @@ export const ShareStudioModal: React.FC<ShareStudioModalProps> = ({
         mimeType: 'image/png',
         title: activeItem.header,
         text: `${activeItem.body}\n[${activeItem.source}]\nبواسطة روح وريحان`,
-        fallbackToast: IMAGE_SHARE_FALLBACK_TOAST,
+        fallbackToast: SHARE_UNAVAILABLE_MESSAGE,
         onToast: showTransientToast,
       });
       if (res === 'shared') {

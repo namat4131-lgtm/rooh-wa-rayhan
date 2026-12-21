@@ -1,3 +1,5 @@
+import { ROOH_LOGO_DATA_URL } from './roohLogoData';
+
 export type ShareCardThemeId =
   | 'emerald_gold'
   | 'cream_brown'
@@ -314,7 +316,7 @@ function loadLogoImage(): Promise<HTMLImageElement | null> {
       resolve(img);
     };
     img.onerror = () => resolve(null);
-    img.src = '/logo.png';
+    img.src = ROOH_LOGO_DATA_URL;
   });
 }
 

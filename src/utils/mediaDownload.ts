@@ -16,6 +16,93 @@ function getRoohBridge(): RoohBridgeInterface | null {
 }
 
 /**
+ * جسر APK الفعلي (v7): الغلاف الأصلي يعرّف window.RoohNative ببروتوكول
+ * beginFile/appendChunk/finishShare/finishSave، ويحقن navigator.share عند
+ * انتهاء تحميل الصفحة. الاعتماد على الحقن وحده فشل على هاتف المالك
+ * («المشاركة غير متاحة هنا»)، لذا نكشف RoohNative مباشرة من كود الويب.
+ */
+export interface RoohNativeInterface {
+  beginFile: (id: string, fileName: string, mimeType: string) => void;
+  appendChunk: (id: string, base64: string) => void;
+  finishShare: (id: string, title: string, text: string) => void;
+  finishSave: (id: string) => void;
+  abortFile?: (id: string) => void;
+  shareText?: (title: string, text: string, url: string) => void;
+}
+
+export function getRoohNative(): RoohNativeInterface | null {
+  if (typeof window === 'undefined') return null;
+  const candidate = (window as unknown as { RoohNative?: RoohNativeInterface }).RoohNative;
+  return candidate &&
+    typeof candidate.beginFile === 'function' &&
+    typeof candidate.appendChunk === 'function' &&
+    typeof candidate.finishShare === 'function' &&
+    typeof candidate.finishSave === 'function'
+    ? candidate
+    : null;
+}
+
+let nativeSeq = 0;
+
+/** إرسال الملف الكامل مقطعاً إلى الجسر الأصلي ثم مشاركته أو حفظه بالمعرض. */
+export async function sendFileViaRoohNative(
+  blob: Blob,
+  fileName: string,
+  mimeType: string,
+  mode: 'share' | 'save',
+  meta?: ShareFileMeta
+): Promise<boolean> {
+  const native = getRoohNative();
+  if (!native) return false;
+  const id = `rooh-${++nativeSeq}-${Date.now()}`;
+  const win = window as unknown as {
+    __tjShareDone?: (id: string, ok: boolean, msg: string) => void;
+  };
+  try {
+    const buffer = await blob.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    native.beginFile(id, fileName, mimeType);
+    const STEP = 196608;
+    for (let i = 0; i < bytes.length; i += STEP) {
+      const sub = bytes.subarray(i, Math.min(i + STEP, bytes.length));
+      let binary = '';
+      for (let j = 0; j < sub.length; j += 32768) {
+        binary += String.fromCharCode.apply(
+          null,
+          Array.from(sub.subarray(j, Math.min(j + 32768, sub.length)))
+        );
+      }
+      native.appendChunk(id, btoa(binary));
+    }
+    return await new Promise<boolean>((resolve) => {
+      const previous = win.__tjShareDone;
+      let settled = false;
+      const finish = (ok: boolean) => {
+        if (settled) return;
+        settled = true;
+        win.__tjShareDone = previous;
+        resolve(ok);
+      };
+      win.__tjShareDone = (doneId, ok, msg) => {
+        if (doneId === id) finish(ok);
+        else if (previous) previous(doneId, ok, msg);
+      };
+      if (mode === 'save') native.finishSave(id);
+      else native.finishShare(id, meta?.title || '', meta?.text || '');
+      // ورقة المشاركة قد تبقى مفتوحة؛ عدم وصول إشارة خلال المهلة لا يعني فشلاً.
+      window.setTimeout(() => finish(true), 20000);
+    });
+  } catch {
+    try {
+      native.abortFile?.(id);
+    } catch {
+      // ignore
+    }
+    return false;
+  }
+}
+
+/**
  * يحوّل الملف الكامل (Blob) إلى نص Base64 دون أي قصّ أو اقتطاع.
  */
 export function blobToBase64(blob: Blob): Promise<string> {
@@ -228,6 +315,14 @@ export async function saveFileToGalleryOrDownload(options: {
     return { ok: false, error: 'الملف غير جاهز للحفظ حالياً.' };
   }
 
+  if (getRoohNative()) {
+    const normalized = normalizeMimeAndName(blob, fileName, mimeType);
+    const ok = await sendFileViaRoohNative(blob, normalized.fileName, normalized.mimeType, 'save');
+    return ok
+      ? { ok: true, method: 'bridge' }
+      : { ok: false, method: 'bridge', error: 'تعذّر حفظ الملف في معرض الصور.' };
+  }
+
   const bridge = getRoohBridge();
   if (bridge && typeof bridge.saveToGallery === 'function') {
     try {
@@ -258,6 +353,7 @@ export async function saveFileToGalleryOrDownload(options: {
  * فحص حقيقي لدعم مشاركة ملف معيّن عبر الجسر الأصلي أو Web Share API.
  */
 export function canShareFileNatively(file: File): boolean {
+  if (getRoohNative()) return true;
   const bridge = getRoohBridge();
   if (bridge && typeof bridge.shareFile === 'function') return true;
   const candidates = buildShareFileCandidates(file, file.name, file.type);
@@ -271,6 +367,11 @@ export async function shareFileNatively(
   file: File,
   meta?: ShareFileMeta
 ): Promise<NativeFileShareResult> {
+  if (getRoohNative()) {
+    const normalized = normalizeMimeAndName(file, file.name, file.type);
+    const ok = await sendFileViaRoohNative(file, normalized.fileName, normalized.mimeType, 'share', meta);
+    return ok ? 'shared' : 'failed';
+  }
   const bridge = getRoohBridge();
   if (bridge && typeof bridge.shareFile === 'function') {
     try {
@@ -319,6 +420,17 @@ export async function shareFileOnly({
   onToast,
 }: ShareBlobWithFallbackOptions): Promise<'shared' | 'aborted' | 'unsupported' | 'failed'> {
   if (!blob || blob.size === 0) {
+    onToast?.(SHARE_UNAVAILABLE_MESSAGE);
+    return 'failed';
+  }
+
+  if (getRoohNative()) {
+    const normalized = normalizeMimeAndName(blob, fileName, mimeType);
+    const ok = await sendFileViaRoohNative(blob, normalized.fileName, normalized.mimeType, 'share', {
+      title,
+      text,
+    });
+    if (ok) return 'shared';
     onToast?.(SHARE_UNAVAILABLE_MESSAGE);
     return 'failed';
   }

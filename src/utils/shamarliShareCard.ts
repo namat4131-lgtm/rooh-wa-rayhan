@@ -4,11 +4,13 @@ import {
   formatAudioClock,
 } from './shamarliFontService';
 import { getSavedColorTheme } from './themeSystem';
+import { ROOH_LOGO_DATA_URL } from './roohLogoData';
 
 export type ShamarliCardResolution = '540x960' | '720x1280' | '1080x1920' | '2160x3840';
 
-export const OFFICIAL_ROOH_LOGO_URL = '/rooh-wa-rayhan-logo.png';
-export const OFFICIAL_ROOH_LOGO_PREVIEW_URL = '/rooh-wa-rayhan-logo.webp';
+// الشعار مضمّن بالحزمة (data URL) حتى لا تظهر دائرة فارغة عند فشل الشبكة/الكاش على الهاتف.
+export const OFFICIAL_ROOH_LOGO_URL = ROOH_LOGO_DATA_URL;
+export const OFFICIAL_ROOH_LOGO_PREVIEW_URL = ROOH_LOGO_DATA_URL;
 
 export type ShamarliVideoThemeId =
   | 'rose'

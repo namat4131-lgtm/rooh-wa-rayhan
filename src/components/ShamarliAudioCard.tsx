@@ -33,6 +33,8 @@ import {
   ShamarliVideoThemeId,
   getSavedShamarliVideoTheme,
   getShamarliVideoThemeSpec,
+  OFFICIAL_ROOH_LOGO_PREVIEW_URL,
+  OFFICIAL_ROOH_LOGO_URL,
   renderShamarliCardBlob,
   saveShamarliVideoTheme,
 } from '../utils/shamarliShareCard';
@@ -593,7 +595,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
         globalStartOffset,
         reciter,
         reciterLabel: reciter.name,
-        logoUrl: '/rooh-wa-rayhan-logo.png',
+        logoUrl: OFFICIAL_ROOH_LOGO_URL,
         themeId: videoThemeId,
         signal: controller.signal,
         onProgress: (p) => {
@@ -783,7 +785,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
         currentTime: 0,
         duration: displayDuration,
         resolution: '1080x1920',
-        logoUrl: '/rooh-wa-rayhan-logo.png',
+        logoUrl: OFFICIAL_ROOH_LOGO_URL,
         themeId: videoThemeId,
       })
         .then((blob) => {
@@ -862,7 +864,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
         currentTime: 0,
         duration: displayDuration,
         resolution: '1080x1920',
-        logoUrl: '/rooh-wa-rayhan-logo.png',
+        logoUrl: OFFICIAL_ROOH_LOGO_URL,
         themeId: videoThemeId,
       });
       const baseName =
@@ -918,7 +920,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
         currentTime: 0,
         duration: displayDuration,
         resolution: '1080x1920',
-        logoUrl: '/rooh-wa-rayhan-logo.png',
+        logoUrl: OFFICIAL_ROOH_LOGO_URL,
         themeId: videoThemeId,
       });
       const baseName =
@@ -991,7 +993,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
                 style={{ borderColor: 'rgba(201,162,75,0.85)', backgroundColor: '#0F3B2E' }}
               >
                 <img
-                  src="/rooh-wa-rayhan-logo.webp"
+                  src={OFFICIAL_ROOH_LOGO_PREVIEW_URL}
                   alt="شعار روح وريحان"
                   className="w-full h-full object-cover"
                 />
@@ -1304,7 +1306,7 @@ export const ShamarliAudioCard: React.FC<ShamarliAudioCardProps> = ({
               }}
             >
               <img
-                src="/rooh-wa-rayhan-logo.webp"
+                src={OFFICIAL_ROOH_LOGO_PREVIEW_URL}
                 alt="شعار روح وريحان"
                 className="w-full h-full object-cover scale-[1.06]"
               />

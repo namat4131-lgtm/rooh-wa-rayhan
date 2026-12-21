@@ -29,6 +29,7 @@ import {
   shareFileNatively,
 } from '../utils/mediaDownload';
 import { ShamarliAudioCard, ShamarliAudioCardAyah } from './ShamarliAudioCard';
+import { ROOH_LOGO_DATA_URL } from '../utils/roohLogoData';
 import { Clapperboard } from 'lucide-react';
 
 export interface ShareDialogAyahItem {
@@ -486,7 +487,7 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <img
-              src="/rooh-wa-rayhan-logo.webp"
+              src={ROOH_LOGO_DATA_URL}
               alt="شعار روح وريحان"
               className="w-9 h-9 rounded-full object-cover border shrink-0"
               style={{ borderColor: 'var(--theme-border)' }}
@@ -862,7 +863,7 @@ export const AyahShareDialog: React.FC<AyahShareDialogProps> = ({
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <img
-              src="/rooh-wa-rayhan-logo.webp"
+              src={ROOH_LOGO_DATA_URL}
               alt="شعار روح وريحان"
               className="w-7 h-7 rounded-full object-cover border shrink-0"
               style={{ borderColor: 'var(--theme-border)' }}

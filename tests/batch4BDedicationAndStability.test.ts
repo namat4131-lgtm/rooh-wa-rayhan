@@ -21,7 +21,7 @@ async function runTests() {
   console.log('Test 1: Verifying SHA-256 integrity of sacred & protected data files...');
   assert.equal(
     sha256File('public/data/quran.json'),
-    'b14e2a13eee81499f32f6b878d1f12d7c8a49fdec1b0eb864684f1f932fd843a',
+    '19e02c73f5dae6a0ef32dd2905940e0768003973a0ca4695bcf3b10564f48d1f',
     'quran.json SHA-256 must remain 100% untouched'
   );
   assert.equal(

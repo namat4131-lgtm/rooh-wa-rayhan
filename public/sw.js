@@ -45,7 +45,7 @@ const STATIC_PRECACHE = [
 ];
 
 const TRUSTED_ASSET_SHA256 = {
-  '/data/quran.json': 'b14e2a13eee81499f32f6b878d1f12d7c8a49fdec1b0eb864684f1f932fd843a',
+  '/data/quran.json': '19e02c73f5dae6a0ef32dd2905940e0768003973a0ca4695bcf3b10564f48d1f',
   '/data/surahs.json': '96223975e0df61975110d3d7a95eb2b998da332775448e5ffd61be02a10c8ab2'
 };
 

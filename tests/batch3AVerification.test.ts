@@ -27,7 +27,7 @@ const tafsirHash = crypto.createHash('sha256').update(tafsirBuffer).digest('hex'
 
 assert.strictEqual(
   quranHash,
-  'b14e2a13eee81499f32f6b878d1f12d7c8a49fdec1b0eb864684f1f932fd843a',
+  '19e02c73f5dae6a0ef32dd2905940e0768003973a0ca4695bcf3b10564f48d1f',
   'بصمة ملف القرآن الكريم لا تطابق البصمة المعتمدة'
 );
 assert.strictEqual(

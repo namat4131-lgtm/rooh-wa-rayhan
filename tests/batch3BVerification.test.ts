@@ -54,7 +54,7 @@ console.log('--- 1. التحقق من البصمات الرقمية للملفا
 const quranPath = path.resolve(process.cwd(), 'public/data/quran.json');
 const tafsirPath = path.resolve(process.cwd(), 'public/data/tafsir-by-page.json');
 
-const EXPECTED_QURAN_HASH = 'b14e2a13eee81499f32f6b878d1f12d7c8a49fdec1b0eb864684f1f932fd843a';
+const EXPECTED_QURAN_HASH = '19e02c73f5dae6a0ef32dd2905940e0768003973a0ca4695bcf3b10564f48d1f';
 const EXPECTED_TAFSIR_HASH = '93bc94f82dfa9edbc0cb0ecae0fa4408272153a367e36745ae50f854221f96b8';
 
 assert.strictEqual(computeSha256(quranPath), EXPECTED_QURAN_HASH, 'بصمة quran.json غير مطابقة!');

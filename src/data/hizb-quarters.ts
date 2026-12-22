@@ -1173,9 +1173,9 @@ export const HIZB_QUARTERS: HizbQuarterEntry[] = [
     "quarter": 2,
     "surahNumber": 15,
     "surahName": "الحِجۡرِ",
-    "ayahNumber": 49,
+    "ayahNumber": 50,
     "page": 264,
-    "snippet": "نَبِّئْ عِبَادِىٓ أَنِّىٓ أَنَا ٱلْغَفُورُ"
+    "snippet": "وَأَنَّ عَذَابِى هُوَ ٱلْعَذَابُ ٱلْأَلِيمُ"
   },
   {
     "index": 107,
@@ -2262,20 +2262,20 @@ export const HIZB_QUARTERS: HizbQuarterEntry[] = [
     "quarter": 1,
     "surahNumber": 48,
     "surahName": "الفَتۡحِ",
-    "ayahNumber": 1,
-    "page": 511,
-    "snippet": "إِنَّا فَتَحْنَا لَكَ فَتْحًۭا مُّبِينًۭا"
+    "ayahNumber": 18,
+    "page": 513,
+    "snippet": "لَّقَدْ رَضِىَ ٱللَّهُ عَنِ ٱلْمُؤْمِنِينَ"
   },
   {
     "index": 206,
     "juz": 26,
     "hizb": 52,
     "quarter": 2,
-    "surahNumber": 48,
-    "surahName": "الفَتۡحِ",
-    "ayahNumber": 18,
-    "page": 513,
-    "snippet": "لَّقَدْ رَضِىَ ٱللَّهُ عَنِ ٱلْمُؤْمِنِينَ"
+    "surahNumber": 49,
+    "surahName": "الحُجُرَاتِ",
+    "ayahNumber": 1,
+    "page": 515,
+    "snippet": "يَٰٓأَيُّهَا ٱلَّذِينَ ءَامَنُوا۟ لَا تُقَدِّمُوا۟"
   },
   {
     "index": 207,
@@ -2361,20 +2361,20 @@ export const HIZB_QUARTERS: HizbQuarterEntry[] = [
     "quarter": 2,
     "surahNumber": 56,
     "surahName": "الوَاقِعَةِ",
-    "ayahNumber": 75,
-    "page": 536,
-    "snippet": "فَلَآ أُقْسِمُ بِمَوَٰقِعِ ٱلنُّجُومِ"
+    "ayahNumber": 1,
+    "page": 534,
+    "snippet": "إِذَا وَقَعَتِ ٱلْوَاقِعَةُ"
   },
   {
     "index": 215,
     "juz": 27,
     "hizb": 54,
     "quarter": 3,
-    "surahNumber": 57,
-    "surahName": "الحَدِيدِ",
-    "ayahNumber": 1,
-    "page": 537,
-    "snippet": "سَبَّحَ لِلَّهِ مَا فِى ٱلسَّمَٰوَٰتِ"
+    "surahNumber": 56,
+    "surahName": "الوَاقِعَةِ",
+    "ayahNumber": 75,
+    "page": 536,
+    "snippet": "فَلَآ أُقْسِمُ بِمَوَٰقِعِ ٱلنُّجُومِ"
   },
   {
     "index": 216,

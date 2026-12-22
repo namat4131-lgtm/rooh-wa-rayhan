@@ -26,10 +26,10 @@ export const JUZS_META = [
   {
     "juzNumber": 4,
     "name": "الجزء الرابع (لن تنالوا)",
-    "startPage": 63,
+    "startPage": 62,
     "surahName": "آلِ عِمۡرَانَ",
     "surahNumber": 3,
-    "firstAyah": 101
+    "firstAyah": 93
   },
   {
     "juzNumber": 5,
@@ -50,10 +50,10 @@ export const JUZS_META = [
   {
     "juzNumber": 7,
     "name": "الجزء السابع (وإذا سمعوا)",
-    "startPage": 122,
+    "startPage": 121,
     "surahName": "المَائـِدَةِ",
     "surahNumber": 5,
-    "firstAyah": 83
+    "firstAyah": 82
   },
   {
     "juzNumber": 8,
@@ -82,10 +82,10 @@ export const JUZS_META = [
   {
     "juzNumber": 11,
     "name": "الجزء الحادي عشر (يعتذرون)",
-    "startPage": 202,
+    "startPage": 201,
     "surahName": "التَّوۡبَةِ",
     "surahNumber": 9,
-    "firstAyah": 94
+    "firstAyah": 93
   },
   {
     "juzNumber": 12,
@@ -202,10 +202,10 @@ export const JUZS_META = [
   {
     "juzNumber": 26,
     "name": "الجزء السادس والعشرون (حم)",
-    "startPage": 503,
+    "startPage": 502,
     "surahName": "الأَحۡقَافِ",
     "surahNumber": 46,
-    "firstAyah": 6
+    "firstAyah": 1
   },
   {
     "juzNumber": 27,
